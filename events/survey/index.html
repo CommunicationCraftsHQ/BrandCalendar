@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="cc-tool-version" content="V1.0 New Jersey">
+<meta name="robots" content="noindex">
+<title>Survey</title>
+<!-- SIMPLE SURVEY · V1.0 New Jersey, 28 Nov 2026 (Chirag approved mockup 01).
+     One page for every Simple survey made in MarTech: ?s=<survey> picks it.
+     Its look and questions come from survey_public; entries go through
+     survey_submit. ?test=1 marks the entry as a test. ?preview=1 is
+     MarTech's live preview: it draws whatever MarTech sends it. -->
+<style>
+:root{--c:#D62828;--on:#fff;--ink:#1d1a18;--mut:#7c716a;--line:#e2d9cf;--bg:#F7F4EF}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif}
+body{display:flex;justify-content:center}
+.app{width:100%;max-width:480px;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:var(--bg)}
+.scr{display:none;flex:1;flex-direction:column}.scr.on{display:flex}
+.top{background:var(--c);color:var(--on);padding:22px 22px 24px}
+.top.sm{padding:14px 22px}
+.logo{display:flex;align-items:center;min-height:34px}
+.logo img{max-height:44px;max-width:180px;object-fit:contain}
+.top.sm .logo{min-height:26px}.top.sm .logo img{max-height:30px}
+.logo b{font:700 19px/1 Georgia,serif;letter-spacing:.04em}
+.top.sm .logo b{font-size:16px}
+.top h1{font:700 27px/1.15 Georgia,serif;margin:22px 0 8px;word-wrap:break-word}
+.top p{margin:0;opacity:.85;font-size:15px;line-height:1.45}
+.bd{padding:20px 22px calc(22px + env(safe-area-inset-bottom));flex:1;display:flex;flex-direction:column;gap:14px}
+.bar{display:flex;gap:5px}.bar i{flex:1;height:4px;border-radius:3px;background:#e4ddd4}.bar i.on{background:var(--c)}
+.k{font-size:12px;color:var(--mut);font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+h2{font:700 22px/1.25 Georgia,serif;margin:0;word-wrap:break-word}
+.ch{display:flex;flex-wrap:wrap;gap:8px}
+.ch button{border:1.5px solid #d9cfc4;border-radius:999px;padding:11px 16px;font:600 15px inherit;font-family:inherit;background:#fff;color:var(--ink);cursor:pointer;text-align:left}
+.ch button.on{background:var(--c);border-color:var(--c);color:var(--on)}
+.stars{display:flex;gap:8px}.stars button{flex:1;height:52px;border-radius:12px;border:1.5px solid #d9cfc4;background:#fff;font:700 17px inherit;font-family:inherit;color:var(--ink);cursor:pointer}
+.stars button.on{background:var(--c);color:var(--on);border-color:var(--c)}
+.sl{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+textarea,input.in{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;font:16px inherit;font-family:inherit;background:#fff;color:var(--ink);outline:none}
+textarea{min-height:110px;resize:vertical}
+textarea:focus,input.in:focus{border-color:var(--c)}
+.f{display:flex;flex-direction:column;gap:6px}
+.f small{font-size:11.5px;color:var(--mut);font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.f small em{font-style:normal;text-transform:none;letter-spacing:0;font-weight:500}
+.row{display:flex;align-items:center;gap:8px}.row b{font-size:16px}
+.consent{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--mut);cursor:pointer;line-height:1.4}
+.consent input{width:20px;height:20px;accent-color:var(--c);margin:0;flex:none}
+.btn{margin-top:auto;background:var(--c);color:var(--on);border:0;border-radius:14px;padding:16px;font:700 16px inherit;font-family:inherit;cursor:pointer;width:100%}
+.btn:disabled{opacity:.45;cursor:default}
+.back{background:none;border:0;color:var(--mut);font:600 14px inherit;font-family:inherit;cursor:pointer;padding:6px 0;align-self:center}
+.err{color:#B4232F;font-size:14px;min-height:18px}
+.ty{align-items:center;text-align:center;justify-content:center;padding:40px 26px;gap:14px;flex:1;display:flex;flex-direction:column}
+.tick{width:68px;height:68px;border-radius:50%;background:var(--c);color:var(--on);display:grid;place-items:center;font-size:34px}
+.code{border:2px dashed var(--c);border-radius:12px;padding:12px 22px;font:700 24px ui-monospace,Menlo,monospace;color:var(--ink);background:#fff;letter-spacing:.04em}
+.mut{color:var(--mut);font-size:15px;line-height:1.5}
+.test{position:fixed;top:10px;right:10px;background:#0d0d0d;color:#fff;font:700 11px inherit;font-family:inherit;letter-spacing:.06em;padding:5px 9px;border-radius:999px;z-index:5}
+.msg{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:40px 28px;color:var(--mut);font-size:16px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="app" id="app"><div class="msg" id="msg">Opening the survey…</div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(function(){
+var SB_URL = "https://qsxldzqdjdplffxqdokd.supabase.co";
+var SB_KEY = "sb_publishable_6ng_3jnvQbJUZifYTxmRrw_0yhCZuY9";
+var Q = new URLSearchParams(location.search);
+var SLUG = (function(){ var s = Q.get("s") || ""; return /^[a-z0-9-]{3,60}$/.test(s) ? s : ""; })();
+var TEST = Q.get("test") === "1";
+var PREVIEW = Q.get("preview") === "1";
+var sbc = null; if(!PREVIEW){ try{ sbc = window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:false}}); }catch(e){} }
+
+var F = null, DRAW = true, at = "look", qi = 0, ans = {}, who = {name:"", mobile:"", email:"", city:"", company:"", consent:false}, sent = null, busy = false;
+
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function el(id){ return document.getElementById(id); }
+/* white or dark text on the brand colour, whichever reads */
+function onColour(hex){ var m = /^#?([0-9a-f]{6})$/i.exec(hex || ""); if(!m) return "#fff";
+  var n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 170 ? "#1d1a18" : "#fff"; }
+function qs(){ return (F && F.questions || []).filter(function(q){ return q && String(q.q || "").trim(); }); }
+function fieldsOn(){ var f = (F && F.fields) || {}; return ["email","city","company"].filter(function(k){ return !!f[k]; }); }
+var LABEL = {email:"Email", city:"City", company:"Company"};
+
+function logo(sm){
+  return '<div class="logo">' + (F.logo ? '<img src="' + esc(F.logo) + '" alt="' + esc(F.brand || "") + '">' : '<b>' + esc((F.brand || "").toUpperCase()) + '</b>') + '</div>';
+}
+function bar(n){ var t = qs().length + 1, h = ""; for(var i = 0; i < t; i++) h += '<i' + (i < n ? ' class="on"' : '') + '></i>'; return '<div class="bar">' + h + '</div>'; }
+
+function draw(){
+  if(!F) return;
+  document.documentElement.style.setProperty("--c", /^#[0-9a-f]{6}$/i.test(F.colour || "") ? F.colour : "#D62828");
+  document.documentElement.style.setProperty("--on", onColour(F.colour));
+  if(F.headline) document.title = F.headline;
+  var list = qs(), h = "";
+  if(at === "look"){
+    h = '<div class="scr on"><div class="top">' + logo() + '<h1>' + esc(F.headline || "") + '</h1>' + (F.sub ? '<p>' + esc(F.sub) + '</p>' : '') + '</div>'
+      + '<div class="bd"><button class="btn" id="go">' + esc(F.button || "Start") + '</button></div></div>';
+  } else if(at === "q"){
+    var q = list[qi]; if(!q){ at = "d"; return draw(); }
+    var a = ans[q.id] || [], body = "";
+    if(q.type === "one" || q.type === "many"){
+      body = '<div class="ch">' + (q.options || []).filter(function(o){ return String(o).trim(); }).map(function(o){
+        return '<button type="button" data-o="' + esc(o) + '"' + (a.indexOf(o) >= 0 ? ' class="on"' : '') + '>' + esc(o) + '</button>'; }).join("") + '</div>'
+        + (q.type === "many" ? '<div class="mut" style="font-size:13px">Pick all that apply</div>' : '');
+    } else if(q.type === "rating"){
+      body = '<div class="stars">' + [1,2,3,4,5].map(function(n){ return '<button type="button" data-o="' + n + '"' + (a[0] == n ? ' class="on"' : '') + '>' + n + '</button>'; }).join("")
+        + '</div><div class="sl"><span>Poor</span><span>Great</span></div>';
+    } else {
+      body = '<textarea id="txt" maxlength="500" placeholder="Type here">' + esc(a[0] || "") + '</textarea>';
+    }
+    var ok = q.type === "text" || a.length > 0;
+    h = '<div class="scr on"><div class="top sm">' + logo(1) + '</div><div class="bd">' + bar(qi + 1)
+      + '<div class="k">Question ' + (qi + 1) + ' of ' + list.length + '</div><h2>' + esc(q.q) + '</h2>' + body
+      + '<button class="btn" id="go"' + (ok ? '' : ' disabled') + '>Next</button><button class="back" id="bk">Back</button></div></div>';
+  } else if(at === "d"){
+    var extra = fieldsOn().map(function(k){ return '<label class="f"><small>' + LABEL[k] + ' <em>· optional</em></small><input class="in" data-w="' + k + '" value="' + esc(who[k]) + '"'
+      + (k === "email" ? ' type="email" inputmode="email" autocomplete="email"' : ' autocomplete="' + (k === "city" ? "address-level2" : "organization") + '"') + '></label>'; }).join("");
+    h = '<div class="scr on"><div class="top sm">' + logo(1) + '</div><div class="bd">' + bar(list.length + 1)
+      + '<div class="k">Last step</div><h2>Your details</h2>'
+      + '<label class="f"><small>Name</small><input class="in" data-w="name" autocomplete="name" value="' + esc(who.name) + '"></label>'
+      + '<label class="f"><small>Mobile</small><div class="row"><b>+91</b><input class="in" data-w="mobile" inputmode="numeric" autocomplete="tel-national" maxlength="11" value="' + esc(who.mobile) + '"></div></label>'
+      + extra
+      + '<label class="consent"><input type="checkbox" id="cs"' + (who.consent ? ' checked' : '') + '><span id="cst">I agree to be contacted by ' + esc(F.brand || "the brand") + '.</span></label>'
+      + '<div class="err" id="er"></div>'
+      + '<button class="btn" id="go">' + (busy ? "Sending…" : "Send") + '</button>' + (list.length ? '<button class="back" id="bk">Back</button>' : '') + '</div></div>';
+  } else if(at === "t"){
+    var t = F.thanks || {}, nm = String(who.name || "").trim().split(/\s+/)[0] || "";
+    var hl = String(t.headline || "Thank you!").replace(/\{name\}/g, nm).replace(/,\s*!/, "!");
+    h = '<div class="scr on"><div class="top sm">' + logo(1) + '</div><div class="ty"><div class="tick">✓</div><h2>' + esc(hl) + '</h2>'
+      + (sent && sent.dup ? '<div class="mut">You had already entered from this number.</div>' : '')
+      + (t.sub ? '<div class="mut">' + esc(t.sub) + '</div>' : '')
+      + (DRAW ? '<div class="code">' + esc(sent && sent.code || "AB-1042") + '</div>' : '') + '</div></div>';
+  } else if(at === "closed"){
+    h = '<div class="scr on"><div class="top">' + logo() + '</div><div class="msg">This survey is closed. Thank you for your interest.</div></div>';
+  }
+  el("app").innerHTML = (TEST && !PREVIEW ? '<div class="test">TEST</div>' : '') + h;
+  wire();
+}
+
+function wire(){
+  var go = el("go"), bk = el("bk"), list = qs();
+  if(at === "look" && go) go.onclick = function(){ if(PREVIEW) return; at = list.length ? "q" : "d"; qi = 0; draw(); };
+  if(at === "q"){
+    var q = list[qi];
+    document.querySelectorAll(".ch button,.stars button").forEach(function(b){ b.onclick = function(){
+      if(PREVIEW) return;
+      var v = b.getAttribute("data-o"), a = ans[q.id] || [];
+      if(q.type === "many"){ a = a.indexOf(v) >= 0 ? a.filter(function(x){ return x !== v; }) : a.concat([v]); }
+      else a = [q.type === "rating" ? +v : v];
+      ans[q.id] = a; draw();
+    }; });
+    var tx = el("txt"); if(tx) tx.oninput = function(){ ans[q.id] = tx.value.trim() ? [tx.value.slice(0, 500)] : []; };
+    if(go) go.onclick = function(){ if(PREVIEW) return; if(qi < list.length - 1){ qi++; } else at = "d"; draw(); window.scrollTo(0, 0); };
+    if(bk) bk.onclick = function(){ if(PREVIEW) return; if(qi > 0) qi--; else at = "look"; draw(); };
+  }
+  if(at === "d"){
+    document.querySelectorAll("[data-w]").forEach(function(i){ i.oninput = function(){ var k = i.getAttribute("data-w");
+      who[k] = k === "mobile" ? i.value.replace(/\D/g, "").slice(0, 10) : i.value; if(k === "mobile") i.value = who.mobile; }; });
+    var cs = el("cs"); if(cs) cs.onchange = function(){ who.consent = cs.checked; };
+    if(bk) bk.onclick = function(){ if(PREVIEW) return; at = "q"; qi = Math.max(0, list.length - 1); draw(); };
+    if(go) go.onclick = send;
+  }
+}
+
+function send(){
+  if(PREVIEW || busy) return;
+  var er = el("er"), name = String(who.name || "").trim();
+  if(name.length < 2){ er.textContent = "Please enter your name."; return; }
+  if(!/^[6-9][0-9]{9}$/.test(who.mobile)){ er.textContent = "Please enter your 10-digit mobile number."; return; }
+  if(who.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(who.email.trim())){ er.textContent = "Please check your email."; return; }
+  if(!who.consent){ er.textContent = "Please tick the box to agree."; return; }
+  var answers = {}; qs().forEach(function(q){ if(ans[q.id] && ans[q.id].length) answers[q.id] = ans[q.id]; });
+  fieldsOn().forEach(function(k){ var v = String(who[k] || "").trim(); if(v) answers[k] = v.slice(0, 120); });
+  busy = true; draw();
+  sbc.rpc("survey_submit", {p_slug: SLUG, p_entry: {is_test: TEST, name: name, mobile: who.mobile, consent: true,
+    consent_text: "I agree to be contacted by " + (F.brand || "the brand") + ".", answers: answers}}).then(function(r){
+    busy = false;
+    if(r.error){ var m = r.error.message || "";
+      if(/survey_closed/.test(m)){ at = "closed"; draw(); return; }
+      draw(); el("er").textContent = /bad_mobile/.test(m) ? "Please check your mobile number." : /bad_name/.test(m) ? "Please check your name." : "That did not go through. Please try again."; return; }
+    sent = {code: r.data && r.data.code, dup: !!(r.data && r.data.duplicate)}; at = "t"; draw();
+  }, function(){ busy = false; draw(); el("er").textContent = "No connection. Please try again."; });
+}
+
+/* ── MarTech's live preview ── */
+if(PREVIEW){
+  window.addEventListener("message", function(e){
+    var d = e.data || {};
+    if(d.type === "sv-preview"){ F = d.form || {}; DRAW = d.draw !== false; if(!who.name){ who.name = "Priya Shah"; who.mobile = "9876543210"; } draw(); }
+    if(d.type === "sv-goto"){ at = d.step === "live" ? "look" : d.step; qi = 0; if(at === "q" && !qs().length) at = "look"; draw(); }
+  });
+  try{ parent.postMessage({type: "sv-ready"}, "*"); }catch(e){}
+  return;
+}
+if(!SLUG || !sbc){ el("msg").textContent = "This survey link is not complete."; return; }
+sbc.rpc("survey_public", {p_slug: SLUG}).then(function(r){
+  if(r.error || !r.data || !r.data.form){ el("msg").textContent = "This survey could not be found."; return; }
+  F = r.data.form; DRAW = r.data.draw !== false;
+  var st = r.data.status;
+  at = (st === "live" || st === "testing" || TEST) ? "look" : "closed";
+  draw();
+}, function(){ el("msg").textContent = "No connection. Please try again."; });
+})();
+</script>
+</body>
+</html>

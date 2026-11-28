@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="cc-tool-version" content="V1.0 New Jersey">
+<meta name="robots" content="noindex">
+<title>Lucky draw</title>
+<!-- SIMPLE SURVEY · LUCKY DRAW · V1.0 New Jersey, 28 Nov 2026.
+     The big-screen draw for any Simple survey (?s=<survey>). It reads the
+     entries as the CC person signed in to MarTech on this same address.
+     Test entries are left out unless ?tests=1. Winners leave the pool. -->
+<style>
+:root{--c:#D62828;--on:#fff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;background:#0d0d0d;color:#fff}
+.wrap{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:40px;text-align:center;background:radial-gradient(ellipse at top,var(--c) 0%,#0d0d0d 70%)}
+.logo img{max-height:80px;max-width:320px;object-fit:contain}
+.logo b{font:700 34px Georgia,serif;letter-spacing:.06em}
+h1{font:700 clamp(28px,4vw,54px)/1.1 Georgia,serif;margin:0}
+.n{font-size:20px;opacity:.75}
+.slot{min-width:min(680px,90vw);border-radius:28px;background:#fff;color:#0d0d0d;padding:34px 40px;box-shadow:0 30px 80px #0008}
+.slot .code{font:800 clamp(48px,8vw,104px)/1 ui-monospace,Menlo,monospace;letter-spacing:.04em}
+.slot .who{font:700 clamp(24px,3vw,40px) Georgia,serif;margin-top:14px;min-height:1.2em}
+.slot .mob{font-size:20px;color:#666;margin-top:6px;min-height:1.2em}
+.slot.spin .code{color:#999}
+.btn{background:#fff;color:#0d0d0d;border:0;border-radius:16px;padding:18px 34px;font:800 22px inherit;font-family:inherit;cursor:pointer}
+.btn:disabled{opacity:.4;cursor:default}
+.won{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:900px}
+.won span{background:#ffffff1f;border-radius:999px;padding:8px 16px;font-size:16px}
+.gate{font-size:20px;opacity:.85;max-width:560px;line-height:1.5}
+.gate a{color:#fff}
+.tst{position:fixed;top:14px;right:14px;background:#fff;color:#0d0d0d;font:800 12px inherit;font-family:inherit;padding:6px 10px;border-radius:999px;letter-spacing:.06em}
+</style>
+</head>
+<body>
+<div class="wrap" id="w"><div class="gate">Opening the draw…</div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(function(){
+var SB_URL = "https://qsxldzqdjdplffxqdokd.supabase.co", SB_KEY = "sb_publishable_6ng_3jnvQbJUZifYTxmRrw_0yhCZuY9";
+var Q = new URLSearchParams(location.search);
+var SLUG = (function(){ var s = Q.get("s") || ""; return /^[a-z0-9-]{3,60}$/.test(s) ? s : ""; })();
+var TESTS = Q.get("tests") === "1";
+var sbc = window.supabase.createClient(SB_URL, SB_KEY);
+var F = {}, TITLE = "", EV = null, pool = [], won = [], spinning = false, last = null;
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function short(n){ var p = String(n || "").trim().split(/\s+/); return p[0] + (p[1] ? " " + p[1].charAt(0) + "." : ""); }
+function mask(m){ var d = String(m || "").replace(/\D/g, "").slice(-10); return d.length === 10 ? "+91 " + d.slice(0, 2) + "XXX XX" + d.slice(7) : ""; }
+function fair(n){ var a = new Uint32Array(1); try{ crypto.getRandomValues(a); return a[0] % n; }catch(e){ return Math.floor(Math.random() * n); } }
+function left(){ return pool.filter(function(e){ return won.indexOf(e.entry_code) < 0; }); }
+function draw(){
+  var l = left();
+  document.getElementById("w").innerHTML = (TESTS ? '<div class="tst">TEST ENTRIES INCLUDED</div>' : '')
+    + '<div class="logo">' + (F.logo ? '<img src="' + esc(F.logo) + '" alt="">' : '<b>' + esc((F.brand || "").toUpperCase()) + '</b>') + '</div>'
+    + '<h1>' + esc(TITLE) + '</h1>'
+    + '<div class="slot" id="slot"><div class="code" id="code">' + esc(last ? last.entry_code : "— — —") + '</div>'
+    + '<div class="who" id="who">' + esc(last ? short(last.name) : "") + '</div><div class="mob" id="mob">' + esc(last ? mask(last.mobile) : "") + '</div></div>'
+    + '<button class="btn" id="go"' + (l.length && !spinning ? '' : ' disabled') + '>' + (won.length ? "Draw again" : "Draw a winner") + '</button>'
+    + '<div class="n">' + l.length + (l.length === 1 ? " entry" : " entries") + ' in the draw</div>'
+    + (won.length ? '<div class="won">' + won.map(function(c, i){ var e = pool.find(function(x){ return x.entry_code === c; }) || {};
+        return '<span>' + (i + 1) + '. ' + esc(c) + ' · ' + esc(short(e.name)) + '</span>'; }).join("") + '</div>' : '');
+  var b = document.getElementById("go"); if(b) b.onclick = spin;
+}
+function spin(){
+  var l = left(); if(!l.length || spinning) return;
+  spinning = true; draw();
+  var slot = document.getElementById("slot"), code = document.getElementById("code");
+  slot.classList.add("spin"); document.getElementById("who").textContent = ""; document.getElementById("mob").textContent = "";
+  var t0 = Date.now(), pick = l[fair(l.length)];
+  (function tick(){
+    var el = Date.now() - t0;
+    if(el < 3200){ code.textContent = l[fair(l.length)].entry_code; setTimeout(tick, 40 + el / 25); return; }
+    won.push(pick.entry_code); last = pick; spinning = false; draw();
+  })();
+}
+function load(){
+  return sbc.from("survey_events").select("id,title").eq("slug", SLUG).is("deleted_at", null).maybeSingle().then(function(r){
+    if(r.error || !r.data){ gate("This draw is not open to you. Sign in to MarTech on this computer first."); return; }
+    EV = r.data.id; TITLE = r.data.title;
+    var q = sbc.from("survey_responses").select("entry_code,name,mobile,is_test").eq("event_id", EV).is("deleted_at", null).order("created_at").range(0, 9999);
+    if(!TESTS) q = q.eq("is_test", false);
+    return q.then(function(x){ if(!x.error){ pool = x.data || []; if(!spinning) draw(); } });
+  });
+}
+function gate(t){ document.getElementById("w").innerHTML = '<div class="gate">' + esc(t) + '<br><br><a href="../../martech/">Open MarTech</a></div>'; }
+if(!SLUG){ gate("This draw link is not complete."); return; }
+sbc.auth.getSession().then(function(s){
+  if(!s || !s.data || !s.data.session){ gate("Sign in to MarTech on this computer first, then open this screen again."); return; }
+  sbc.rpc("survey_public", {p_slug: SLUG}).then(function(r){
+    F = (r.data && r.data.form) || {};
+    if(/^#[0-9a-f]{6}$/i.test(F.colour || "")) document.documentElement.style.setProperty("--c", F.colour);
+    load(); setInterval(function(){ if(!spinning) load(); }, 20000);
+  });
+});
+})();
+</script>
+</body>
+</html>
