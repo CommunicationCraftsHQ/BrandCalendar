@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V119.28 Cappadocia"/>
+<meta name="cc-tool-version" content="V119.29 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14929,7 +14929,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V119.28 Cappadocia";
+const TOOL_VERSION="V119.29 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -18465,12 +18465,18 @@ function fbHighlightMentions(h){
      the tool, however it had been picked from the menu. An @ inside a
      word (an email address) still must not match, which is why this is
      a list of boundaries rather than a lookbehind for "not a letter". */
-  return h.replace(/(^|[\s>\u00a0(\[])@([A-Za-z0-9._-]+)/g,(m,pre,name)=>{
+  return h.replace(/(^|[\s>\u00a0(\[])@([A-Za-z0-9._-]+)/g,(m,pre,full)=>{
+    /* V119.29 — Chirag, 28 Nov: a tag shows the person's display name, with its
+       capitals ("@Chirag Dagli"), not the sign-in handle. What is stored and what
+       is typed stay the handle; a full stop that ends the sentence is not part of it. */
+    const tail=(/[._-]+$/.exec(full)||[""])[0], name=tail?full.slice(0,-tail.length):full;
+    if(!name) return m;
     const e=emojiFor(name);
     const isMe=mine&&String(name).toLowerCase()===mine;
-    return pre+'<span style="color:'+(isMe?"var(--acc)":"var(--text)")+';font-weight:700;white-space:nowrap;">'+
+    let shown=null; try{ shown=pfTagName(name); }catch(x){}
+    return pre+'<span title="@'+escAttr(name)+'" style="color:'+(isMe?"var(--acc)":"var(--text)")+';font-weight:700;white-space:nowrap;">'+
       (e?'<span style="font-style:normal;">'+escAttr(e)+'</span>\u00a0':'')+
-      '@'+name+'</span>';
+      '@'+(shown?escHtml(shown):name)+'</span>'+tail;
   });
 }
 
@@ -19100,7 +19106,7 @@ function notifExcerpt(it){
     catch(e){ s=s.replace(new RegExp("@"+esc+"(?![\\w.])","gi"),""); }
   }
   s=s.replace(/\s+/g," ").trim().replace(/^[,:;\-–—]\s*/,"");
-  if(s) return {text:s.slice(0,200),dim:false};
+  if(s){ let t=s.slice(0,200); try{ t=pfTagWords(t); }catch(e){} return {text:t,dim:false}; }   /* V119.29 — tags read as names */
   const n=(assetsFor("message",it.c.id)||[]).length;
   if(taskReplyOf(String(it.c.body||"")).aid) return {text:"Replied to a file",dim:true};
   if(taskReplyOf(String(it.c.body||"")).mid) return {text:"Replied to a message",dim:true};
@@ -40443,6 +40449,21 @@ function pfPerson(nameOrEmail){
   if(mine&&(s===mine||k===mine.split("@")[0])) return {dname:ME.dname||"",photo:ME.photo||""};
   return (PEOPLE||[]).find(x=>s.indexOf("@")>-1?String(x.email||"").toLowerCase()===s:String(x.name||"").toLowerCase()===k)||null;
 }
+/* V119.29 — what a tag shows: the display name the person chose, else their
+   sign-in handle tidied ("dhaval.s" → "Dhaval S"). Unknown handles stay as typed. */
+function pfTagName(handle){
+  const h=String(handle||"").trim(); if(!h) return null;
+  const p=pfPerson(h); if(!p) return null;
+  return (p.dname&&String(p.dname).trim())||h.replace(/[._-]+/g," ").replace(/\b\w/g,c=>c.toUpperCase()).trim();
+}
+/* the same for plain words (the bell, Review, a closed brief) */
+function pfTagWords(text){
+  return String(text==null?"":text).replace(/(^|[\s\u00a0(\[“"'])@([A-Za-z0-9._-]+)/g,(m,pre,full)=>{
+    const tail=(/[._-]+$/.exec(full)||[""])[0], name=tail?full.slice(0,-tail.length):full;
+    let shown=null; try{ shown=name?pfTagName(name):null; }catch(x){}
+    return shown?pre+"@"+shown+tail:m;
+  });
+}
 function nameShow(name,email,kind){
   if(kind==="client") return name||"";
   const p=pfPerson(email||name);
@@ -49553,7 +49574,7 @@ function v44LinkWord(url){
       src="<div>"+r.innerHTML+"</div>";
     }catch(e){} }
     const words=String(wPlain(src)).replace(/https?:\/\/[^\s<>"\u0001]+/g,u=>{ const c=u.replace(/[.,;:)\]]+$/,""); lk.push(wEsc(c)); return "\u0001"+(lk.length-1)+"\u0002"+u.slice(c.length); }).trim();
-    const txt=escHtml(words).replace(/\n{2,}/g,"\n").replace(/\n/g,"<br>")
+    const txt=fbHighlightMentions(escHtml(words).replace(/\n{2,}/g,"\n").replace(/\n/g,"<br>"))   /* V119.29 — a tag in a closed brief is a tag */
       .replace(/\u0001(\d+)\u0002/g,(m,i)=>{ try{ return `<span onclick="event.stopPropagation()">${wLinkify(lk[+i])}</span>`; }catch(e){ return ""; } });
     return h.replace(/<div class="bx">[\s\S]*?<\/div><\/div><div class="br-start">/,()=>`<div class="bx v44-cl">${txt}</div></div><div class="br-start">`);
   };
