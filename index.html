@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V119.29 Cappadocia"/>
+<meta name="cc-tool-version" content="V119.30 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -6246,6 +6246,7 @@ select.pr-fv.cc-stsel{height:34px;padding:0 28px 0 10px;background-color:#fff;}
         <div class="bpsep"></div>
         <div class="brow" data-need="staff" id="acct-helpdesk-row" onclick="closeAllPops();openHelpDesk()"><i class="ti ti-lifebuoy"></i><span class="bnm">Help desk</span><span id="acct-helpdesk-dot" style="display:none;margin-left:auto;width:7px;height:7px;border-radius:50%;background:var(--acc);flex:none;"></span></div>
         <div class="brow" data-need="suitepeople" id="acct-suite-row" onmouseenter="openSuiteFlyout()" onmouseleave="closeSuiteFlyout()"><i class="ti ti-layout-grid"></i><span class="bnm">CC Suite</span><i class="ti ti-chevron-right" style="margin-left:auto;font-size:12px;opacity:.5;"></i></div>
+        <div class="brow" data-need="signinas" id="acct-sa-row" onclick="closeAllPops();saOpen()"><i class="ti ti-switch-horizontal"></i><span class="bnm">Sign in as…</span></div>
         <div class="bpsep"></div>
         <div class="brow" onclick="closeAllPops();openProfile()"><span id="acct-emoji-row" style="font-size:15px;width:16px;height:16px;text-align:center;line-height:1;display:inline-flex;align-items:center;justify-content:center;">🙂</span><span class="bnm">Your profile</span></div>
         <!-- V118.41 — Sign out lives in Your profile now -->
@@ -14929,7 +14930,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V119.29 Cappadocia";
+const TOOL_VERSION="V119.30 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -60402,6 +60403,141 @@ document.head.insertAdjacentHTML("beforeend",`<style id="rv-dash-27-css">
 @media(max-width:900px){ .rvd-pair,.rvd-rest{grid-template-columns:minmax(0,1fr)} #rvd-dash .fin-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important} }
 </style>`);
 
+</script>
+<script id="sign-in-as-30">
+/* ══ V119.30 CAPPADOCIA · SIGN IN AS A PERSON ══════════════════════════
+   Chirag, 28 Nov: "a functionality to login as any of the users to see
+   the tool from their login" — option A (a real sign-in as the person),
+   mockup "01 - Sign in as a team member" approved.
+
+   The Super administrator only. The server function `sign-in-as` checks
+   that again, writes the use to sign_in_as_log (SQL file 130) and hands
+   back a one-time sign-in for the chosen person; nobody's password is
+   read or changed and the person gets no email.
+
+   His own session is kept aside in this browser so "Back to …" returns
+   him to it. While he is somebody else: a red strip on every page, no
+   password change, and signing out ends only this borrowed session —
+   never the person's own. */
+const SA_KEY="cc-signin-as", SA_FN=SB_URL+"/functions/v1/sign-in-as";
+var SA={q:"",pick:null,busy:false,err:""};
+function saState(){ try{ const s=JSON.parse(localStorage.getItem(SA_KEY)||"null"); return s&&s.home&&s.home.id&&s.as&&s.as.id?s:null; }catch(e){ return null; } }
+function saClear(){ try{ localStorage.removeItem(SA_KEY); }catch(e){} }
+function saOn(){ const s=saState(); return !!(s&&ME&&ME.id&&ME.id===s.as.id); }
+function saLabel(p){ let n=""; try{ n=p.dname||""; }catch(e){} return n||String(p.name||String(p.email||"").split("@")[0]||"Someone").replace(/[._-]+/g," ").replace(/\b\w/g,c=>c.toUpperCase()); }
+function saRole(p){ return p.role==="client"?"Client":p.toolRole==="super_admin"?"Super administrator":p.toolRole==="account_manager"?"Account manager":p.role==="admin"||p.toolRole==="admin"?"Admin":"Team"; }
+function saClose(){ const o=document.getElementById("sa-ov"); if(o) o.remove(); SA.pick=null; SA.busy=false; SA.err=""; }
+function saHtml(){
+  if(SA.pick){ const n=escHtml(SA.pick.label), f=escHtml(SA.pick.label.split(" ")[0]);
+    return `<h3>Sign in as ${n}?</h3>
+      <div class="f"><span>You will see</span><b>Every tool exactly as ${f} sees it</b></div>
+      <div class="f"><span>Anything you save</span><b>Goes under ${f}'s name</b></div>
+      <div class="f"><span>Recorded</span><b>Your name, ${f}'s name, the time</b></div>
+      ${SA.err?`<div class="er">${escHtml(SA.err)}</div>`:""}
+      <div class="ft"><button class="btn btn-g" onclick="SA.pick=null;SA.err='';saPaint()"${SA.busy?" disabled":""}>Cancel</button><button class="btn btn-p" onclick="saGo()"${SA.busy?" disabled":""}>${SA.busy?"Signing in…":"Sign in as "+f}</button></div>`; }
+  const q=SA.q.trim().toLowerCase();
+  const list=(PEOPLE||[]).filter(p=>p&&p.id&&p.id!==ME.id&&p.role!=="pending").map(p=>({p,label:saLabel(p)}))
+    .filter(x=>!q||x.label.toLowerCase().includes(q)||String(x.p.email||"").toLowerCase().includes(q))
+    .sort((a,b)=>a.label.localeCompare(b.label)).slice(0,40);
+  return `<h3>Sign in as</h3>
+    <input class="q" id="sa-q" placeholder="Search people" value="${escAttr(SA.q)}" oninput="SA.q=this.value;saPaint(true)">
+    <div class="ol">${list.map(x=>`<div class="o" onclick="saPick('${escAttr(x.p.id)}')"><span class="e">${x.p.emoji?escHtml(x.p.emoji):"·"}</span><span class="n">${escHtml(x.label)}</span><em>${saRole(x.p)}</em></div>`).join("")||`<div class="o mu">Nobody matches.</div>`}</div>
+    <div class="ft"><button class="btn btn-g" onclick="saClose()">Cancel</button></div>`;
+}
+function saPaint(keep){
+  const b=document.getElementById("sa-box"); if(!b) return;
+  const at=keep&&document.activeElement&&document.activeElement.id==="sa-q"?document.activeElement.selectionStart:null;
+  b.innerHTML=saHtml();
+  if(at!=null){ const n=document.getElementById("sa-q"); if(n){ n.focus(); try{ n.setSelectionRange(at,at); }catch(e){} } }
+}
+function saOpen(){
+  if(!isSuperAdmin()||saOn()) return;
+  saClose(); SA.q="";
+  document.body.insertAdjacentHTML("beforeend",`<div id="sa-ov" onclick="if(event.target===this&&!SA.busy) saClose()"><div id="sa-box"></div></div>`);
+  saPaint(); const n=document.getElementById("sa-q"); if(n) n.focus();
+}
+function saPick(id){ const p=(PEOPLE||[]).find(x=>x.id===id); if(!p) return; SA.pick={id,label:saLabel(p)}; SA.err=""; saPaint(); }
+async function saGo(){
+  const P=SA.pick; if(!P||SA.busy||!isSuperAdmin()) return;
+  SA.busy=true; SA.err=""; saPaint();
+  try{
+    const {data:{session}}=await sb.auth.getSession();
+    if(!session) throw new Error("You are signed out. Sign in and try again.");
+    let r;
+    try{ r=await fetch(SA_FN,{method:"POST",headers:{authorization:"Bearer "+session.access_token,apikey:SB_KEY,"content-type":"application/json"},body:JSON.stringify({action:"start",user_id:P.id})}); }
+    catch(e){ throw new Error("Could not reach the server. Check your connection and try again."); }
+    let out={}; try{ out=await r.json(); }catch(e){}
+    if(!r.ok||!out.token_hash) throw new Error(out.error||("The server refused ("+r.status+")."));
+    let mine=""; try{ mine=ME.dname||""; }catch(e){}
+    mine=mine||String(ME.email||"").split("@")[0].replace(/[._-]+/g," ").replace(/\b\w/g,c=>c.toUpperCase());
+    localStorage.setItem(SA_KEY,JSON.stringify({home:{id:session.user.id,name:mine,at:session.access_token,rt:session.refresh_token},as:{id:P.id,name:P.label},t:Date.now()}));
+    let v=await sb.auth.verifyOtp({token_hash:out.token_hash,type:"magiclink"});
+    if(v.error) v=await sb.auth.verifyOtp({token_hash:out.token_hash,type:"email"});
+    if(v.error||!v.data||!v.data.session){ saClear(); try{ await sb.auth.setSession({access_token:session.access_token,refresh_token:session.refresh_token}); }catch(e){} throw new Error((v.error&&v.error.message)||"The sign-in did not go through."); }
+    location.href=location.origin+location.pathname;
+  }catch(e){ SA.busy=false; SA.err=String(e&&e.message||e); saPaint(); }
+}
+async function saBack(){
+  const s=saState(); if(!s) return;
+  const b=document.querySelector("#sa-strip button"); if(b){ b.disabled=true; b.textContent="Going back…"; }
+  try{ if(saOn()) await sb.auth.signOut({scope:"local"}); }catch(e){}       /* ends the borrowed session only */
+  let ok=false;
+  try{ const r=await sb.auth.setSession({access_token:s.home.at,refresh_token:s.home.rt}); ok=!r.error&&!!(r.data&&r.data.session); }catch(e){}
+  saClear();
+  if(!ok){ try{ await sb.auth.signOut({scope:"local"}); }catch(e){} }
+  location.href=location.origin+location.pathname;
+}
+function saSync(){
+  const s=saState(); let bar=document.getElementById("sa-strip");
+  if(s&&ME&&ME.id&&ME.id!==s.as.id){ saClear(); }                       /* back as himself, or somebody else signed in */
+  if(!saOn()){ if(bar){ bar.remove(); try{ syncAlarmHeight(); }catch(e){} } return; }
+  if(!bar){
+    /* where the backup warning bar goes: straight under the black bar, the one place the layout already makes room for */
+    const nav=document.querySelector("nav.nav");
+    (nav&&nav.parentNode?nav:document.body).insertAdjacentHTML(nav&&nav.parentNode?"afterend":"afterbegin",`<div id="sa-strip"><span>Viewing as <b>${escHtml(s.as.name||"someone")}</b></span><span class="sp"></span><button onclick="saBack()">Back to ${escHtml(s.home.name||"your account")}</button></div>`);
+    try{ syncAlarmHeight(); }catch(e){}
+  }
+}
+/* the strip takes room: the layout already subtracts --cc-alarm-h */
+(function(){
+  const base=syncAlarmHeight;
+  syncAlarmHeight=function(){
+    base.apply(this,arguments);
+    const s=document.getElementById("sa-strip"); if(!s) return;
+    const root=document.documentElement, cur=parseFloat(root.style.getPropertyValue("--cc-alarm-h"))||0;
+    root.style.setProperty("--cc-alarm-h",(cur+s.offsetHeight)+"px");
+  };
+  try{ new MutationObserver(()=>syncAlarmHeight()).observe(document.body,{childList:true}); window.addEventListener("resize",()=>syncAlarmHeight()); }catch(e){}
+  const baseSync=syncAccount;
+  syncAccount=function(){ const r=baseSync.apply(this,arguments); try{ saSync(); }catch(e){} return r; };
+  const baseMenu=menuAllows;
+  menuAllows=function(need){ if(need==="signinas") return isSuperAdmin()&&!saOn(); return baseMenu.apply(this,arguments); };
+  /* while he is somebody else: their password is not his to change, and
+     signing out must not sign the real person out of their own devices */
+  try{
+    const uu=sb.auth.updateUser.bind(sb.auth);
+    sb.auth.updateUser=async function(){ if(saState()) return {data:{user:null},error:{message:"Not while you are signed in as someone else. Go back to your own account first."}}; return uu.apply(null,arguments); };
+    const so=sb.auth.signOut.bind(sb.auth);
+    sb.auth.signOut=async function(opts){ if(saState()){ const r=await so({scope:"local"}); saClear(); return r; } return so(opts); };
+  }catch(e){}
+  try{ if(typeof ME==="object"&&ME&&ME.id) saSync(); }catch(e){}
+})();
+document.head.insertAdjacentHTML("beforeend",`<style id="sign-in-as-30-css">
+#sa-strip{display:flex;align-items:center;gap:12px;height:36px;padding:0 18px;background:#C62828;color:#fff;font-size:13px;font-weight:600;position:relative;z-index:5000}
+#sa-strip b{font-weight:800}#sa-strip .sp{flex:1}
+#sa-strip button{background:#fff;color:#C62828;border:0;border-radius:8px;padding:5px 12px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer}#sa-strip button:disabled{opacity:.7;cursor:default}
+#sa-ov{position:fixed;inset:0;z-index:9000;background:rgba(13,13,13,.38);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh}
+#sa-box{width:400px;max-width:calc(100vw - 24px);background:#fff;border-radius:14px;box-shadow:0 18px 60px rgba(0,0,0,.22);padding:20px;font-size:13.5px}
+#sa-box h3{margin:0 0 12px;font-size:16px;font-weight:800}
+#sa-box .q{display:block;width:100%;padding:8px 11px;border:1px solid var(--div);border-radius:9px;font:inherit;font-size:13px;outline:none;margin-bottom:8px;background:#fff;color:inherit}
+#sa-box .ol{max-height:320px;overflow:auto;margin:0 -8px}
+#sa-box .o{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;font-weight:600;cursor:pointer}#sa-box .o:hover{background:#F4F2EE}#sa-box .o.mu{color:var(--subtle);font-weight:500;cursor:default}
+#sa-box .o .e{width:22px;height:22px;border-radius:50%;background:#F1EEEA;display:grid;place-items:center;font-size:12px;flex:none}
+#sa-box .o .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#sa-box .o em{font-style:normal;color:var(--subtle);font-weight:500;font-size:12px;flex:none}
+#sa-box .f{display:flex;gap:10px;padding:8px 0;border-top:1px solid #F1EEEA}#sa-box .f span{width:118px;color:var(--muted);flex:none}#sa-box .f b{font-weight:700}
+#sa-box .er{margin-top:10px;color:#C62828;font-weight:600;font-size:12.5px}
+#sa-box .ft{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+</style>`);
 </script>
 </body>
 </html>
