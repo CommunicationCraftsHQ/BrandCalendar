@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V119.30 Cappadocia"/>
+<meta name="cc-tool-version" content="V119.32 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14930,7 +14930,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V119.30 Cappadocia";
+const TOOL_VERSION="V119.32 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -51292,13 +51292,40 @@ async function loadCalPages(){
   try{
     const r=await sb.rpc("my_pages",{t:"calendar"});
     CAL_PAGES={}; (r.data||[]).forEach(p=>{ CAL_PAGES[p.key]=p; });
+    if(!r.error) CAL_PAGES_READ=true;
   }catch(e){ CAL_PAGES={}; }
+}
+/* V119.31 — THE PAGES WERE NEVER ASKED FOR. Chirag, 28 Nov, signed in as a
+   team member: "Is the mood boards not released for Dhrumi? I don't see it."
+   It was released; her Calendar had simply never read the list. boot() runs
+   from a script far above this one and asks for access as soon as the
+   profile answers, which on a normal connection is BEFORE the browser has
+   reached this script. So the wrapper below was not there yet, the list
+   stayed empty, and Studio / Mood boards were hidden from everybody who is
+   not the Super administrator (he passes every page without the list, so he
+   never saw it). Whoever arrives second now finishes the job: once a person
+   is signed in and the list has not been read, read it and redraw. */
+let CAL_PAGES_READ=false, CAL_PAGES_BUSY=false;
+function calPagesEnsure(){
+  try{
+    if(CAL_PAGES_READ||CAL_PAGES_BUSY||typeof ME!=="object"||!ME||!ME.id) return;
+    CAL_PAGES_BUSY=true;
+    loadCalPages().then(()=>{ CAL_PAGES_BUSY=false;
+      if(!CAL_PAGES_READ) return;
+      /* V119.32 — the list can shut a page as well as open one, so the redraw no longer waits for an open page */
+      const any=Object.keys(CAL_PAGES).length>0&&ME.role!=="client";
+      if(any&&!(typeof isSuperAdmin==="function"&&isSuperAdmin())){ try{ render(); }catch(e){ try{ renderBnTabs(); }catch(x){} } }
+    },()=>{ CAL_PAGES_BUSY=false; });
+  }catch(e){ CAL_PAGES_BUSY=false; }
 }
 function pageOpen(k){ if(isSuperAdmin()) return true; return !!(CAL_PAGES[k]&&CAL_PAGES[k].open); }
 function pagePreview(k){ return !!(CAL_PAGES[k]&&CAL_PAGES[k].preview); }
 (function(){
   const baseAccess=resolveAccess;
   resolveAccess=async function(){ const out=await baseAccess.apply(this,arguments); await loadCalPages(); return out; };
+  /* V119.31 — and when boot got there first (see calPagesEnsure) */
+  try{ const baseSync=syncAccount; syncAccount=function(){ const r=baseSync.apply(this,arguments); calPagesEnsure(); return r; }; }catch(e){}
+  try{ calPagesEnsure(); [600,1500,3000,6000,12000].forEach(ms=>setTimeout(calPagesEnsure,ms)); }catch(e){}
   const baseTab=bnTabAllowed;
   bnTabAllowed=function(t){ if(t&&t.page&&!pageOpen(t.page)) return false; return baseTab(t); };
   const baseRoute=routeAllows;
@@ -60538,6 +60565,136 @@ document.head.insertAdjacentHTML("beforeend",`<style id="sign-in-as-30-css">
 #sa-box .er{margin-top:10px;color:#C62828;font-weight:600;font-size:12.5px}
 #sa-box .ft{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 </style>`);
+</script>
+<script id="pages-32">
+/* ══ V119.32 CAPPADOCIA · EVERY PAGE IS ON THE LIST ═══════════════════════
+   Chirag, 28 Nov: "it is very difficult to find out which page is visible
+   to who, and I am not going to login as everyone to check everything."
+
+   Until now four pages were on the release list (Mood boards and the three
+   Studio parts) and every other page was decided by a rule written inside
+   this file: Ac Mgmt for admins and account managers, Review for everyone
+   who is not a client, the brand's tabs for anyone who may edit, and so on.
+   Nobody could read those rules without reading the code.
+
+   From here the list decides (webapp/131 - Pages - who sees which page.sql
+   seeds it with exactly what each role had), People & access › Pages shows
+   it and changes it, and this tool writes down what it actually showed so a
+   difference between the two is a red number on that screen.
+
+   THREE THINGS KEPT ON PURPOSE:
+   · a page still needs the permission it always needed — the list can shut
+     a page, it cannot hand somebody a button the database would refuse
+   · a client is not on this list at all; their screen is what it was
+   · if the list has not arrived (or file 131 has not been run) every page
+     below answers as it did in V119.31, so a slow connection or a push
+     ahead of the SQL changes nothing for anybody */
+const PG_LEGACY={
+  page_ac_mgmt:      ()=>ME.role==="admin"||ME.toolRole==="admin"||ME.toolRole==="account_manager",
+  page_review:       ()=>true,
+  page_strategy:     ()=>true,
+  page_plan:         ()=>true,
+  page_posts:        ()=>true,
+  page_tasks:        ()=>true,
+  page_promotions:   ()=>true,
+  page_master_lists: ()=>true,
+  page_trash_history:()=>true
+};
+const PG_TAB={brief:"page_strategy",mplan:"page_plan",content:"page_posts",branding:"page_tasks",promotions:"page_promotions"};
+const PG_ROUTE={brief:"page_strategy",mplan:"page_plan",content:"page_posts",branding:"page_tasks",promotions:"page_promotions",numbers:"page_promotions"};
+function pgOutside(){ return !ME||ME.role==="client"||ME.role==="pending"||!!ME.hdOnly||(typeof brIsClient==="function"&&brIsClient()); }
+(function(){
+  const basePage=pageOpen;
+  pageOpen=function(k){
+    if(!Object.prototype.hasOwnProperty.call(PG_LEGACY,k)) return basePage(k);
+    if(isSuperAdmin()) return true;
+    let old=false; try{ old=!!PG_LEGACY[k](); }catch(e){}
+    if(pgOutside()) return old;
+    const p=CAL_PAGES[k];
+    return p?!!p.open:old;
+  };
+  /* the brand's tabs */
+  BN_TABS.forEach(t=>{ if(PG_TAB[t.k]&&!t.page) t.page=PG_TAB[t.k]; });
+  /* a pasted link or a phone menu reaches the same answer as the tab */
+  const baseRoute=viewRoute;
+  viewRoute=function(v){
+    const r=baseRoute.apply(this,arguments);
+    if(r&&!r.page&&PG_ROUTE[v]&&activeBrand&&brands[activeBrand]) return Object.assign({},r,{page:PG_ROUTE[v]});
+    return r;
+  };
+  /* Ac Mgmt and Review */
+  acMay=function(){ return typeof canEdit==="function"&&canEdit()&&ME.role!=="client"&&pageOpen("page_ac_mgmt"); };
+  const baseRv=acxRvMay;
+  acxRvMay=function(){ return baseRv()&&pageOpen("page_review"); };
+  /* the account menu's two rows, and their doors */
+  const baseMenu=menuAllows;
+  menuAllows=function(need){
+    if(need==="lists")     return baseMenu.apply(this,arguments)&&pageOpen("page_master_lists");
+    if(need==="trashhist") return baseMenu.apply(this,arguments)&&pageOpen("page_trash_history");
+    return baseMenu.apply(this,arguments);
+  };
+  const baseLists=openMasterLists;
+  openMasterLists=function(){ if(!pageOpen("page_master_lists")){ capDenied("Master lists"); return; } return baseLists.apply(this,arguments); };
+  const baseTH=openTrashHistory;
+  openTrashHistory=function(){ if(!pageOpen("page_trash_history")){ capDenied("Trash & history"); return; } return baseTH.apply(this,arguments); };
+})();
+
+/* ── WHAT THIS TOOL SHOWED ───────────────────────────────────────────────
+   One row per person in page_checks: the list as the database gave it, and
+   the answer of the very functions that draw the tabs. Written when it
+   changes, and at most once a day otherwise. Not written for the Super
+   administrator (every page is his), for a client, or while he is signed
+   in as somebody — that row should be what THEIR browser did. */
+const PG_SHOWN={
+  page_mood_boards:      ()=>stuMay("mood")&&canEdit(),
+  page_studio_briefs:    ()=>stuMay("brief"),
+  page_studio_guidelines:()=>stuMay("guideline"),
+  page_studio_wow:       ()=>stuMay("wow"),
+  page_ac_mgmt:          ()=>acMay(),
+  page_review:           ()=>acxRvMay(),
+  page_strategy:         ()=>pgTabShown("brief"),
+  page_plan:             ()=>pgTabShown("mplan"),
+  page_posts:            ()=>pgTabShown("content"),
+  page_tasks:            ()=>pgTabShown("branding"),
+  page_promotions:       ()=>pgTabShown("promotions"),
+  page_master_lists:     ()=>menuAllows("lists"),
+  page_trash_history:    ()=>menuAllows("trashhist")
+};
+function pgTabShown(k){ const t=BN_TABS.find(x=>x.k===k); return !!t&&canEdit()&&bnTabAllowed(t); }
+const PG_CHK_KEY="cc-page-check";
+let PG_CHK_BUSY=false;
+async function pgReport(){
+  try{
+    if(PG_CHK_BUSY||typeof ME!=="object"||!ME||!ME.id||isSuperAdmin()||pgOutside()) return;
+    try{ if(localStorage.getItem(SA_KEY)) return; }catch(e){}
+    PG_CHK_BUSY=true;
+    let rows=null;
+    if(CAL_PAGES_READ) rows=Object.keys(CAL_PAGES).map(k=>CAL_PAGES[k]);
+    else{ const r=await sb.rpc("my_pages",{t:"calendar"}); if(!r.error) rows=r.data||[]; }
+    if(!rows){ PG_CHK_BUSY=false; return; }
+    const listed={}, shown={};
+    rows.forEach(p=>{
+      if(!p||!PG_SHOWN[p.key]) return;
+      listed[p.key]=!!p.open;
+      try{ shown[p.key]=!!PG_SHOWN[p.key](); }catch(e){ shown[p.key]=false; }
+    });
+    if(!Object.keys(listed).length){ PG_CHK_BUSY=false; return; }
+    const h=ME.id+"|"+TOOL_VERSION+"|"+Object.keys(listed).sort().map(k=>k+(listed[k]?1:0)+(shown[k]?1:0)).join(",");
+    let last=null; try{ last=JSON.parse(localStorage.getItem(PG_CHK_KEY)||"null"); }catch(e){}
+    if(last&&last.h===h&&Date.now()-last.at<20*3600*1000){ PG_CHK_BUSY=false; return; }
+    const w=await sb.from("page_checks").upsert({user_id:ME.id,tool:"calendar",shown,listed,version:TOOL_VERSION,at:new Date().toISOString()},{onConflict:"user_id,tool"});
+    if(!w.error){ try{ localStorage.setItem(PG_CHK_KEY,JSON.stringify({h,at:Date.now()})); }catch(e){} }
+    PG_CHK_BUSY=false;
+  }catch(e){ PG_CHK_BUSY=false; }
+}
+(function(){
+  let due=null;
+  const soon=()=>{ if(due) return; due=setTimeout(()=>{ due=null; pgReport(); },25000); };
+  try{ const baseSync=syncAccount; syncAccount=function(){ const r=baseSync.apply(this,arguments); soon(); return r; }; }catch(e){}
+  soon(); setTimeout(pgReport,90000);
+  /* the tabs were drawn before this script arrived: draw them once more */
+  try{ if(typeof ME==="object"&&ME&&ME.id) renderBnTabs(); }catch(e){}
+})();
 </script>
 </body>
 </html>
