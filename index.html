@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V119.26 Cappadocia"/>
+<meta name="cc-tool-version" content="V119.27 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14929,7 +14929,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V119.26 Cappadocia";
+const TOOL_VERSION="V119.27 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -59650,7 +59650,7 @@ document.head.insertAdjacentHTML("beforeend",`<style id="acx-alloc-review-17-css
    review_prefs (SQL file 127). Without that file it is kept in the
    browser, and Payments due is not offered. */
 var RVD={ok:false,busy:false,at:0,err:"",db:false,loaded:false,
-  p:{sections:[],tasks:[],brands:[],jumps:[]}, d:{}, more:{}, amB:[], team:[], payOk:false, jumpsCol:false, escOk:false, box:null};
+  p:{sections:[],tasks:[],brands:[],jumps:[],fol:null}, d:{}, more:{}, amB:[], team:[], payOk:false, jumpsCol:false, folCol:false, escOk:false, box:null, meN:10, dlN:15, dlOpen:new Set()};
 const RVD_SECS=[["me","Mentions"],["tk","Tasks I track"],["br","Brands I track"],["dl","Deliveries"],["po","Posts this week"],["fo","Followers"],["rn","Renewals due"],["pay","Payments due"]];
 const RVD_AMONLY={rn:1,pay:1};
 function rvdKey(){ return "cc-rvd-"+((ME&&ME.id)||""); }
@@ -59659,17 +59659,23 @@ function rvdNorm(p){
   (Array.isArray(p.sections)?p.sections:[]).forEach(s=>{ if(s&&RVD_SECS.some(([k])=>k===s.k)&&!have.has(s.k)){ have.add(s.k); secs.push({k:s.k,on:!!s.on}); } });
   RVD_SECS.forEach(([k])=>{ if(!have.has(k)) secs.push({k,on:!RVD_AMONLY[k]}); });
   return {sections:secs,tasks:[...new Set((p.tasks||[]).filter(Boolean))],brands:[...new Set((p.brands||[]).filter(Boolean))],
-    jumps:(Array.isArray(p.jumps)?p.jumps:[]).filter(j=>j&&j.b&&j.p).map(j=>({b:String(j.b),p:String(j.p)})).slice(0,30)};
+    jumps:(Array.isArray(p.jumps)?p.jumps:[]).filter(j=>j&&j.b&&j.p).map(j=>({b:String(j.b),p:String(j.p)})).slice(0,30),
+    /* V119.27 — the brands whose followers are shown; null = never chosen, so the starred brands stand in */
+    fol:Array.isArray(p.fol)?[...new Set(p.fol.filter(Boolean).map(String))].slice(0,60):(Array.isArray(p.followers)?[...new Set(p.followers.filter(Boolean).map(String))].slice(0,60):null)};
 }
 async function rvdPrefsLoad(){
   if(RVD.loaded) return;
   let local=null; try{ local=JSON.parse(localStorage.getItem(rvdKey())||"null"); }catch(e){}
   try{
     /* V119.24 — the quick jump list rides in the same row once file 128 is in */
-    let r=await sb.from("review_prefs").select("sections,tasks,brands,jumps").eq("user_id",ME.id).maybeSingle();
-    RVD.jumpsCol=!r.error;
+    /* V119.27 — the followers list rides in the same row once file 129 is in */
+    let r=await sb.from("review_prefs").select("sections,tasks,brands,jumps,followers").eq("user_id",ME.id).maybeSingle();
+    RVD.folCol=!r.error; RVD.jumpsCol=!r.error;
+    if(r.error){ r=await sb.from("review_prefs").select("sections,tasks,brands,jumps").eq("user_id",ME.id).maybeSingle(); RVD.jumpsCol=!r.error; }
     if(r.error) r=await sb.from("review_prefs").select("sections,tasks,brands").eq("user_id",ME.id).maybeSingle();
-    if(!r.error){ RVD.db=true; const d=r.data||local; RVD.p=rvdNorm(d&&!RVD.jumpsCol&&local?{...d,jumps:local.jumps}:d); RVD.loaded=true; return; }
+    if(!r.error){ RVD.db=true; let d=r.data||local;
+      if(d&&local&&d!==local){ d={...d}; if(!RVD.jumpsCol) d.jumps=local.jumps; if(!RVD.folCol){ d.fol=local.fol; delete d.followers; } }
+      RVD.p=rvdNorm(d); RVD.loaded=true; return; }
   }catch(e){}
   RVD.db=false; RVD.p=rvdNorm(local); RVD.loaded=true;
 }
@@ -59677,7 +59683,7 @@ function rvdPrefsSave(){
   try{ localStorage.setItem(rvdKey(),JSON.stringify(RVD.p)); }catch(e){}
   if(!RVD.db) return;
   try{ sb.from("review_prefs").upsert({user_id:ME.id,sections:RVD.p.sections,tasks:RVD.p.tasks,brands:RVD.p.brands,
-    ...(RVD.jumpsCol?{jumps:RVD.p.jumps}:{}),updated_at:new Date().toISOString()},{onConflict:"user_id"}).then(()=>{},()=>{}); }catch(e){}
+    ...(RVD.jumpsCol?{jumps:RVD.p.jumps}:{}),...(RVD.folCol?{followers:RVD.p.fol}:{}),updated_at:new Date().toISOString()},{onConflict:"user_id"}).then(()=>{},()=>{}); }catch(e){}
 }
 function rvdIsAm(){ return RVD.amB.length>0; }
 function rvdShown(){ return RVD.p.sections.filter(s=>s.on&&(!RVD_AMONLY[s.k]||(rvdIsAm()&&(s.k!=="pay"||RVD.payOk)))); }
@@ -59735,26 +59741,31 @@ async function rvdLoad(force){
     RVD.amB=(ub.data||[]).filter(x=>x.team_role==="account_manager"&&live(x.brand_id)).map(x=>x.brand_id);
     const SB=RVD.p.brands.filter(live), TK=RVD.p.tasks.slice(0,200);
     const B=[...new Set(RVD.team.concat(SB))];                /* my team's brands and my starred brands */
+    const FO=RVD.p.fol?RVD.p.fol.filter(live):SB;              /* V119.27 — followers have their own list */
     const yms=[...new Set([now,d7].map(d=>d.getFullYear()+"|"+(d.getMonth()+1)))].map(s=>s.split("|").map(Number));
     const prevEnd=ymd(new Date(now.getFullYear(),now.getMonth(),0));   /* the last day of last month */
     const on=k=>RVD.p.sections.some(s=>s.k===k&&s.on);
     const [tk,bt,dv,fs,fr,pay,...po]=await Promise.all([
       on("tk")&&TK.length?sb.from("branding_tasks").select("id,brand_id,title,status,delivery_date").in("id",TK).is("deleted_at",null).limit(200):none,
       on("br")&&SB.length?sb.from("branding_tasks").select("id,brand_id,delivery_date,status").in("brand_id",SB).is("deleted_at",null).is("archived_at",null).not("status","in","(closed,cancelled)").limit(2000):none,
-      on("dl")&&B.length?sb.from("deliverable_versions").select("id,deliverable_id,task_id,brand_id,version,status,created_at").in("brand_id",B).is("deleted_at",null).gte("created_at",since).order("created_at",{ascending:false}).limit(600):none,
-      on("fo")&&SB.length?sb.from("brand_follower_state").select("brand_id,platform,followers,check_state").in("brand_id",SB):none,
-      on("fo")&&SB.length?sb.from("brand_follower_readings").select("brand_id,platform,read_on,followers").in("brand_id",SB).gte("read_on",prevEnd).order("read_on",{ascending:true}).limit(3000):none,
+      on("dl")&&B.length?sb.from("deliverable_versions").select("id,deliverable_id,task_id,brand_id,version,status,created_at,created_by").in("brand_id",B).is("deleted_at",null).gte("created_at",since).order("created_at",{ascending:false}).limit(600):none,
+      on("fo")&&FO.length?sb.from("brand_follower_state").select("brand_id,platform,followers,check_state").in("brand_id",FO):none,
+      on("fo")&&FO.length?sb.from("brand_follower_readings").select("brand_id,platform,read_on,followers").in("brand_id",FO).gte("read_on",prevEnd).order("read_on",{ascending:true}).limit(3000):none,
       RVD.amB.length?sb.rpc("review_payments_due"):none
     ].concat(yms.map(([y,m])=>(on("po")||on("br"))&&B.length?sb.from("social_posts").select("id,brand_id,year,month,date,format,status").in("brand_id",B).eq("year",y).eq("month",m).is("deleted_at",null).is("archived_at",null).limit(1000):none)));
     for(const r of [tk,bt,dv].concat(po)) if(r.error) throw r.error;
     RVD.payOk=!!RVD.amB.length&&!pay.error;
     /* every version of the deliveries that moved this week, and their names */
     const dids=[...new Set((dv.data||[]).map(x=>x.deliverable_id).filter(Boolean))].slice(0,300);
-    const [allv,dn,pj,es]=await Promise.all([
-      dids.length?sb.from("deliverable_versions").select("id,deliverable_id,task_id,brand_id,version,status,created_at,message_id,filed_at").in("deliverable_id",dids).is("deleted_at",null).limit(2000):none,
+    const tids=[...new Set((dv.data||[]).map(x=>x.task_id).filter(Boolean))].slice(0,300), dB=[...new Set((dv.data||[]).map(x=>x.brand_id))];
+    const [allv,dn,pj,es,tt,am]=await Promise.all([
+      dids.length?sb.from("deliverable_versions").select("id,deliverable_id,task_id,brand_id,version,status,created_at,created_by,message_id,filed_at").in("deliverable_id",dids).is("deleted_at",null).limit(2000):none,
       dids.length?sb.from("task_deliverables").select("id,name").in("id",dids):none,
       B.length?sb.from("branding_projects").select("id,brand_id").in("brand_id",B).is("deleted_at",null).limit(2000):none,
-      sb.from("brand_escalations").select("id,brand_id,reason,raised_by,raised_at").is("cleared_at",null).order("raised_at",{ascending:true}).limit(200)]);
+      sb.from("brand_escalations").select("id,brand_id,reason,raised_by,raised_at").is("cleared_at",null).order("raised_at",{ascending:true}).limit(200),
+      /* V119.27 — the Ac Mgmt columns: the task's name and the brand's account managers */
+      tids.length?sb.from("branding_tasks").select("id,title").in("id",tids).limit(300):none,
+      dB.length?sb.from("user_brands").select("user_id,brand_id,team_role").eq("team_role","account_manager").in("brand_id",dB).limit(1000):none]);
     RVD.escOk=!es.error;
     try{ if(RVD.amB.length&&on("rn")&&typeof acxSoLoad==="function"&&!ACX.so.ok) await acxSoLoad(); }catch(e){}
     const D={};
@@ -59780,6 +59791,9 @@ async function rvdLoad(force){
     [...byD.values()].filter(g=>live(g.bid)).sort((a,b)=>a.last<b.last?1:-1).forEach(g=>{ g.vs.sort((a,b)=>a.version-b.version); if(!byB.has(g.bid)) byB.set(g.bid,[]); byB.get(g.bid).push(g); });
     D.dl=[...byB.entries()].map(([bid,ds])=>({bid,ds})); D.dlN=byD.size;
     D.dlAll=[...byD.values()].filter(g=>live(g.bid)).sort((a,b)=>a.last<b.last?1:-1);
+    D.dlRows=(dv.data||[]).filter(x=>live(x.brand_id)); D.dlVers=allv.data||[];
+    D.tkT=Object.fromEntries((tt&&tt.data||[]).map(x=>[x.id,x.title||""]));
+    D.amOf={}; (am&&am.data||[]).forEach(x=>{ (D.amOf[x.brand_id]=D.amOf[x.brand_id]||[]).push(x.user_id); });
     /* V119.24 — the three boxes on top */
     const pjB=new Map(); (pj.data||[]).filter(x=>live(x.brand_id)).forEach(x=>pjB.set(x.brand_id,(pjB.get(x.brand_id)||0)+1));
     D.pj=[...pjB.entries()].map(([bid,n])=>({bid,n})).sort((a,b)=>b.n-a.n); D.pjN=(pj.data||[]).filter(x=>live(x.brand_id)).length;
@@ -59788,9 +59802,9 @@ async function rvdLoad(force){
     /* followers: the platforms that are being read, and the change since the month began */
     const base={}; (fr.data||[]).forEach(r=>{ const k=r.brand_id+"|"+r.platform; if(!(k in base)&&r.followers!=null) base[k]=Number(r.followers); });
     const ORD={instagram:0,facebook:1,linkedin:2,youtube:3};
-    D.fo=SB.map(b=>({bid:b,ps:(fs.data||[]).filter(s=>s.brand_id===b&&s.check_state==="ok"&&s.followers!=null)
+    D.fo=FO.map(b=>({bid:b,ps:(fs.data||[]).filter(s=>s.brand_id===b&&s.check_state==="ok"&&s.followers!=null)
         .map(s=>({p:s.platform,n:Number(s.followers),g:(b+"|"+s.platform in base)?Number(s.followers)-base[b+"|"+s.platform]:null}))
-        .sort((x,y)=>(ORD[x.p]??9)-(ORD[y.p]??9))})).filter(x=>x.ps.length);
+        .sort((x,y)=>(ORD[x.p]??9)-(ORD[y.p]??9))})).filter(x=>x.ps.length||!!RVD.p.fol);
     /* renewals, for the brands I am the account manager of */
     const AM=new Set(RVD.amB), dd=s=>Math.round((new Date(s+"T00:00:00")-new Date(today+"T00:00:00"))/864e5);
     D.rn=[]; if(AM.size&&ACX.so&&ACX.so.ok) (ACX.so.rows||[]).forEach(r=>{ try{ if(!AM.has(r.brand_id)) return; const st=acxSoState(r); if(st!=="due"&&st!=="soon") return;
@@ -59893,7 +59907,7 @@ function rvdCust(ev){
     S.splice(e.clientY>box.top+box.height/2?to+1:to,0,it); drag=null; rvdPrefsSave(); m.innerHTML=rvdCustHtml(); rvdPaint(); });
   m.addEventListener("dragend",()=>{ drag=null; m.querySelectorAll(".dg").forEach(x=>x.classList.remove("dg")); });
   document.body.appendChild(m);
-  const a=document.getElementById("rvd-cb"), b=a?a.getBoundingClientRect():null;
+  const a=(ev&&ev.currentTarget&&ev.currentTarget.getBoundingClientRect)?ev.currentTarget:document.getElementById("rvd-cb"), b=a?a.getBoundingClientRect():null;
   if(b){ m.style.top=(b.bottom+6)+"px"; m.style.left=Math.max(8,Math.min(b.right-320,window.innerWidth-328))+"px"; }
 }
 function rvdToggle(k){
@@ -59940,6 +59954,7 @@ var RVD_PK=null;
 function rvdPickClose(){ const m=document.getElementById("rvd-pick"); if(m) m.remove(); RVD_PK=null; }
 function rvdPickHtml(){
   const P=RVD_PK, q=P.q.trim().toLowerCase();
+  if(P.mode==="fol") return rvdFolPickHtml();
   const list=Object.keys(brands).filter(b=>brands[b]&&!brands[b].archived&&(!P.only||P.only.has(b))&&(!q||String(brands[b].name||"").toLowerCase().includes(q)))
     .sort((a,b)=>String(brands[a].name).localeCompare(String(brands[b].name))).slice(0,8);
   return `<div class="ph2">${P.mode==="jump"?"Add a quick jump":"Escalate a brand"}</div>
@@ -60118,6 +60133,253 @@ document.head.insertAdjacentHTML("beforeend",`<style id="rv-dash-20-css">
 @media(max-width:760px){ .rvd-dash{grid-template-columns:minmax(0,1fr)} }
 @media(max-width:760px){ .rvd-grid{grid-template-columns:minmax(0,1fr)} .rvd-c.w2{grid-column:auto} }
 </style>`);
+
+/* ══ V119.27 CAPPADOCIA · REVIEW IN ITS NEW ORDER ══════════════════════
+   Chirag, 28 Nov, on the live V119.26 (mockup "07 - Review tab",
+   approved): the top boxes become the suite's dashboard cards behind a
+   Dashboard switch in the black bar; Mentions first and full width, ten
+   rows and a Load more; Tasks I track and Brands I track side by side,
+   the same height; then Deliveries on your brands as the Ac Mgmt
+   Deliveries list with all its columns (Backup and WOW at the end of the
+   row); everything else below in two columns. Followers has its own list
+   — a + on the section adds a brand, ✕ removes it — and a star no
+   longer puts a brand there (until a person first uses +, the starred
+   brands stand in, so nothing vanishes). The list is kept in
+   review_prefs.followers (SQL file 129); without it, in the browser. */
+var RVD_DASH=(()=>{ try{ return localStorage.getItem("cc-rvd-dash")!=="0"; }catch(e){ return true; } })();
+const RVD_TOP={me:1,tk:1,br:1,dl:1};
+function rvdFlipDash(){ RVD_DASH=!RVD_DASH; try{ localStorage.setItem("cc-rvd-dash",RVD_DASH?"1":"0"); }catch(e){} rvdTopSync(); rvdPaint(); }
+function rvdTopSync(){
+  let on=false; try{ on=view==="review"&&acxRvMay(); }catch(e){}
+  let sw=document.getElementById("rvd-dsw");
+  if(!sw){
+    const ref=document.getElementById("ac-cols")||document.getElementById("brk-cols"); if(!ref) return;
+    ref.insertAdjacentHTML("beforebegin",`<button class="fin-sw mf-hide" id="rvd-dsw" role="switch" style="display:none;" onclick="rvdFlipDash()"><span class="fin-knob" aria-hidden="true"></span><span class="fin-lbl">Dashboard</span></button><button class="fin-sw mf-hide rvd-tb" id="rvd-rf" style="display:none;" onclick="rvdLoad(true)"><i class="ti ti-refresh"></i><span class="fin-lbl">Refresh</span></button><button class="fin-sw mf-hide rvd-tb" id="rvd-cb" style="display:none;" onclick="rvdCust(event)"><i class="ti ti-adjustments-horizontal"></i><span class="fin-lbl">Customise</span></button>`);
+    sw=document.getElementById("rvd-dsw"); if(!sw) return;
+  }
+  ["rvd-dsw","rvd-rf","rvd-cb"].forEach(id=>{ const b=document.getElementById(id); if(b) b.style.display=on?"":"none"; });
+  sw.classList.toggle("on",RVD_DASH); sw.setAttribute("aria-checked",RVD_DASH?"true":"false");
+  sw.title=RVD_DASH?"Hide the summary cards":"Show the summary cards";
+}
+try{ if(typeof acColsSync==="function"){ const base=acColsSync; acColsSync=function(){ const r=base.apply(this,arguments); try{ rvdTopSync(); }catch(e){} return r; }; } }catch(e){}
+function rvdGoSec(k){ const n=document.getElementById("rvd-s-"+k); if(n) n.scrollIntoView({behavior:"smooth",block:"start"}); }
+
+/* ── Mentions: ten, then Load more ── */
+function rvdMeMore(){ RVD.meN=(RVD.meN||10)+10; rvdPaint(); }
+function rvdMeHtml(){
+  const xs=rvdMentions(), E=escHtml, n=Math.max(10,RVD.meN||10);
+  return `<div class="rvd-h"><b>Mentions</b><span class="rvd-n${xs.length?" r":""}">${xs.length}</span><span class="sp"></span></div>`
+    +(xs.length?xs.slice(0,n).map(x=>`<div class="rvd-r" onclick="${escAttr(x.go)}"><span class="b">${E(String((brands[x.bid]||{}).name||""))}</span><span class="x">${E(x.where)}${x.text?` · “${E(x.text)}”`:""}</span><span class="m">${E(rvWhen(x.at))}</span><span class="go">›</span></div>`).join("")
+      +(xs.length>n?`<div class="rvd-lm" onclick="rvdMeMore()">Load more</div>`:"")
+    :`<div class="rvd-e">Nobody is waiting on you.</div>`);
+}
+
+/* ── Deliveries on your brands: the Ac Mgmt › Deliveries list ── */
+function rvdDlFlip(k){ const o=RVD.dlOpen; o.has(k)?o.delete(k):o.add(k); rvdPaint(); }
+function rvdDlMore(){ RVD.dlN=(RVD.dlN||15)+15; rvdPaint(); }
+function rvdDlHtml(){
+  const D=RVD.d||{}, E=escHtml, A=escAttr, rows=(D.dlRows||[]).slice().sort((a,b)=>a.created_at<b.created_at?1:-1), O=RVD.dlOpen;
+  const head=`<div class="rvd-h"><b>Deliveries on your brands</b><span class="rvd-n">${D.dlN||0}</span><span class="mo">last 7 days</span><span class="sp"></span><a onclick="acTab('dlv');acGo()">Open in Ac Mgmt</a></div>`;
+  if(!rows.length) return head+`<div class="rvd-e">Nothing delivered in the last 7 days.</div>`;
+  let wowOk=false; try{ wowOk=RVD.escOk&&stuNomMay()&&STU.wowOk; }catch(e){}
+  try{ if(!RVD.wowAsked&&RVD.escOk&&stuNomMay()&&!STU.wowOk&&!STU.wowLoading){ RVD.wowAsked=true; stuWowLoad().then(()=>{ if(view==="review") rvdPaint(); }); } }catch(e){}
+  const mayFile=(typeof dlvMayFile==="function")&&dlvMayFile(), acts=mayFile||wowOk;
+  const cols="minmax(120px,170px) 150px 110px 84px minmax(130px,1.1fr) minmax(200px,1.5fr) 130px"+(acts?" 176px":"")+" 14px";
+  const byDid=new Map((D.dlAll||[]).map(g=>[g.did,g]));
+  const who=id=>{ try{ return acxPerson(id); }catch(e){ return "—"; } };
+  const per=id=>{ try{ return personById(id); }catch(e){ return null; } };
+  const emo=p=>p&&p.emoji?E(p.emoji):"·";
+  const tm=s=>new Date(s).toLocaleTimeString("en-GB",{hour:"numeric",minute:"2-digit",hour12:true}).replace(" "," ");
+  const dk=s=>{ const d=new Date(s); return d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate(); };
+  const dn=s=>new Date(s).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"});
+  const ds=s=>new Date(s).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
+  /* one row per task per day, newest first — the grouping Ac Mgmt uses */
+  const map=new Map(), gs=[];
+  rows.forEach(r=>{ const k=dk(r.created_at)+"|"+r.brand_id+"|"+(r.task_id||"d:"+r.deliverable_id);
+    let g=map.get(k); if(!g){ g={k,brand_id:r.brand_id,task_id:r.task_id,last:r.created_at,first:r.created_at,rows:[]}; map.set(k,g); gs.push(g); }
+    g.rows.push(r); if(r.created_at<g.first) g.first=r.created_at; });
+  const stOf=v=>v.status==="approved"?"ok":v.status==="changes"?"chg":"";
+  const WORD={"":"waiting for client",ok:"approved",chg:"changes asked"}, SW={ok:"Approved ✓","":"Waiting for client",chg:"Changes asked"}, SC={ok:"approved","":"sent",chg:"changes"};
+  const tag=v=>`<span class="dvv ${v.when} ${v.st}">v${v.version}${v.st==="ok"?" ✓":v.st==="chg"?" ↺":""}</span>`;
+  const act=d=>{ if(!acts) return ""; const g=byDid.get(d.did); if(!g) return "<span></span>";
+    const ap=g.vs.filter(x=>x.status==="approved").pop();
+    const bk=!mayFile?"":ap&&ap.filed_at?`<span class="rvd-ab done" onclick="event.stopPropagation()">In backup ✓</span>`:ap&&ap.message_id?`<span class="rvd-ab" onclick="rvdBackup(event,'${A(ap.id)}')">Backup</span>`:`<span class="rvd-ab off" title="Goes to backup once the client approves it" onclick="event.stopPropagation()">Backup</span>`;
+    let ww=""; if(wowOk){ const w=g.vs.map(x=>stuWowOf("delivery",x.id)).find(Boolean); ww=w?`<span class="rvd-ab done" onclick="event.stopPropagation()">${w.picked?"Picked ✓":"Nominated ✓"}</span>`:`<span class="rvd-ab wow" onclick="rvdWow(event,'${A(g.did)}')">WOW</span>`; }
+    return `<span class="rvd-acts">${bk}${ww}</span>`; };
+  let h=`<div class="acx-r hd"><span>Brand</span><span>Account manager</span><span>Sent by</span><span>Time</span><span>Task</span><span>Delivery</span><span>Client says</span>${acts?"<span></span>":""}<span></span></div>`, last="";
+  const N=Math.max(15,RVD.dlN||15);
+  gs.slice(0,N).forEach(g=>{
+    if(dk(g.last)!==last){ last=dk(g.last); h+=`<div class="acx-day">${E(dn(g.last))}</div>`; }
+    const inIds=new Set(g.rows.map(r=>r.id));
+    const dels=[...new Set(g.rows.map(r=>r.deliverable_id))].map(did=>{
+      const mine=g.rows.filter(r=>r.deliverable_id===did), minV=Math.min.apply(null,mine.map(r=>r.version));
+      const seen=new Set(), vs=[];
+      (D.dlVers||[]).filter(v=>v.deliverable_id===did).concat(mine).sort((a,b)=>a.version-b.version).forEach(v=>{
+        if(seen.has(v.version)) return;
+        const today=v.id?inIds.has(v.id):mine.some(r=>r.version===v.version);
+        const before=v.created_at?v.created_at<g.first:v.version<minV;
+        if(!today&&!before) return;
+        seen.add(v.version);
+        const full=mine.find(r=>r.version===v.version)||v;
+        vs.push({version:v.version,when:today?"t":"e",st:stOf(full),at:full.created_at||null,id:full.id||""});
+      });
+      const lt=vs.filter(v=>v.when==="t").pop()||vs[vs.length-1];
+      return {did,name:(byDid.get(did)||{}).name||"Delivery",vs,latest:lt};
+    });
+    const n={ok:0,"":0,chg:0}; dels.forEach(d=>{ n[d.latest.st]++; });
+    const cls=n.chg?"changes":n[""]?"sent":"approved";
+    const says=dels.length===1?SW[dels[0].latest.st]:[n.ok?n.ok+" ✓":"",n[""]?n[""]+" waiting":"",n.chg?n.chg+" changes":""].filter(Boolean).join(" · ");
+    const task=(D.tkT||{})[g.task_id]||"", by=[...new Set(g.rows.map(r=>who(r.created_by)))];
+    const ams=(D.amOf||{})[g.brand_id]||[], p0=ams.length?per(ams[0]):null;
+    const go=d=>`event.stopPropagation();acxGoDelivery('${A(g.brand_id)}','${A(g.task_id||"")}','${A(d.did||"")}','${A(d.latest.id||"")}')`;
+    const pill=d=>`<span class="dvbox" title="${A(d.name)}" onclick="${go(d)}"><span class="n">${E(d.name)}</span>${d.vs.map(tag).join("")}</span>`;
+    const open=O.has(g.k);
+    h+=`<div class="acx-r acx-click${open?" isopen":""}" onclick="rvdDlFlip('${A(g.k)}')">
+      <span class="acx-c acx-b">${E((brands[g.brand_id]||{}).name||"")}</span>
+      <span class="acx-c">${ams.length?`<span class="ac-ams acx-amx"><span class="ac-who${ams[0]===ME.id?" me":""}"><span class="e">${emo(p0)}</span>${E(p0?p0.name:"Someone")}</span>${ams.length>1&&!open?`<b class="acx-more">+${ams.length-1}</b>`:""}</span>`:`<span class="acx-na">—</span>`}</span>
+      <span class="acx-c acx-m" title="${A(by.join(", "))}">${E(by[0]||"")}${by.length>1?" +"+(by.length-1):""}</span>
+      <span class="acx-m">${E(tm(g.last))}</span>
+      <span class="acx-c" title="${A(task)}">${E(task)}</span>
+      <span class="acx-dls">${dels.slice(0,2).map(pill).join("")}${dels.length>2?`<b class="acx-more">+${dels.length-2}</b>`:""}</span>
+      <span class="acx-st ${cls}">${E(says)}</span>${acts?(dels.length===1&&!open?act(dels[0]):"<span></span>"):""}<span class="acx-car">›</span></div>`;
+    if(open){
+      const rest=ams.slice(1), m=Math.max(dels.length,rest.length);
+      for(let i=0;i<m;i++){ const d=dels[i], a=rest[i], p=a?per(a):null;
+        h+=`<div class="acx-r acx-dlx${i===0?" f":""}${i===m-1?" l":""}" ${d?`onclick="${go(d)}"`:`onclick="event.stopPropagation()"`}><span></span>
+          ${a?`<span class="ac-ams acx-amx"><span class="ac-who"><span class="e">${emo(p)}</span>${E(p?p.name:"Someone")}</span></span>`:"<span></span>"}
+          <span class="acx-m">${i===0?E(by.slice(1).join(", ")):""}</span>
+          <span class="acx-m">${d&&d.latest.at?E(tm(d.latest.at)):""}</span>
+          <span class="tk">${i===0?E(task):""}</span>
+          ${d?`<span class="dv"><b>${E(d.name)}</b><span class="vv">${d.vs.map(v=>`<span>${tag(v)} ${v.at?E(ds(v.at)+" "+tm(v.at))+" · ":""}${WORD[v.st]}</span>`).join("")}</span></span>`:"<span></span>"}
+          ${d?`<span class="acx-st ${SC[d.latest.st]}">${SW[d.latest.st]}</span>`:"<span></span>"}${acts?(d?act(d):"<span></span>"):""}<span></span></div>`; }
+    }
+  });
+  return head+`<div class="rvd-dlw"><div class="acx-list acx-dl rvd-dll" style="--acx-cols:${cols}">${h}</div></div>`
+    +(gs.length>N?`<div class="rvd-lm" onclick="rvdDlMore()">Load more</div>`:"");
+}
+
+/* ── Followers: its own list ── */
+function rvdFolList(){ return RVD.p.fol?RVD.p.fol.slice():(((RVD.d||{}).fo)||[]).map(x=>x.bid); }
+function rvdFolOpen(ev){
+  rvdPickOpen(ev,"fol");
+  if(!RVD.folHave&&!RVD.folAsk){ RVD.folAsk=true;
+    try{ sb.from("brand_follower_state").select("brand_id,platform").eq("check_state","ok").limit(2000).then(r=>{ RVD.folAsk=false;
+      if(r&&!r.error){ RVD.folHave={}; (r.data||[]).forEach(x=>{ (RVD.folHave[x.brand_id]=RVD.folHave[x.brand_id]||[]).push(x.platform); }); rvdPickPaint(true); } },()=>{ RVD.folAsk=false; }); }catch(e){ RVD.folAsk=false; } }
+}
+function rvdFolPickHtml(){
+  const P=RVD_PK, q=P.q.trim().toLowerCase(), have=RVD.folHave||null, cur=new Set(rvdFolList()), nm=b=>String(brands[b].name||"");
+  const list=Object.keys(brands).filter(b=>brands[b]&&!brands[b].archived&&!cur.has(b)&&(!q||nm(b).toLowerCase().includes(q)))
+    .sort((a,b)=>(have?((have[b]?1:0)-(have[a]?1:0)):0)||nm(a).localeCompare(nm(b))).slice(0,10);
+  return `<div class="ph2">Track followers</div>
+    <input class="f" id="rvd-pq" placeholder="Search brands" value="${escAttr(P.q)}" oninput="RVD_PK.q=this.value;rvdPickPaint(true)">
+    <div class="ol" style="padding-bottom:6px">${list.map(b=>{ const ok=!have||have[b];
+      const tags=have&&have[b]?have[b].map(p=>(RVD_PT[p]||[String(p).slice(0,2).toUpperCase()])[0]).join(" "):"";
+      return ok?`<div class="o fo" onclick="rvdFolAdd('${escAttr(b)}')"><span>${escHtml(nm(b))}</span><em>${escHtml(tags)}</em></div>`
+               :`<div class="o fo mu"><span>${escHtml(nm(b))}</span><em>no count yet</em></div>`; }).join("")||`<div class="o mu">No brand matches.</div>`}</div>`;
+}
+function rvdFolAdd(b){
+  if(!brands[b]) return;
+  RVD.p.fol=[...new Set(rvdFolList().concat(b))].slice(0,60); rvdPrefsSave(); rvdPickClose();
+  toast(`${(brands[b]||{}).name||"Brand"} · followers tracked`); RVD.at=0; rvdLoad(true);
+}
+function rvdFolDel(ev,b){
+  if(ev) ev.stopPropagation();
+  RVD.p.fol=rvdFolList().filter(x=>x!==b); rvdPrefsSave();
+  if(RVD.d&&RVD.d.fo) RVD.d.fo=RVD.d.fo.filter(x=>x.bid!==b);
+  rvdPaint();
+}
+function rvdFoHtml(){
+  const xs=((RVD.d||{}).fo)||[], open=!!RVD.more.fo, E=escHtml, A=escAttr;
+  return `<div class="rvd-h"><b>Followers</b><span class="mo">${E(new Date().toLocaleDateString("en-GB",{month:"long"}))}</span><span class="sp"></span>${xs.length>5?`<a onclick="rvdMore('fo')">${open?"Show less":"See all"}</a>`:""}<span class="rvd-add" onclick="rvdFolOpen(event)" title="Add a brand" aria-label="Add a brand">+</span></div>`
+    +(xs.length?(open?xs.slice(0,60):xs.slice(0,5)).map(f=>`<div class="rvd-r" onclick="pickBrand('${A(f.bid)}')"><span class="b grow">${E(String((brands[f.bid]||{}).name||""))}</span>${f.ps.length?f.ps.map(p=>{ const t=RVD_PT[p.p]||[String(p.p).slice(0,2).toUpperCase(),""]; return `<span class="rvd-pt" title="${A(p.p)} · ${p.n.toLocaleString("en-IN")}"><em class="${t[1]}">${t[0]}</em><b>${rvdShort(p.n)}</b>${rvdSigned(p.g)}</span>`; }).join(""):`<span class="rvd-nc">No count yet</span>`}<b class="rvd-x" onclick="rvdFolDel(event,'${A(f.bid)}')" title="Remove">✕</b></div>`).join("")
+      :`<div class="rvd-e">Add a brand with + to see its followers.</div>`);
+}
+(function(){ const base=rvdSec; rvdSec=function(k){ return k==="me"?rvdMeHtml():k==="dl"?rvdDlHtml():k==="fo"?rvdFoHtml():base(k); }; })();
+
+/* ── the page ── */
+rvdPaint=function(){
+  const g=document.getElementById("rvd-grid"), bar=document.getElementById("rv-bar"), dash=document.getElementById("rvd-dash"); if(!g) return;
+  try{ rvdTopSync(); }catch(e){}
+  if(bar){ /* a phone hides the black bar's buttons: the two it needs stay on the page */
+    const t=document.getElementById("rvd-cb"), vis=!!(t&&t.offsetParent!==null);
+    bar.style.display=vis?"none":"";
+    bar.innerHTML=vis?"":`<span class="fb-end"><span class="fb-w"><button class="fb-chip" onclick="rvdLoad(true)"><i class="ti ti-refresh"></i>Refresh</button></span>
+      <span class="fb-w"><button class="fb-chip rvd-cb" onclick="rvdCust(event)"><i class="ti ti-adjustments-horizontal"></i>Customise</button></span></span>`; }
+  try{ rvSidebar(); }catch(e){}
+  if(RVD.err){ if(dash) dash.innerHTML=""; g.innerHTML=`<div class="rvd-c"><div class="rvd-e">Could not load Review — ${escHtml(RVD.err)}</div></div>`; return; }
+  if(!RVD.ok){ if(dash) dash.innerHTML=""; g.innerHTML=`<div class="rvd-c"><div class="rvd-e">Loading…</div></div>`; return; }
+  const shown=rvdShown(), has=k=>shown.some(s=>s.k===k), D=RVD.d||{};
+  if(dash){
+    if(!RVD_DASH) dash.innerHTML="";
+    else{
+      const card=(k,n,t,sub,tone,go)=>`<div class="fin-sc${tone&&n?" "+tone:""}${RVD.box===k?" on":""}" onclick="${go}"><div class="n">${n}</div><div class="k">${t}</div><div class="s">${sub}</div></div>`;
+      const nb=(D.pj||[]).length, me=rvdMentions().length;
+      const cs=[card("me",me,"Mentions",me?"waiting for you":"nobody waiting","rd","rvdGoSec('me')"),
+        card("pj",D.pjN||0,"Projects","you are part of, on "+nb+(nb===1?" brand":" brands"),"","rvdBox('pj')"),
+        card("dl",D.dlN||0,"Deliveries","on your brands, last 7 days","bl","rvdGoSec('dl')")];
+      if(RVD.escOk) cs.push(card("es",(D.es||[]).length,"Under escalation",ME.role==="admin"?"across all brands":"brands you are part of","rd","rvdBox('es')"));
+      dash.innerHTML=`<div class="fin-stats" style="grid-template-columns:repeat(${cs.length},minmax(0,1fr))">${cs.join("")}</div>`;
+    }
+  }
+  const wrap=k=>`<div class="rvd-c" id="rvd-s-${k}">${rvdSec(k)}</div>`;
+  let h="";
+  if(RVD.box==="pj"||(RVD.box==="es"&&RVD.escOk)) h+=`<div class="rvd-c" id="rvd-box">${rvdBoxHtml(RVD.box)}</div>`;
+  if(has("me")) h+=wrap("me");
+  const pr=["tk","br"].filter(has); if(pr.length) h+=`<div class="rvd-pair${pr.length===1?" one":""}">${pr.map(wrap).join("")}</div>`;
+  if(has("dl")) h+=wrap("dl");
+  const rest=shown.filter(s=>!RVD_TOP[s.k]); if(rest.length) h+=`<div class="rvd-rest${rest.length===1?" one":""}">${rest.map(s=>wrap(s.k)).join("")}</div>`;
+  g.innerHTML=h||`<div class="rvd-c"><div class="rvd-e">Every section is switched off. Use Customise to turn one on.</div></div>`;
+};
+rvPaint=function(){ rvdPaint(); };
+renderReview=function(){
+  const mc=document.getElementById("main");
+  mc.innerHTML=`<div style="padding:0 var(--pg-x) 26px;"><div id="rvd-dash"></div><div class="fb rvd-bar" id="rv-bar" style="display:none"></div><div class="rvd-page" id="rvd-grid"></div></div>`;
+  rvdLoad(); rvdPaint();
+};
+/* Customise: the first four keep their place; the rest can be dragged */
+rvdCustHtml=function(){
+  const L=Object.fromEntries(RVD_SECS);
+  const rows=RVD.p.sections.filter(s=>!RVD_AMONLY[s.k]||(rvdIsAm()&&(s.k!=="pay"||RVD.payOk)));
+  const top=["me","tk","br","dl"].map(k=>rows.find(s=>s.k===k)).filter(Boolean), rest=rows.filter(s=>!RVD_TOP[s.k]);
+  const row=(s,fx)=>`<div class="sr${fx?" fx":""}"${fx?"":` draggable="true"`} data-k="${s.k}">${fx?`<i class="g"></i>`:`<i class="ti ti-grip-vertical g"></i>`}<span class="nm">${escHtml(L[s.k])}</span><span class="tg${s.on?" on":""}" onclick="rvdToggle('${s.k}')"></span></div>`;
+  return `<div class="cph">Customise Review<span onclick="rvdCustClose()">Done</span></div>`+top.map(s=>row(s,true)).join("")+rest.map(s=>row(s,false)).join("");
+};
+rvSidebar=function(){
+  const st=document.getElementById("sb-stats"); if(st) st.innerHTML="";
+  const sm=document.getElementById("sb-months"); if(!sm) return;
+  const L=Object.fromEntries(RVD_SECS), sh=rvdShown();
+  const ord=["me","tk","br","dl"].map(k=>sh.find(s=>s.k===k)).filter(Boolean).concat(sh.filter(s=>!RVD_TOP[s.k]));
+  sm.innerHTML=rvdJumpsHtml()+`<div class="s-lbl">Sections</div>`+ord.map(s=>`<div class="mdb-trow" onclick="rvdGoSec('${s.k}')"><span class="nm">${escHtml(L[s.k])}</span></div>`).join("");
+};
+document.head.insertAdjacentHTML("beforeend",`<style id="rv-dash-27-css">
+.rvd-page{display:flex;flex-direction:column;gap:16px;margin-top:16px}
+.rvd-pair,.rvd-rest{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.rvd-pair{align-items:stretch}.rvd-rest{align-items:start}.rvd-pair.one,.rvd-rest.one{grid-template-columns:minmax(0,1fr)}
+#rvd-s-me .rvd-r .b,#rvd-box .rvd-r .b{width:170px}
+.rvd-lm{margin:10px 16px 14px;padding:8px;border:1px solid var(--div);border-radius:9px;text-align:center;font-weight:700;font-size:12.5px;cursor:pointer;background:#fff}.rvd-lm:hover{border-color:#999}
+#rvd-dash:empty{display:none}
+#rvd-dash .fin-stats{display:grid;gap:10px;padding-top:20px}
+#rvd-dash .fin-sc{background:#fff;border:1px solid var(--div);border-radius:10px;padding:11px 13px;cursor:pointer;min-width:0}
+#rvd-dash .fin-sc:hover{border-color:#bbb}#rvd-dash .fin-sc.on{border-color:#0D0D0D;box-shadow:0 0 0 1px #0D0D0D}
+#rvd-dash .fin-sc .n{font-size:21px;font-weight:800;line-height:1.15;color:var(--text)}
+#rvd-dash .fin-sc .k{font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:3px}
+#rvd-dash .fin-sc .s{font-size:11.5px;color:var(--subtle);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rvd-dash .fin-sc.rd .n{color:var(--acc)}#rvd-dash .fin-sc.bl .n{color:#2B6CB0}
+.fin-sw.rvd-tb{gap:7px;padding:0 12px}
+.rvd-dlw{overflow-x:auto;border-top:1px solid #F1EEEA}
+.rvd-dll.acx-list{border:0;border-radius:0;min-width:1040px}
+.rvd-dll .acx-r{padding-left:16px;padding-right:16px}
+.rvd-dll .acx-r:not(.hd){font-size:13px}
+.rvd-acts{display:flex;gap:6px;justify-content:flex-end;min-width:0}
+.rvd-add{width:24px;height:24px;border-radius:7px;border:1px solid var(--div);display:inline-grid;place-items:center;font-weight:800;font-size:15px;line-height:1;color:var(--acc);cursor:pointer;margin-left:8px;flex:none}.rvd-add:hover{border-color:#999}
+.rvd-x{color:#c9c5bd;font-weight:500;flex:none;margin-left:2px;cursor:pointer}.rvd-x:hover{color:var(--acc)}
+.rvd-nc{color:var(--subtle);font-size:12px;flex:none}
+.rvd-pick .o.fo{display:flex;gap:8px;align-items:baseline}.rvd-pick .o.fo span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rvd-pick .o.fo em{margin-left:auto;font-style:normal;color:var(--subtle);font-weight:500;font-size:11.5px;flex:none}
+.rvd-cust .sr.fx .g{width:14px;display:inline-block}
+@media(max-width:900px){ .rvd-pair,.rvd-rest{grid-template-columns:minmax(0,1fr)} #rvd-dash .fin-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important} }
+</style>`);
+
 </script>
 </body>
 </html>
