@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.1 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.2 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14930,7 +14930,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.1 Cappadocia";
+const TOOL_VERSION="V120.2 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -60717,12 +60717,14 @@ async function pgReport(){
 .brl-steps.mpx-steps .bx.lk{cursor:default;}
 .brl-steps.mpx-steps input{cursor:default;}
 .brl-steps.mpx-steps input:hover,.brl-steps.mpx-steps input:focus{border-color:transparent;background:transparent;}
-.mpt{margin-top:12px;background:#fff;border:1px solid var(--div);border-radius:12px;padding:6px 14px 12px;}
+/* V120.2 — the sections sit inside the task's own Brief box, not a tab of their own */
+.br-pin.bb .bx.mpt-bx{padding:2px 14px 12px;}
+.br-pin.bb .bx.mpt-bx .mpt-words{padding:9px 2px 10px;border-bottom:1px solid #F0EFEC;}
 .mpt-r{display:grid;grid-template-columns:18px 170px minmax(0,1fr) 70px 96px 76px;gap:12px;align-items:center;padding:9px 2px;border-bottom:1px solid #F0EFEC;font-size:13px;}
 .mpt-r.mpt-h{font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--subtle);padding:8px 2px 7px;}
-.mpt-r .bx{width:16px;height:16px;border-radius:5px;border:1.5px solid #CFCCC4;background:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff;}
-.mpt-r .bx.may{cursor:pointer;}
-.mpt-r.done .bx{background:#2F7A46;border-color:#2F7A46;}
+.mpt-r .mpt-tk{width:16px;height:16px;border-radius:5px;border:1.5px solid #CFCCC4;background:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff;}
+.mpt-r .mpt-tk.may{cursor:pointer;}
+.mpt-r.done .mpt-tk{background:#2F7A46;border-color:#2F7A46;}
 .mpt-r .f{color:var(--muted);display:flex;gap:6px;align-items:center;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .mpt-r .d{font-size:12px;color:var(--muted);white-space:nowrap;}
 .mpt-r .d.late{color:var(--acc);font-weight:700;}
@@ -61040,13 +61042,13 @@ function mptPlanTabHtml(t){
   const rows=ms.map(m=>{
     const k=m.plan_key, done=m.status==="approved", late=!done&&m.due_date&&brNum(m.due_date)<td;
     const has=!!(f&&f[k]&&f[k].ok===true);
-    let fact, pill, box='<span class="bx">'+(done?"✓":"")+'</span>';
+    let fact, pill, box='<span class="mpt-tk">'+(done?"✓":"")+'</span>';
     if(k==="client"){
       fact=escHtml(mptFactText(t,m,f));
       pill=done?mptPill("Approved",MPT_OK):(st==="with_client"?mptPill("With client",MPT_CLI):mptPill("Not sent",MPT_IDLE));
     } else if(done){
       fact=escHtml(mptFactText(t,m,f)); pill=mptPill("Done",MPT_OK);
-      if(may&&!has) box='<span class="bx may" title="Take back" onclick="mptTick(event,\''+id+'\',\''+k+'\')">✓</span>';
+      if(may&&!has) box='<span class="mpt-tk may" title="Take back" onclick="mptTick(event,\''+id+'\',\''+k+'\')">✓</span>';
     } else {
       const x=f&&f[k];
       fact=(k==="post"&&x&&x.fact?'<span>'+escHtml(x.fact)+'</span>':"")
@@ -61064,43 +61066,34 @@ function mptPlanTabHtml(t){
       ?'<div class="mpt-foot"><button class="btn btn-p mpt-send" onclick="mptApproved(event,\''+id+'\')">Client approved</button></div>'
       :'<div class="mpt-foot"><button class="btn btn-p mpt-send"'+(secDone?"":" disabled")+' onclick="mptSent(event,\''+id+'\')">Mark sent to client</button></div>';
   }
-  return '<div class="mpt"><div class="mpt-r mpt-h"><span></span><span>Section</span><span>In the plan</span><span>Due</span><span>Status</span><span></span></div>'+rows+foot+'</div>';
+  return '<div class="mpt-r mpt-h"><span></span><span>Section</span><span>In the plan</span><span>Due</span><span>Status</span><span></span></div>'+rows+foot;
 }
-let MPT_OPENED=null;
+/* V120.2 — Chirag, 29 Nov, on the live V120.0: "The task needs to look feel
+   exactly as the other tasks … Section should actually be part of the brief
+   section." The Plan tab is gone. A plan task opens on Conversation like
+   every task, and its sections are drawn inside the standard Brief box at
+   the top of the conversation, under any words the brief has. Edit on that
+   box opens the Brief tab, as it does everywhere. */
 (function(){
-  const base=openTaskScreen;
-  openTaskScreen=function(id){
-    try{ const t=mptTask(id); MPT_OPENED=(t&&mptIs(t)&&mptOn())?id:null; }catch(e){ MPT_OPENED=null; }
+  const base=brOpenPanelHtml;
+  brOpenPanelHtml=function(t){
+    if(BR_TAB==="plan") BR_TAB="talk";
     return base.apply(this,arguments);
   };
 })();
 (function(){
-  const base=brOpenPanelHtml;
-  brOpenPanelHtml=function(t){
-    let on=false;
-    try{ on=!!(t&&mptIs(t)&&mptOn()); }catch(e){}
-    if(on&&MPT_OPENED===t.id){ MPT_OPENED=null; BR_TAB="plan"; }
-    if(!on&&BR_TAB==="plan") BR_TAB="talk";
-    const h=base.apply(this,arguments);
-    if(!on) return h;
+  const base=brBriefPin;
+  brBriefPin=function(t){
     try{
-      const tp=document.createElement("template"); tp.innerHTML=h;
-      const root=tp.content.firstElementChild; if(!root) return h;
-      const inn=root.querySelector(".br-in"), tabs=inn&&inn.querySelector(":scope > .br-tabs"); if(!tabs) return h;
-      const isPlan=BR_TAB==="plan";
-      if(isPlan) tabs.querySelectorAll(":scope > span.on").forEach(x=>x.classList.remove("on"));
-      tabs.insertAdjacentHTML("afterbegin",'<span class="'+(isPlan?"on":"")+'" data-mpt-tab="1" onclick="brTabTo(event,\'plan\')">Plan</span>');
-      if(isPlan){
-        const body=mptPlanTabHtml(t), host=inn.querySelector(":scope > .dlv-main");
-        if(host) host.innerHTML=body;
-        else{
-          [...inn.children].forEach(c=>{ if(c!==tabs&&!c.classList.contains("dlv-rail")) c.remove(); });
-          tabs.insertAdjacentHTML("afterend",body);
-        }
+      if(t&&mptIs(t)&&mptOn()){
+        const b=String(t.brief||"").trim();
         mptSyncSoon(t);
+        return '<div class="br-pin bb open" data-mpt-pin="'+escAttr(t.id)+'"><div class="lbl">Brief<span class="act">'
+          +(canEdit()?'<span onclick="event.stopPropagation();brOpenTask(\''+t.id+'\')">Edit</span>':"")+'</span></div>'
+          +'<div class="bx mpt-bx">'+(b?'<div class="mpt-words">'+fbBody(b)+'</div>':"")+mptPlanTabHtml(t)+'</div></div><div class="br-start">Conversation</div>';
       }
-      return root.outerHTML;
-    }catch(e){ console.warn("v120.0",e); return h; }
+    }catch(e){ console.warn("v120.2",e); }
+    return base.apply(this,arguments);
   };
 })();
 
@@ -61179,7 +61172,13 @@ function mptNoneChip(t,key){
 .btf-g .brm .brm-x{grid-row:1;grid-column:3;}
 .btf-g .brm .fi{height:34px;box-sizing:border-box;width:100%;}
 .btf-g .btf-add{margin:4px 0 0;}
-.btf-f{display:flex;align-items:center;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--div);}
+/* V120.2 — Chirag, 29 Nov: "there has to be slight segregation between the
+   section where you have to enter brief." Two segments: the details on
+   white, the brief and its milestones on a tinted panel of their own. */
+.btf-seg{margin-top:16px;background:#F7F6F2;border:1px solid var(--div);border-radius:12px;padding:14px 14px 16px;}
+.btf-seg .brbox{background:#fff;}
+.btf-seg .brm .fi{background:#fff;}
+.btf-f{display:flex;align-items:center;gap:10px;margin-top:16px;padding-top:2px;}
 .btf-f .btn-p{margin-left:0;}
 .btf-f .btf-sp{flex:1;}
 .btf-f .brs-del{margin-left:0;}
@@ -61226,12 +61225,13 @@ function btfHtml(t){
     +'<div class="fld c2"><label>Tags <em>optional</em></label><div id="bt-tags">'+brDrawerTagsHtml()+'</div></div>'
     +'<div class="fld"><label>Delivery to client</label><input class="fi" data-fk="delivery" type="date" value="'+escAttr(BT.delivery_date)+'" onchange="brSet(\'delivery_date\',this.value)"></div>'
     +'<div class="fld"><label>Status</label><select class="fi cc-stsel" data-fk="status" onchange="brSet(\'status\',this.value)">'+stOpts+'</select></div>'
+    +'</div><div class="btf-seg"><div class="btf-g">'
     +'<div class="fld c3"><label>Brief</label><div class="brbox"><div id="bt-brief" data-fk="brief" class="fi ta rt v44-ta btf-brief" contenteditable="true" data-nodraft="1" data-ph="What the client asked for. Type @ to tag someone."'
       +' onkeydown="mentionKeyNav(event)" oninput="brSet(\'brief\',mpClean(this.innerHTML).trim());fbMentionKey(event,\'bt-brief\',activeBrand,true)"'
       +' onfocus="rtFocus(this)" onblur="mpBarHide();setTimeout(closeMentionBox,150)">'+wRender(BT.brief||"")+'</div></div></div>'
     +'<div class="fld"><label>Milestones <em>optional</em></label>'+msRows
       +'<button class="brm-add btf-add" onclick="brMsAdd()"><i class="ti ti-plus"></i> Add</button></div>'
-    +'</div><div class="btf-f">'
+    +'</div></div><div class="btf-f">'
     +(mayNew?'<button class="btn btn-p" data-fk="save" onclick="brSaveTask()"><i class="ti ti-check"></i> Save task</button>':"")
     +(mayNew?'<button class="btn btn-s" onclick="brDuplicateTask(\''+t.id+'\')" title="Open a new task with this one\'s details"><i class="ti ti-copy"></i> Duplicate</button>':"")
     +'<span class="btf-sp"></span>'
