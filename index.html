@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.2 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.3 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14930,7 +14930,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.2 Cappadocia";
+const TOOL_VERSION="V120.3 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -61345,6 +61345,196 @@ function btfCaretSet(el,n){
       }catch(e){}
     }
     return out;
+  };
+})();
+</script>
+<style id="pbf-1203-css">
+/* ══ V120.3 CAPPADOCIA · THE PLAN TASK'S BRIEF TAB ══════════════════════
+   Chirag, 30 Nov 2026 (mockup "06 - Monthly plan as a task - brief
+   section", approved): "in the header of the brief section all the
+   deliverable and current followers should be pre-arranged and below it
+   there should be space for objectives for the month and 3 Goals. more
+   goals can be added if needed. no need to mention the status."
+
+   A plan task's Brief tab is one form: a strip that is read from the
+   contract and the daily follower count, then the month's objective and
+   its goals. The objective and the goals ARE the month plan's own, the
+   same ones the Plan page shows. Super administrator only, like the
+   rest of the plan task. */
+.pbf-hd{display:flex;gap:28px;padding:4px 0 16px;border-bottom:1px solid #F0EFEC;flex-wrap:wrap;}
+.pbf-cap,.pbf-t label{font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--subtle);}
+.pbf-cap{display:block;margin-bottom:8px;}
+.pbf-ts{display:flex;gap:10px;flex-wrap:wrap;}
+.pbf-t{min-width:128px;background:#F7F6F2;border-radius:10px;padding:10px 12px;}
+.pbf-t label{display:flex;align-items:center;gap:6px;margin:0 0 4px;}
+.pbf-t label .ti{font-size:14px;}
+.pbf-t b{font-size:20px;font-weight:700;margin-right:6px;color:var(--text);}
+.pbf-t em{font-style:normal;font-size:12px;color:var(--muted);}
+.pbf-none{font-size:13px;color:var(--subtle);padding:10px 0;}
+.pbf-body{display:grid;gap:16px;padding-top:16px;}
+.pbf-obj{height:auto;min-height:58px;line-height:1.5;padding:9px 12px;white-space:normal;box-sizing:border-box;outline:0;}
+.pbf-g{display:grid;grid-template-columns:22px minmax(0,1fr) 34px;gap:8px;align-items:center;margin-bottom:8px;}
+.pbf-g > span{font-weight:700;color:var(--muted);font-size:13px;text-align:center;}
+.pbf-g .fi{height:36px;box-sizing:border-box;width:100%;min-width:0;}
+.pbf-add{border:1px dashed var(--div);background:none;border-radius:8px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;color:var(--muted);display:inline-flex;align-items:center;gap:6px;margin-left:30px;cursor:pointer;}
+.pbf-add:hover{color:var(--text);border-color:var(--muted);}
+</style>
+<script id="pbf-1203">
+/* V120.3 — the plan task's Brief tab. See the note in the style block. */
+const PBF_ROWS={};
+/* words being typed, kept through a redraw until they are saved */
+const PBF_DRAFT={};
+function pbfDraft(el,id){ (PBF_DRAFT[id]=PBF_DRAFT[id]||{})[el.dataset.fk]=el.isContentEditable?el.textContent:el.value; }
+function pbfDraftOf(id,fk,was){ const d=PBF_DRAFT[id]; return d&&d[fk]!=null?d[fk]:was; }
+function pbfDraftDrop(id,fk){ if(PBF_DRAFT[id]){ if(fk) delete PBF_DRAFT[id][fk]; else delete PBF_DRAFT[id]; } }
+let PBF_FOL={brand:null,rows:null,busy:false};
+function pbfIs(t){
+  try{ return !!t && mptIs(t) && mptOn() && btfMay(t) && t.brand_id===activeBrand && !!brands[activeBrand]; }catch(e){ return false; }
+}
+function pbfPlan(t){ const ym=mptYM(t); return monthPlanFor(t.brand_id,ym.y,ym.m); }
+function pbfGoals(t){
+  return (pbfPlan(t).items||[]).filter(i=>i.category==="goal").sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
+}
+function pbfTxt(s){ try{ return typeof mpPlain==="function"?mpPlain(s):String(s||""); }catch(e){ return String(s||""); } }
+function pbfTile(ic,lb,v,sub){
+  return '<div class="pbf-t"><label><i class="ti ti-'+ic+'"></i>'+escHtml(lb)+'</label><b>'+escHtml(v)+'</b><em>'+escHtml(sub)+'</em></div>';
+}
+/* what the contract commits in that month: the social lines in force */
+function pbfCommitHtml(t){
+  const ym=mptYM(t), y=ym.y, m=ym.m;
+  if(mptWant(y,m)===null) return "";
+  const a=y+"-"+String(m).padStart(2,"0")+"-01", z=y+"-"+String(m).padStart(2,"0")+"-"+String(new Date(y,m,0).getDate()).padStart(2,"0");
+  const ls=(ENG.lines||[]).filter(l=>l.kind==="social"&&l.start&&l.start<=z&&(!l.end||l.end>=a||l.renewalDue));
+  const sum=k=>ls.reduce((n,l)=>n+(Number(l[k])||0),0);
+  let h="";
+  if(sum("posts")>0)   h+=pbfTile("photo","Posts",String(sum("posts")),"a month");
+  if(sum("reels")>0)   h+=pbfTile("movie","Reels",String(sum("reels")),"a month");
+  if(sum("stories")>0) h+=pbfTile("circle-dashed","Stories",String(sum("stories")),"a month");
+  const pr=ls.filter(l=>l.production===true);
+  if(pr.length) h+=pbfTile("video","Production","1",pr.some(l=>l.prodEveryN!==2)?"shoot a month":"shoot in 2 months");
+  if(ls.some(l=>(l.covers||[]).some(c=>/influenc/i.test(String(c))))) h+=pbfTile("users","Influencers","Covered","no number");
+  return h||'<div class="pbf-none">—</div>';
+}
+/* the daily follower count, read once per brand */
+function pbfFolHtml(t){
+  const b=t.brand_id;
+  if(PBF_FOL.brand!==b){
+    PBF_FOL={brand:b,rows:null,busy:true};
+    Promise.resolve(sb.from("brand_follower_state").select("platform,followers,measured_on").eq("brand_id",b))
+      .then(r=>{ if(PBF_FOL.brand!==b) return; PBF_FOL.rows=(r&&!r.error&&r.data)||[]; PBF_FOL.busy=false;
+        if(activeBrand===b&&document.querySelector(".pbf-hd")) mptRedraw(); })
+      .catch(()=>{ if(PBF_FOL.brand===b){ PBF_FOL.rows=[]; PBF_FOL.busy=false; } });
+  }
+  const rows=(PBF_FOL.rows||[]).filter(r=>r.followers!=null);
+  if(!rows.length) return "";
+  const ord=["instagram","facebook","linkedin","youtube"];
+  rows.sort((x,y2)=>(ord.indexOf(x.platform)+99)%99-(ord.indexOf(y2.platform)+99)%99);
+  return '<div class="pbf-grp"><span class="pbf-cap">Followers now</span><div class="pbf-ts">'
+    +rows.map(r=>{ const p=String(r.platform||""); return pbfTile("brand-"+p,p.charAt(0).toUpperCase()+p.slice(1),saFollow(r.followers),r.measured_on?"on "+fmtShort(r.measured_on):""); }).join("")
+    +'</div></div>';
+}
+function pbfHtml(t){
+  const ym=mptYM(t), mp=pbfPlan(t), gs=pbfGoals(t), id=escAttr(t.id);
+  const n=Math.max(3,gs.length,PBF_ROWS[t.id]||0);
+  let lines="";
+  for(let i=0;i<n;i++){
+    const g=gs[i]||null, gid=g?escAttr(g.id):"";
+    lines+='<div class="pbf-g"><span>'+(i+1)+'</span>'
+      +'<input class="fi" data-fk="pbf-g-'+i+'" data-gid="'+gid+'" value="'+escAttr(pbfDraftOf(t.id,"pbf-g-"+i,g?pbfTxt(g.label):""))+'" oninput="pbfDraft(this,\''+id+'\')" onchange="pbfGoalSet(this,\''+id+'\')" onkeydown="if(event.key===\'Enter\'){event.preventDefault();this.blur();}">'
+      +((g||n>3)?'<button class="br-ico" title="Remove" onclick="pbfGoalDel(this,\''+id+'\')"><i class="ti ti-x"></i></button>':'<span></span>')
+      +'</div>';
+  }
+  const com=pbfCommitHtml(t);
+  return '<div class="btf pbf" data-btf="'+id+'">'
+    +'<div class="pbf-hd"><div class="pbf-grp"><span class="pbf-cap">Committed to the client</span><div class="pbf-ts">'+com+'</div></div>'+pbfFolHtml(t)+'</div>'
+    +'<div class="pbf-body">'
+    +'<div><label class="pbf-cap">Objective for '+escHtml(MN[ym.m]||"")+'</label>'
+    +'<div class="fi pbf-obj" contenteditable="true" data-fk="pbf-obj" oninput="pbfDraft(this,\''+id+'\')" onblur="pbfObjBlur(this,\''+id+'\')" onkeydown="if(event.key===\'Enter\'){event.preventDefault();this.blur();}">'+escHtml(pbfDraftOf(t.id,"pbf-obj",mp.objective_line||""))+'</div></div>'
+    +'<div><label class="pbf-cap">Goals</label>'+lines
+    +'<button class="pbf-add" onclick="pbfGoalAdd(\''+id+'\')"><i class="ti ti-plus"></i>Add goal</button></div>'
+    +'</div></div>';
+}
+async function pbfObjBlur(el,id){
+  const t=mptTask(id); if(!t||!canEdit()) return;
+  const ym=mptYM(t), mp=pbfPlan(t);
+  const now=(el.textContent||"").replace(/\s+/g," ").trim();
+  pbfDraftDrop(id,"pbf-obj");
+  if(now===String(mp.objective_line||"").trim()) return;
+  mp.objective_line=now;
+  await dbSaveMonthPlan(t.brand_id,ym.y,ym.m);
+}
+async function pbfGoalSet(el,id){
+  const t=mptTask(id); if(!t||!canEdit()) return;
+  const ym=mptYM(t), mp=pbfPlan(t), now=String(el.value||"").replace(/\s+/g," ").trim();
+  const gid=el.getAttribute("data-gid");
+  pbfDraftDrop(id,el.dataset.fk);
+  let it=gid?(mp.items||[]).find(i=>i.id===gid):null;
+  /* a line drawn before its goal was saved carries no id yet: line N is goal N */
+  if(!it){ const k=Number(String(el.dataset.fk||"").replace("pbf-g-","")); if(k>=0) it=pbfGoals(t)[k]||null; if(it) el.setAttribute("data-gid",it.id); }
+  if(it){
+    if(now===pbfTxt(it.label).trim()) return;
+    it.label=now;
+    await dbSaveMonthItem(it,t.brand_id,ym.y,ym.m);
+    return;
+  }
+  if(!now) return;
+  mp.items=mp.items||[];
+  it={id:newMonthItemId(),category:"goal",label:now,status:"open",
+      sort_order:mp.items.filter(i=>i.category==="goal").reduce((n,i)=>Math.max(n,(i.sort_order||0)+1),0),
+      discipline:null,link_instagram:"",link_facebook:"",link_youtube:"",value:""};
+  mp.items.push(it);
+  el.setAttribute("data-gid",it.id);
+  if(!mp.id) await dbSaveMonthPlan(t.brand_id,ym.y,ym.m);
+  await dbSaveMonthItem(it,t.brand_id,ym.y,ym.m);
+}
+function pbfLines(t){ return Math.max(3,pbfGoals(t).length,PBF_ROWS[t.id]||0); }
+function pbfGoalAdd(id){
+  const t=mptTask(id); if(!t||!canEdit()) return;
+  const n=pbfLines(t)+1; PBF_ROWS[t.id]=n;
+  render();
+  setTimeout(()=>{ const f=document.querySelector('.pbf[data-btf="'+id+'"]'); if(!f) return;
+    const el=[].slice.call(f.querySelectorAll(".pbf-g input")).find(x=>!x.value); if(el) el.focus(); },30);
+}
+function pbfGoalDel(btn,id){
+  const t=mptTask(id); if(!t||!canEdit()) return;
+  const row=btn.closest(".pbf-g"), el=row&&row.querySelector("input"); if(!el) return;
+  const mp=pbfPlan(t), gid=el.getAttribute("data-gid");
+  const it=gid?(mp.items||[]).find(i=>i.id===gid):null;
+  const n=pbfLines(t);
+  if(it){
+    const what=(pbfTxt(it.label)||"this goal").slice(0,60);
+    if(pbfTxt(it.label).trim()&&!confirm('Remove "'+what+'"?')) return;
+    mp.items=(mp.items||[]).filter(i=>i.id!==it.id);
+    dbDeleteMonthItem(it.id);
+  }
+  PBF_ROWS[t.id]=Math.max(3,n-1);
+  if(PBF_DRAFT[id]) Object.keys(PBF_DRAFT[id]).forEach(k=>{ if(k!=="pbf-obj") delete PBF_DRAFT[id][k]; });
+  render();
+}
+/* the Brief tab of a plan task is this form */
+(function(){
+  const base=brBriefHtml;
+  brBriefHtml=function(t){
+    try{
+      const ov=document.getElementById("ov-br-task");
+      if(pbfIs(t)&&!(ov&&ov.classList.contains("open"))) return pbfHtml(t);
+    }catch(e){ console.warn("v120.3",e); }
+    return base.apply(this,arguments);
+  };
+})();
+/* the Brief box at the top of the conversation reads the objective when
+   the task carries no words of its own */
+(function(){
+  const base=brBriefPin;
+  brBriefPin=function(t){
+    const h=base.apply(this,arguments);
+    try{
+      if(h&&t&&mptIs(t)&&mptOn()&&!String(t.brief||"").trim()&&h.indexOf('<div class="bx mpt-bx">')>-1){
+        const o=String(pbfPlan(t).objective_line||"").trim();
+        if(o) return h.replace('<div class="bx mpt-bx">',()=>'<div class="bx mpt-bx"><div class="mpt-words">'+escHtml(o)+'</div>');
+      }
+    }catch(e){ console.warn("v120.3",e); }
+    return h;
   };
 })();
 </script>
