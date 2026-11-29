@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.0 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.1 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14930,7 +14930,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.0 Cappadocia";
+const TOOL_VERSION="V120.1 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -61146,6 +61146,205 @@ function mptNoneChip(t,key){
       mptSyncSoon(t);
       return hero.outerHTML;
     }catch(e){ console.warn("v120.0",e); return h; }
+  };
+})();
+</script>
+<style id="btf-1201-css">
+/* ══ V120.1 CAPPADOCIA · THE BRIEF TAB IS WHERE A TASK IS EDITED ═════════
+   Chirag, 29 Nov 2026 (mockup "01 - Task brief tab", approved): "we should
+   drop the pop-up completely, and the brief tab should have all the
+   functions where you can edit right there … whenever you are clicking the
+   edit button in the conversation to edit the brief, it will take you to
+   the brief tab where you can edit all of the fields."
+
+   The Brief tab of an open task is the Edit task form, on one grid of
+   four columns: Task · Project · Ac Manager / Tags · Delivery · Status /
+   Brief · Milestones, then Save task · Duplicate · Delete this task.
+   Every Edit, the pencil and "Edit details" land there. The pop-up stays
+   for a NEW task and a duplicate (there is no row to open yet) and on a
+   phone. Someone who may not edit sees the brief as before. */
+.btf{padding:16px 2px 4px;}
+.btf-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 16px;align-items:start;}
+.btf-g .fld{min-width:0;}
+.btf-g .c2{grid-column:span 2;}
+.btf-g .c3{grid-column:span 3;}
+.btf-g .fld > label{display:block;font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--subtle);margin-bottom:6px;}
+.btf-g .fld > label em{font-style:normal;font-weight:500;letter-spacing:0;text-transform:none;margin-left:5px;}
+.btf-g .fld > input.fi,.btf-g .fld > select.fi{width:100%;height:36px;box-sizing:border-box;}
+.btf-g .mdb-tags{border:1px solid var(--div);border-radius:8px;min-height:36px;display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:3px 10px;box-sizing:border-box;background:var(--surface);}
+.btf-g .mdb-addtag{border:0;outline:0;background:transparent;font:inherit;font-size:13.5px;flex:1;min-width:90px;}
+.btf-g .btf-brief{min-height:220px;max-height:340px;overflow:auto;padding:10px 12px;font-size:13.5px;line-height:1.55;}
+.btf-g .brm{grid-template-columns:22px minmax(0,1fr) 28px;}
+.btf-g .brm input[type=date]{grid-column:2;}
+.btf-g .brm .brm-x{grid-row:1;grid-column:3;}
+.btf-g .brm .fi{height:34px;box-sizing:border-box;width:100%;}
+.btf-g .btf-add{margin:4px 0 0;}
+.btf-f{display:flex;align-items:center;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--div);}
+.btf-f .btn-p{margin-left:0;}
+.btf-f .btf-sp{flex:1;}
+.btf-f .brs-del{margin-left:0;}
+@media(max-width:1180px){ .btf-g{grid-template-columns:repeat(2,minmax(0,1fr));} .btf-g .c3{grid-column:span 2;} }
+</style>
+<script id="btf-1201">
+/* ══ V120.1 CAPPADOCIA · THE BRIEF TAB IS WHERE A TASK IS EDITED ═════════
+   See the style block above for the ask. The form is the pop-up's own
+   form: the same BT object, the same brSet / brMsSet / brPickProject /
+   owner and tag pickers, the same brSaveTask. Only where it is drawn
+   changes. */
+function btfMay(t){
+  try{
+    return !!t && canEdit() && !brCV() && !(typeof mfNarrow==="function"&&mfNarrow())
+      && !t._promo && !t._creative && BR.tasks.some(x=>x.id===t.id);
+  }catch(e){ return false; }
+}
+function btfBuild(t){
+  return {id:t.id,title:t.title||"",brief:t.brief||"",project_id:t.project_id||"",
+    owner_id:t.owner_id||null,delivery_date:String(t.delivery_date||"").slice(0,10),
+    status:t.status||"not_started",tag_ids:brTagIds(t),
+    ms:brMsFor(t.id).map(m=>({id:m.id,name:m.name||"",due_date:String(m.due_date||"").slice(0,10),status:m.status||"not_started"})),
+    _inline:true};
+}
+function btfIs(){ try{ return !!(BT&&BT._inline); }catch(e){ return false; } }
+function btfHtml(t){
+  if(!btfIs()||BT.id!==t.id) BT=btfBuild(t);
+  /* one set of ids on the page: the pop-up's copy of this form is emptied
+     while the tab holds it, or the pickers would redraw the hidden one */
+  try{ const pop=document.getElementById("br-task-body"); if(pop&&pop.innerHTML) pop.innerHTML=""; }catch(e){}
+  const pjOpts='<option value=""'+(BT.project_id?"":" selected")+'>— no project —</option>'
+    +BR.projects.map(p=>'<option value="'+escAttr(p.id)+'"'+(BT.project_id===p.id?" selected":"")+'>'+escHtml(p.name)+'</option>').join("")
+    +'<option value="__new__">+ Create a new project…</option>';
+  const stOpts=Object.entries(BR_STATUS).map(([k,v])=>'<option value="'+k+'"'+(BT.status===k?" selected":"")+'>'+escHtml(v)+'</option>').join("");
+  const msRows=BT.ms.map((m,i)=>'<div class="brm"><span class="brm-n">'+(i+1)+'</span>'
+    +'<input class="fi" data-fk="ms-n-'+i+'" value="'+escAttr(m.name)+'" placeholder="Milestone name" oninput="brMsSet('+i+',\'name\',this.value)">'
+    +'<input class="fi" data-fk="ms-d-'+i+'" type="date" value="'+escAttr(m.due_date)+'" oninput="brMsSet('+i+',\'due_date\',this.value)">'
+    +'<button class="brm-x" title="Remove" onclick="brMsDel('+i+')">&times;</button></div>').join("");
+  const mayNew=typeof can==="function"&&can("task_create");
+  return '<div class="btf" data-btf="'+escAttr(t.id)+'"><div class="btf-g">'
+    +'<div class="fld c2"><label>Task</label><input class="fi" id="bt-title" data-fk="title" value="'+escAttr(BT.title)+'" placeholder="e.g. Diwali brochure" oninput="brSet(\'title\',this.value)"></div>'
+    +'<div class="fld"><label>Project <em>optional</em></label><select class="fi cc-stsel" data-fk="project" onchange="brPickProject(this)">'+pjOpts+'</select></div>'
+    +'<div class="fld"><label>Ac Manager</label><div class="bt-ownw" id="bt-own">'+brDrawerOwnerHtml()+'</div></div>'
+    +'<div class="fld c2"><label>Tags <em>optional</em></label><div id="bt-tags">'+brDrawerTagsHtml()+'</div></div>'
+    +'<div class="fld"><label>Delivery to client</label><input class="fi" data-fk="delivery" type="date" value="'+escAttr(BT.delivery_date)+'" onchange="brSet(\'delivery_date\',this.value)"></div>'
+    +'<div class="fld"><label>Status</label><select class="fi cc-stsel" data-fk="status" onchange="brSet(\'status\',this.value)">'+stOpts+'</select></div>'
+    +'<div class="fld c3"><label>Brief</label><div class="brbox"><div id="bt-brief" data-fk="brief" class="fi ta rt v44-ta btf-brief" contenteditable="true" data-nodraft="1" data-ph="What the client asked for. Type @ to tag someone."'
+      +' onkeydown="mentionKeyNav(event)" oninput="brSet(\'brief\',mpClean(this.innerHTML).trim());fbMentionKey(event,\'bt-brief\',activeBrand,true)"'
+      +' onfocus="rtFocus(this)" onblur="mpBarHide();setTimeout(closeMentionBox,150)">'+wRender(BT.brief||"")+'</div></div></div>'
+    +'<div class="fld"><label>Milestones <em>optional</em></label>'+msRows
+      +'<button class="brm-add btf-add" onclick="brMsAdd()"><i class="ti ti-plus"></i> Add</button></div>'
+    +'</div><div class="btf-f">'
+    +(mayNew?'<button class="btn btn-p" data-fk="save" onclick="brSaveTask()"><i class="ti ti-check"></i> Save task</button>':"")
+    +(mayNew?'<button class="btn btn-s" onclick="brDuplicateTask(\''+t.id+'\')" title="Open a new task with this one\'s details"><i class="ti ti-copy"></i> Duplicate</button>':"")
+    +'<span class="btf-sp"></span>'
+    +(mayNew?'<button class="brs-del" onclick="brDeleteTask()">Delete this task</button>':"")
+    +'</div></div>';
+}
+/* the Brief tab: the form for someone who may edit, the words for anyone else */
+(function(){
+  const base=brBriefHtml;
+  brBriefHtml=function(t){
+    try{
+      /* the pop-up is up (a new task, a duplicate): its form owns BT, leave it alone */
+      const ov=document.getElementById("ov-br-task");
+      if(btfMay(t)&&!(ov&&ov.classList.contains("open"))) return btfHtml(t);
+    }catch(e){ console.warn("v120.1",e); }
+    return base.apply(this,arguments);
+  };
+})();
+/* every Edit lands on the Brief tab */
+(function(){
+  const base=brOpenTask;
+  brOpenTask=function(id){
+    let t=null;
+    try{ t=BR.tasks.find(x=>x.id===id)||null; }catch(e){}
+    if(!t||!btfMay(t)) return base.apply(this,arguments);
+    try{ closeAllPops(); }catch(e){}
+    BT=btfBuild(t);
+    if(BR_OPEN!==id||view!=="branding"||TASK.id!==id) openTaskScreen(id);
+    BR_TAB="brief";
+    render();
+    setTimeout(()=>{ const el=document.querySelector('.btf[data-btf="'+id+'"]');
+      if(el&&el.scrollIntoView){ try{ el.scrollIntoView({block:"nearest"}); }catch(e){} } },40);
+  };
+})();
+/* the pop-up's redraw: while the tab holds the form, redraw the tab */
+(function(){
+  const base=brRenderEditor;
+  brRenderEditor=function(){
+    if(btfIs()&&view==="branding"&&BR_OPEN===BT.id&&BR_TAB==="brief"){ render(); return; }
+    return base.apply(this,arguments);
+  };
+})();
+/* saved: the form is rebuilt from what was saved (a new milestone now has
+   its id, so a second Save cannot write it twice) and the task goes back
+   to its conversation */
+(function(){
+  const base=brSaveTask;
+  brSaveTask=async function(){
+    const inl=btfIs(), id=inl?BT.id:null;
+    if(!inl) return base.apply(this,arguments);
+    let ok=false; const cm=closeM;
+    closeM=function(k){ if(k==="br-task") ok=true; return cm.apply(this,arguments); };
+    try{ await base.apply(this,arguments); } finally { closeM=cm; }
+    if(ok){
+      const t=BR.tasks.find(x=>x.id===id);
+      if(t){ BT=btfBuild(t); if(BR_OPEN===id&&BR_TAB==="brief"){ BR_TAB="talk"; render(); } }
+    }
+  };
+})();
+(function(){
+  const base=brDeleteTask;
+  brDeleteTask=async function(){
+    const inl=btfIs(), id=inl?BT.id:null;
+    const r=await base.apply(this,arguments);
+    if(inl&&id&&!BR.tasks.some(x=>x.id===id)&&BR_OPEN===id){ BR_OPEN=null; BR_TAB="talk"; render(); }
+    return r;
+  };
+})();
+/* A REDRAW MUST NOT TAKE THE FIELD OUT OF YOUR HANDS. The page is written
+   again whenever anything changes (somebody else's message, a status).
+   The form is redrawn from BT, so the words are safe; this puts the
+   cursor back where it was. */
+function btfCaretGet(el){
+  try{
+    const sel=window.getSelection(); if(!sel||!sel.rangeCount) return null;
+    const r=sel.getRangeAt(0); if(!el.contains(r.endContainer)) return null;
+    const pre=document.createRange(); pre.selectNodeContents(el); pre.setEnd(r.endContainer,r.endOffset);
+    return pre.toString().length;
+  }catch(e){ return null; }
+}
+function btfCaretSet(el,n){
+  try{
+    const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT); let node, left=n, last=null;
+    while((node=w.nextNode())){ last=node; if(left<=node.nodeValue.length){ const r=document.createRange(); r.setStart(node,left); r.collapse(true);
+      const s=window.getSelection(); s.removeAllRanges(); s.addRange(r); return; } left-=node.nodeValue.length; }
+    const r=document.createRange(); r.selectNodeContents(el); r.collapse(false);
+    const s=window.getSelection(); s.removeAllRanges(); s.addRange(r);
+  }catch(e){}
+}
+(function(){
+  const base=render;
+  render=function(){
+    let keep=null;
+    try{
+      const a=document.activeElement, f=a&&a.closest&&a.closest(".btf");
+      if(f&&a.dataset&&a.dataset.fk){
+        keep={id:f.getAttribute("data-btf"),fk:a.dataset.fk,top:a.scrollTop};
+        if(a.isContentEditable) keep.car=btfCaretGet(a);
+        else if(typeof a.selectionStart==="number"&&a.type!=="date"){ keep.s=a.selectionStart; keep.e=a.selectionEnd; }
+      }
+    }catch(e){}
+    const out=base.apply(this,arguments);
+    if(keep){
+      try{
+        const f=document.querySelector('.btf[data-btf="'+keep.id+'"]'), el=f&&f.querySelector('[data-fk="'+keep.fk+'"]');
+        if(el&&document.activeElement!==el){
+          el.focus({preventScroll:true});
+          if(el.isContentEditable){ if(keep.car!=null) btfCaretSet(el,keep.car); el.scrollTop=keep.top||0; }
+          else if(keep.s!=null){ try{ el.setSelectionRange(keep.s,keep.e); }catch(e){} }
+        }
+      }catch(e){}
+    }
+    return out;
   };
 })();
 </script>
