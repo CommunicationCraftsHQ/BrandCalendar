@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.13 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.14 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -4150,6 +4150,14 @@ input.ml-tt{flex:1 1 200px;height:28px;padding:0 2px;font-size:14.5px;letter-spa
 .prtot{display:flex;border-bottom:1px solid var(--div);background:#FBFAF9;flex-wrap:wrap;}
 .prtot>div{padding:12px 20px;border-right:1px solid #F0EEEA;min-width:0;}
 .prtot>div:last-child{border-right:0;}
+/* V120.14 — the Followers box at the top of Promotions */
+.prfolbox{background:var(--surface);border:1px solid var(--div);border-radius:12px;overflow:hidden;margin-bottom:12px}
+.prfolbox>div{min-width:170px}
+.prfolbox .prtk i{font-size:14px;vertical-align:-2px}
+.prfd{font-size:12px;font-weight:700;color:var(--muted);margin-top:4px}
+.prfd.up{color:#2E6B4A}.prfd.dn{color:#B3261E}.prfd.na{color:#A35A00;font-weight:600}
+.prfs{font-size:11px;color:var(--subtle);margin-top:2px}
+.prfnm{font-size:11px;font-weight:700;color:#A35A00;background:#FBF0DE;padding:1px 7px;border-radius:999px}
 .prtk{font-size:9.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);}
 .prtv{font-size:18px;font-weight:700;letter-spacing:-.02em;margin-top:3px;font-variant-numeric:tabular-nums;}
 .prtv.sm{font-size:13.5px;font-weight:600;letter-spacing:0;margin-top:5px;}
@@ -14970,7 +14978,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.13 Cappadocia";
+const TOOL_VERSION="V120.14 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -30410,15 +30418,72 @@ function prSpdAt(m){ return m.spend_at||m.updated_at||m.entered_at||null; }
 const PR_AUTO={followers:"Instagram",meta:"Meta"};
 /* V118.179 — the brand's follower total for a month: the last reading in
    it, or today's figure for the current month */
-function prFolTotal(ms){
-  const f=PR.fol; if(!f) return null;
+function prFolOne(f,ms){
+  if(!f) return null;
   if(ms&&f.byMonth[ms]!=null&&ms<prThisMonth()) return f.byMonth[ms];
   if(!ms||ms>=prThisMonth()) return f.now!=null?f.now:(f.byMonth[ms]!=null?f.byMonth[ms]:null);
   return null;
 }
+/* V120.14 — which platform a Followers promotion counts. Before file 144
+   the column is not there, so the name decides, the same rule 144 used. */
+function prFolPlat(p){
+  if(p&&(p.follow_platform==="instagram"||p.follow_platform==="facebook")) return p.follow_platform;
+  if(p&&("follow_platform" in p)) return "both";
+  const n=String(p&&p.name||"").toLowerCase();
+  if(n.indexOf("facebook")>-1&&n.indexOf("insta")<0) return "facebook";
+  if(n.indexOf("insta")>-1&&n.indexOf("facebook")<0) return "instagram";
+  return "both";
+}
+function prFolTotal(ms,plat){
+  const f=PR.fol; if(!f) return null;
+  if(!f.by) return prFolOne(f,ms);
+  if(plat==="instagram"||plat==="facebook") return prFolOne(f.by[plat],ms);
+  const a=prFolOne(f.by.instagram,ms), b=prFolOne(f.by.facebook,ms);
+  return a===null&&b===null?null:(a||0)+(b||0);
+}
 function prFolNote(p,ms){
   if(!p||p.objective_key!=="follower_increase") return "";
-  const n=prFolTotal(ms); return n===null?"":Number(n).toLocaleString("en-IN")+" total";
+  const pl=prFolPlat(p);
+  const n=prFolTotal(ms,pl);
+  if(n===null) return pl==="facebook"?"Facebook not measured":"";
+  return Number(n).toLocaleString("en-IN")+" total";
+}
+/* ══ V120.14 CAPPADOCIA · THE FOLLOWERS BOX ═════════════════════════
+   Chirag, 1 Dec ("build"): at the top of every brand's Promotions page,
+   Instagram and Facebook followers, whether a campaign runs or not.
+   Super administrator only until he opens it (the preview rule); never
+   a client. Read from the nightly follower job's own record. */
+function prFolBoxOn(){ return typeof isSuperAdmin==="function"&&isSuperAdmin()&&actorKind()!=="client"; }
+function prFolBoxHtml(){
+  if(!prFolBoxOn()) return "";
+  const f=PR.fol, by=f&&f.by;
+  const ms=prThisMonth(), mName=MN[Number(ms.slice(5,7))]||"";
+  const tile=(pl,label,icon,col)=>{
+    const x=by?by[pl]:null;
+    if(!x||x.now===null){
+      const why=!x||!x.state?"Not read yet":(pl==="facebook"&&x.state==="not_connected"?"Page not in CC's business portfolio":"Not measured");
+      return `<div><div class="prtk"><i class="ti ${icon}" style="color:${col}"></i> ${label}</div>
+        <div class="prtv sm"><span class="nsdim">Not measured</span></div><div class="prfd na">${escHtml(why)}</div></div>`;
+    }
+    const fi=x.firstIn[ms];
+    let mv="";
+    if(fi&&x.on&&String(fi.on)<String(x.on)){
+      const d=x.now-fi.n, since=String(fi.on).slice(8,10)==="01"?"in "+mName:"since "+prShort(String(fi.on));
+      mv=`<div class="prfd${d>0?" up":d<0?" dn":""}">${d>0?"+":d<0?"−":""}${Math.abs(d).toLocaleString("en-IN")} ${escHtml(since)}</div>`;
+    }else mv=`<div class="prfd">First reading ${x.on?escHtml(prShort(String(x.on))):""}</div>`;
+    return `<div><div class="prtk"><i class="ti ${icon}" style="color:${col}"></i> ${label}</div>
+      <div class="prtv">${x.now.toLocaleString("en-IN")}</div>${mv}
+      <div class="prfs">${x.handle?escHtml((pl==="instagram"?"@":"")+x.handle)+" · ":""}read ${x.on?escHtml(prShort(String(x.on))):""}</div></div>`;
+  };
+  const fol=(PR.list||[]).filter(p=>p.objective_key==="follower_increase");
+  const run=fol.filter(p=>{ try{ return /Running/.test(prStatusHtml(p)); }catch(e){ return false; } });
+  return `<div class="nswrap" style="padding-bottom:0"><div class="prtot prfolbox">
+    ${tile("instagram","Instagram","ti-brand-instagram","#D4537E")}
+    ${tile("facebook","Facebook","ti-brand-facebook","#185FA5")}
+    <div><div class="prtk">Follower campaign</div><div class="prtv sm">${run.length
+      ?`<span class="prst run"><i></i>Running</span>`:'<span class="nsdim">None running</span>'}</div>
+      <div class="prfs">${fol.length?fol.length+(fol.length===1?" Followers promotion":" Followers promotions"):"Followers are still counted every night"}</div></div>
+  </div></div>`;
 }
 function prAsOf(at,by,lead,src,extra){
   if(!at) return "";
@@ -30502,13 +30567,27 @@ async function prLoad(k){
          follower job's own record; if the read rule is not there yet the
          page simply shows no total. */
       PR.fol=null;
-      if(list.some(p=>p.objective_key==="follower_increase")) try{
+      /* V120.14 — BOTH PLATFORMS, and for the Followers box whether or
+         not a promotion asks. Chirag, 1 Dec: the brand's Instagram and
+         Facebook followers show at the top of Promotions, campaign or not.
+         PR.fol keeps its old shape (Instagram) for everything that read it;
+         PR.fol.by holds each platform. */
+      if(list.some(p=>p.objective_key==="follower_increase")||prFolBoxOn()) try{
         const [fs,fr]=await Promise.all([
-          sb.from("brand_follower_state").select("followers,measured_on").eq("brand_id",k).eq("platform","instagram").maybeSingle(),
-          sb.from("brand_follower_readings").select("read_on,followers").eq("brand_id",k).eq("platform","instagram").order("read_on")]);
-        const byMonth={}; (fr.data||[]).forEach(x=>{ if(x.followers!=null) byMonth[String(x.read_on).slice(0,8)+"01"]=Number(x.followers); });
-        const now=fs.data&&fs.data.followers!=null?Number(fs.data.followers):null;
-        if(now!==null||Object.keys(byMonth).length) PR.fol={now,on:fs.data?fs.data.measured_on:null,byMonth};
+          sb.from("brand_follower_state").select("platform,followers,measured_on,check_state,check_error,handle").eq("brand_id",k),
+          sb.from("brand_follower_readings").select("platform,read_on,followers").eq("brand_id",k).order("read_on")]);
+        const by={};
+        ["instagram","facebook"].forEach(pl=>{
+          const st=(fs.data||[]).find(x=>x.platform===pl)||null;
+          const rd=(fr.data||[]).filter(x=>x.platform===pl&&x.followers!=null);
+          const byMonth={}, firstIn={};
+          rd.forEach(x=>{ const m=String(x.read_on).slice(0,8)+"01"; byMonth[m]=Number(x.followers);
+            if(!firstIn[m]) firstIn[m]={on:x.read_on,n:Number(x.followers)}; });
+          by[pl]={now:st&&st.followers!=null?Number(st.followers):null, on:st?st.measured_on:null,
+            state:st?st.check_state:null, err:st?st.check_error:null, handle:st?st.handle:null, byMonth, firstIn};
+        });
+        const ig=by.instagram;
+        PR.fol={now:ig.now,on:ig.on,byMonth:ig.byMonth,by};
       }catch(e){ PR.fol=null; }
       /* V118.118 — which campaigns in Meta feed each promotion. A
          table this new may not be there on an old database, so a
@@ -31541,7 +31620,7 @@ function prListHtml(){
       ${fltCountHtml(rows.length,PR.list.length,"promotion")}
       ${nsw}
       ${sortChip}
-    </div>`;
+    </div>`+prFolBoxHtml();
 
   if(!PR.list.length){
     return bar+`<div class="nswrap" style="padding-top:0"><div class="nstile" style="min-height:0;">
@@ -31777,7 +31856,8 @@ function prCellHtml(p,k){
       const pc=(tgt&&val!==null&&!part)?Math.max(2,Math.min(100,Math.round(val/tgt*100))):0;
       const _W=prWin(), _ms=_W.single?(_W.from||prThisMonth()):prThisMonth(), tot=prFolNote(p,_ms);
       const asOf=val!==null&&g.resAt?`<small class="pr-asofl">${g.src?prAsOf(g.resAt,g.by,false,g.src,tot):prAsOf(g.resAt,g.by,false)+(tot?` · <b class="pr-tot">${escHtml(tot)}</b>`:"")}</small>`
-        :(tot?`<small class="pr-asofl">${PR.fol&&PR.fol.on?prAsOf(PR.fol.on,null,false,"followers",tot):`<b class="pr-tot">${escHtml(tot)}</b>`}</small>`:"");   /* V118.180 — Mirwah: the total alone is fetched too, so it says Auto */
+        :(tot?`<small class="pr-asofl">${(()=>{ const pl=prFolPlat(p), fx=PR.fol&&PR.fol.by&&(pl==="facebook"?PR.fol.by.facebook:PR.fol.by.instagram), on=fx?fx.on:(PR.fol&&PR.fol.on);
+          return tot==="Facebook not measured"?`<span class="prfnm">${escHtml(tot)}</span>`:(on?prAsOf(on,null,false,"followers",tot):`<b class="pr-tot">${escHtml(tot)}</b>`); })()}</small>`:"");   /* V118.180 — Mirwah: the total alone is fetched too, so it says Auto */
       /* THE ROW IS A GLANCE. "· 900 over the run" ran past the Result
          column and came out as "900 over …", which reads as a fault.
          The run's target lives in the panel, where there is room for
@@ -32122,7 +32202,7 @@ function prEditOpen(id){
   const have=p?prStreams(p.id).map(s=>s.platform):["meta"];
   /* `had` is what already has a block in the database — empty for a new
      promotion, or every platform picked would be treated as existing */
-  PR.edit={id:id||null, obj:chosen, seg:p?(p.brand_segment_id||null):null, kind:p?(p.kind||"one_off"):"ongoing",
+  PR.edit={id:id||null, obj:chosen, fp:p?prFolPlat(p):"both", seg:p?(p.brand_segment_id||null):null, kind:p?(p.kind||"one_off"):"ongoing",
     tb:p?prBasis(p):"per_month", plats:have.slice(), had:p?have.slice():[]};
   const cur=p?prCur(p):"INR", basis=(p&&p.budget_basis)||"total";
   const curs=PR_CUR.indexOf(cur)<0?PR_CUR.concat([cur]):PR_CUR;
@@ -32139,6 +32219,7 @@ function prEditOpen(id){
       <div class="field"><label class="fl">Objective</label>
         <div class="prchips" id="pr-objs">${prObjChips()}</div></div>
       <div id="pr-tgtbits">${prTargetBits(p)}</div>
+      <div id="pr-fpbits">${prFpBits()}</div>
       ${/* V110.4 — the target group sits with the objective because the
             two are one thought: what this should produce, and who it is
             aimed at. Optional: a promotion aimed at everyone is a real
@@ -32196,6 +32277,20 @@ function prTargetBits(p){
       </div></div>`;
 }
 function prPickTB(v){ PR.edit.tb=v; }
+/* V120.14 — a Followers promotion says which platform it counts */
+function prFpBits(){
+  if(!PR.edit||PR.edit.obj!=="follower_increase") return "";
+  const fp=PR.edit.fp||"both", b=(k,l)=>`<button class="prseg-b${fp===k?" on":""}" onclick="prPickFP('${k}')">${l}</button>`;
+  return `<div class="field"><label class="fl">Counts followers on</label>
+    <div class="prseg" style="width:fit-content">${b("instagram","Instagram")}${b("facebook","Facebook")}${b("both","Both")}</div></div>`;
+}
+let PR_FP_OK=null;
+async function prFpOk(){
+  if(PR_FP_OK!==null) return PR_FP_OK;
+  try{ const r=await sb.from("promotions").select("follow_platform").limit(1); PR_FP_OK=!r.error; }catch(e){ PR_FP_OK=false; }
+  return PR_FP_OK;
+}
+function prPickFP(v){ PR.edit.fp=v; const el=document.getElementById("pr-fpbits"); if(el) el.innerHTML=prFpBits(); }
 /* Team to set has no amount behind it, so the box empties and goes
    quiet rather than keeping a figure nobody agreed. */
 function prPickBB(v){
@@ -32264,6 +32359,7 @@ function prEditRedraw(){
     <button class="prseg-b${PR.edit.kind==="ongoing"?" on":""}" onclick="prPickKind('ongoing')">Ongoing</button>`;
   const p=PR.edit.id?PR.list.find(x=>x.id===PR.edit.id):null;
   if(g("pr-tgtbits")) g("pr-tgtbits").innerHTML=prTargetBits(p);
+  if(g("pr-fpbits")) g("pr-fpbits").innerHTML=prFpBits();
   g("pr-kindbits").innerHTML=prKindBits(p);
   if(g("pr-tv")) g("pr-tv").value=keep.tv;
   if(g("pr-s")) g("pr-s").value=keep.s;
@@ -32299,6 +32395,8 @@ async function prEditSave(){
     starts_on:s, ends_on:ong?null:e,
     planned_spend:plan, budget_basis:bb, budget_currency:g("pr-cur").value,
     updated_at:new Date().toISOString()};
+  /* V120.14 — written only once file 144 has added the column */
+  if(await prFpOk()) row.follow_platform=(PR.edit.obj==="follower_increase"&&(PR.edit.fp==="instagram"||PR.edit.fp==="facebook"))?PR.edit.fp:null;
   const btn=g("pr-save"); btn.disabled=true;
   try{
     let pid=PR.edit.id;
