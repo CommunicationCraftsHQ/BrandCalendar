@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.11 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.12 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -2077,6 +2077,15 @@ select#brand-sel option, select#year-sel option{color:#111;background:#fff;}
   cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;padding:0;font-family:inherit}
 .pcia:hover{background:rgba(13,13,13,.06);color:var(--text)}
 .pcia.del:hover{background:#FEE2E2;color:#C62828}
+/* V120.12 — the likes and comments line at the foot of a published post */
+.pcres{display:flex;align-items:center;gap:12px;padding:8px 14px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.pcres-ig{color:#D4537E;display:flex;font-size:14px}.pcres-fb{color:#185FA5;display:flex;font-size:14px;margin-left:6px}
+.pcres-n{display:flex;align-items:center;gap:4px;color:var(--text);font-weight:700}
+.pcres-n i{color:var(--muted);font-size:13px}
+.pcres-a{color:#185FA5;font-weight:700;text-decoration:none}
+.pcres-tag{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px}
+.pcres-tag.live{background:#E4F1E8;color:#2E6B4A}.pcres-tag.final{background:#F1EFE8;color:#5F5E5A}.pcres-tag.none{background:#FBF0DE;color:#A35A00}
+.pcres-when{margin-left:auto;color:var(--subtle)}
 
 /* H1: ONE height, the width follows the picture. Rows line up because the
    height is fixed; nothing is cropped because the width is not. */
@@ -10494,8 +10503,8 @@ function bpRenderList(){
   const bid=BP.brand, can=canManagePeople(bid), g=bpGroups(bid);
   const q=String(BP.q||"").trim().toLowerCase();
   const hit=p=>!q||String(p.name||"").toLowerCase().includes(q)||String(p.email||"").toLowerCase().includes(q);
-  const ROLE_LBL={super_admin:"Super administrator",admin:"Administrator",sales:"Sales",marketing:"Marketing",account_manager:"Ac Manager",creator:"Creator",
-                  performance_marketer:"Performance marketer",production_manager:"Production manager",viewer:"Viewer",
+  const ROLE_LBL={super_admin:"Super admin",admin:"Admin",sales:"Sales",marketing:"Marketing",account_manager:"Ac Manager",creator:"Creator",
+                  performance_marketer:"Performance marketer",production_manager:"Production",viewer:"Viewer",
                   client_reviewer:"Client reviewer",client_viewer:"Client viewer"};
   const row=(p,lock)=>{
     const client=p.role==="client", on=lock||g.on(p), role=p.toolRole||p.role;
@@ -14961,7 +14970,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.11 Cappadocia";
+const TOOL_VERSION="V120.12 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -22859,8 +22868,139 @@ function socialViewCard(p){
         ${idea?`<div class="pcbrief" title="${escAttr(idea)}">${escAttr(idea)}</div>`:""}
       </div>
     </div>
+    ${plkLineHtml(p)}
     ${isOpen?fbPanelHtml(p):""}
   </div>`;
+}
+
+/* ══ V120.12 CAPPADOCIA · LIKES AND COMMENTS ON EACH POST (PILOT) ════
+   Chirag, 30 Nov, approved mockup "01 - Post likes and comments":
+   one line at the bottom of a published post's card. Instagram from
+   the public lookup, Facebook when the brand's Page is connected to
+   CC. The nightly job `post-likes` files them in post_public_reads;
+   this pairs them to the Calendar's posts by the day they went out
+   and the opening words of the caption.
+   WHO SEES IT: the Super administrator, on the pilot brands listed in
+   post_likes_brands, until Chirag opens it to the team. Never a client.
+   Nothing here writes. */
+let PLK={pilot:null,brand:null,rows:null,busy:false,pairs:null};
+function plkOn(b){
+  if(!isSuperAdmin()||actorKind()==="client") return false;
+  if(PLK.pilot===null){
+    PLK.pilot=[];
+    Promise.resolve(sb.from("post_likes_brands").select("brand_id"))
+      .then(r=>{ PLK.pilot=((r&&!r.error&&r.data)||[]).map(x=>String(x.brand_id)); if(PLK.pilot.length) render(); })
+      .catch(()=>{});
+    return false;
+  }
+  return PLK.pilot.includes(String(b));
+}
+function plkRows(b){
+  if(PLK.brand!==b){
+    PLK={...PLK,brand:b,rows:null,busy:true,pairs:null};
+    Promise.resolve(sb.from("post_public_reads")
+        .select("platform,media_id,permalink,posted_at,caption,likes,comments,last_read_at,is_final")
+        .eq("brand_id",b).order("posted_at",{ascending:false}).limit(1000))
+      .then(r=>{ if(PLK.brand!==b) return; PLK.rows=(r&&!r.error&&r.data)||[]; PLK.busy=false; PLK.pairs=null;
+        if(activeBrand===b) render(); })
+      .catch(()=>{ if(PLK.brand===b){ PLK.rows=[]; PLK.busy=false; } });
+  }
+  return PLK.rows;
+}
+/* the day a post went out, in India */
+function plkDay(iso){
+  const d=new Date(new Date(iso).getTime()+330*60000);
+  return d.getUTCFullYear()+"-"+(d.getUTCMonth()+1)+"-"+d.getUTCDate();
+}
+function plkWords(t){
+  return String(t||"").replace(/<[^>]*>/g," ").replace(/#\S+/g," ").toLowerCase().replace(/[^a-z0-9\u0900-\u097f ]+/g," ")
+    .split(/\s+/).filter(w=>w.length>2).slice(0,25);
+}
+function plkScore(a,b){
+  const A=new Set(plkWords(a)), B=plkWords(b); if(!A.size||!B.length) return 0;
+  let n=0; B.forEach(w=>{ if(A.has(w)) n++; }); return n/Math.min(A.size,B.length);
+}
+/* PAIR EACH META POST TO ONE CALENDAR POST.
+   Measured on Euro7000's real October–November (30 Nov): posts often go
+   out a day or more after the Calendar date (the 7 Nov reel went out on
+   23 Nov), so the date alone is not enough. A caption that matches
+   pairs within 21 days, nearest first. A Calendar post with no caption
+   pairs only when it and one Meta post stand alone on the same day. */
+function plkDayNum(y,m,d){ return Date.UTC(y,m-1,d)/86400000; }
+function plkPairs(b){
+  if(PLK.pairs&&PLK.pairs.brand===b) return PLK.pairs.map;
+  const rows=plkRows(b); if(!rows) return null;
+  const posts=(brands[b]&&brands[b].social||[]).filter(p=>!p.deleted_at&&ccStatusKey("post",p.status)==="posted");
+  const map={};
+  ["instagram","facebook"].forEach(pl=>{
+    const rs=rows.filter(r=>r.platform===pl&&r.posted_at).map(r=>{
+      const k=plkDay(r.posted_at).split("-").map(Number); return {r,day:plkDayNum(k[0],k[1],k[2])}; });
+    const perDay={}; rs.forEach(x=>{ perDay[x.day]=(perDay[x.day]||0)+1; });
+    const pd={}; posts.forEach(p=>{ const d=plkDayNum(p.year||2026,p.month,Number(p.date)); pd[d]=(pd[d]||0)+1; });
+    const cand=[];
+    posts.forEach(p=>{
+      const cap=(pl==="instagram"?p.content.instagram.caption:p.content.facebook.caption)||p.content.instagram.caption||p.content.facebook.caption||"";
+      const day=plkDayNum(p.year||2026,p.month,Number(p.date));
+      const hasCap=plkWords(cap).length>=3;
+      rs.forEach(x=>{
+        const gap=x.day-day;
+        if(hasCap){
+          if(gap<-1||gap>21) return;
+          const sc=plkScore(cap,x.r.caption); if(sc<0.5) return;
+          cand.push({r:x.r,p,v:sc-Math.abs(gap)*0.01});
+        }else if(gap===0&&perDay[x.day]===1&&pd[day]===1) cand.push({r:x.r,p,v:0.4});
+      });
+    });
+    cand.sort((x,y)=>y.v-x.v);
+    const usedR={}, usedP={};
+    cand.forEach(c=>{
+      if(usedR[c.r.media_id]||usedP[c.p.id]) return;
+      usedR[c.r.media_id]=1; usedP[c.p.id]=1;
+      (map[c.p.id]=map[c.p.id]||{})[pl]=c.r;
+    });
+  });
+  PLK.pairs={brand:b,map}; return map;
+}
+function plkFmt(n){ return n==null?"—":Number(n).toLocaleString("en-IN"); }
+function plkWhen(iso){ try{ return new Date(iso).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}); }catch(e){ return ""; } }
+function plkLineHtml(p){
+  try{
+    const b=p.brand_id||activeBrand;
+    if(!plkOn(b)||ccStatusKey("post",p.status)!=="posted") return "";
+    const map=plkPairs(b); if(!map) return "";
+    const m=map[p.id]||{};
+    const ig=m.instagram, fb=m.facebook;
+    if(!ig&&!fb){
+      const last=(PLK.rows||[]).reduce((a,r)=>r.last_read_at>a?r.last_read_at:a,"");
+      if(!last) return "";
+      const cap=p.content.instagram.caption||p.content.facebook.caption||"";
+      if(plkWords(cap).length<3) return `<div class="pcres"><span class="pcres-ig"><i class="ti ti-brand-instagram"></i></span>
+        <span class="pcres-tag none">Add the caption to find it on Instagram</span>
+        <span class="pcres-when">Checked ${escAttr(plkWhen(last))}</span></div>`;
+      return `<div class="pcres"><span class="pcres-ig"><i class="ti ti-brand-instagram"></i></span>
+        <span class="pcres-tag none">Not found on Instagram</span>
+        <span class="pcres-when">Checked ${escAttr(plkWhen(last))}</span></div>`;
+    }
+    const part=(r,pl)=>r?`<span class="pcres-${pl==="instagram"?"ig":"fb"}"><i class="ti ti-brand-${pl}"></i></span>
+        <span class="pcres-n" title="${pl==="facebook"?"Reactions":"Likes"}"><i class="ti ti-heart"></i>${plkFmt(r.likes)}</span>
+        <span class="pcres-n" title="Comments"><i class="ti ti-message-circle"></i>${plkFmt(r.comments)}</span>
+        ${r.permalink?`<a class="pcres-a" href="${escAttr(r.permalink)}" target="_blank" rel="noopener">Open</a>`:""}`:"";
+    const lead=ig||fb, fin=[ig,fb].filter(Boolean).every(r=>r.is_final);
+    return `<div class="pcres">${part(ig,"instagram")}${part(fb,"facebook")}
+      <span class="pcres-tag ${fin?"final":"live"}">${fin?"Final":"Updating daily"}</span>
+      <span class="pcres-when">${fin?"Frozen":"Read"} ${escAttr(plkWhen(lead.last_read_at))}</span></div>`;
+  }catch(e){ return ""; }
+}
+/* the month's totals for the Plan page's month line */
+function plkMonthTotals(m){
+  try{
+    if(!plkOn(activeBrand)) return null;
+    const map=plkPairs(activeBrand); if(!map) return null;
+    let likes=0, comments=0;
+    mpPosts(m).forEach(p=>{ const x=map[p.id]; if(!x) return;
+      [x.instagram,x.facebook].forEach(r=>{ if(r){ likes+=r.likes||0; comments+=r.comments||0; } }); });
+    return {likes,comments};
+  }catch(e){ return null; }
 }
 
 /* ── the thread ───────────────────────────────────────────────────── */
@@ -33980,6 +34120,10 @@ function plMonthCounts(m,terse){
     if(n===null) return;
     out.push(`<span class="ct${n?"":" zero"}"><b>${n}</b> ${w}</span>`);
   });
+  /* V120.12 — the pilot: the month's likes and comments, team only */
+  const lk=plkMonthTotals(m);
+  if(lk){ out.push(`<span class="ct${lk.likes?"":" zero"}"><b>${lk.likes.toLocaleString("en-IN")}</b> likes</span>`);
+          out.push(`<span class="ct${lk.comments?"":" zero"}"><b>${lk.comments.toLocaleString("en-IN")}</b> comments</span>`); }
   return out.join("");
 }
 function plMonthLineHtml(m){
@@ -35693,7 +35837,7 @@ async function objaLoad(){
 }
 
 function openObjAdmin(){
-  if(!objaIsAdmin()){ toast("The lists are managed by a Super administrator","err"); return; }
+  if(!objaIsAdmin()){ toast("The lists are managed by a Super admin","err"); return; }
   setView("objadmin");
   objaLoad().then(()=>{ if(view==="objadmin") renderObjAdmin(); });
 }
@@ -43453,7 +43597,7 @@ function bfTaskRedraw(){
    SAFE BEFORE THE MIGRATION. If the role column or the health read is not
    there yet, the page says so in one line and nothing else is touched. */
 const AC_ROLES=[["account_manager","Account manager","Account managers"],["creator","Creator","Creators"],
-  ["production_manager","Production manager","Production managers"],["performance_marketer","Performance marketer","Performance marketers"]];
+  ["production_manager","Production","Production"],["performance_marketer","Performance marketer","Performance marketers"]];
 const AC_ROLE_LBL=Object.fromEntries(AC_ROLES.map(r=>[r[0],r[1]]));
 const AC_SVC=[["social","Social"],["branding","Branding"],["performance","Performance marketing"]];
 /* V118.13 — Adoption leads the line (Chirag, 16 Oct: "The adoption row should be the first") */
@@ -44028,7 +44172,7 @@ function acJump(bid){
    suite role (Account manager, else Creator); the small role dropdown on
    their line changes it. */
 let AC_MENU=null, AC_MQ="";
-const AC_TOOLROLE_LBL={super_admin:"Super administrator",admin:"Administrator",sales:"Sales",marketing:"Marketing",account_manager:"Account manager",creator:"Creator",performance_marketer:"Performance marketer",production_manager:"Production manager",viewer:"Viewer",client_reviewer:"Client",client_viewer:"Client"};
+const AC_TOOLROLE_LBL={super_admin:"Super admin",admin:"Admin",sales:"Sales",marketing:"Marketing",account_manager:"Account manager",creator:"Creator",performance_marketer:"Performance marketer",production_manager:"Production",viewer:"Viewer",client_reviewer:"Client",client_viewer:"Client"};
 function acMenuClose(){ const m=document.getElementById("ac-menu"); if(m) m.remove(); AC_MENU=null; AC_MQ=""; }
 function acMenuOpen(e,bid,kind){
   if(e){ e.preventDefault(); e.stopPropagation(); }
@@ -60493,7 +60637,7 @@ function saState(){ try{ const s=JSON.parse(localStorage.getItem(SA_KEY)||"null"
 function saClear(){ try{ localStorage.removeItem(SA_KEY); }catch(e){} }
 function saOn(){ const s=saState(); return !!(s&&ME&&ME.id&&ME.id===s.as.id); }
 function saLabel(p){ let n=""; try{ n=p.dname||""; }catch(e){} return n||String(p.name||String(p.email||"").split("@")[0]||"Someone").replace(/[._-]+/g," ").replace(/\b\w/g,c=>c.toUpperCase()); }
-function saRole(p){ return p.role==="client"?"Client":p.toolRole==="super_admin"?"Super administrator":p.toolRole==="account_manager"?"Account manager":p.role==="admin"||p.toolRole==="admin"?"Admin":"Team"; }
+function saRole(p){ return p.role==="client"?"Client":p.toolRole==="super_admin"?"Super admin":p.toolRole==="account_manager"?"Account manager":p.role==="admin"||p.toolRole==="admin"?"Admin":"Team"; }
 function saClose(){ const o=document.getElementById("sa-ov"); if(o) o.remove(); SA.pick=null; SA.busy=false; SA.err=""; }
 function saHtml(){
   if(SA.pick){ const n=escHtml(SA.pick.label), f=escHtml(SA.pick.label.split(" ")[0]);
