@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.5 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.7 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -663,11 +663,13 @@ a.bd-chip.link:hover{border-color:var(--acc);}
 .eng-meta{font-size:12.5px;color:var(--muted);}
 /* V107.9 — the signed contract, beside the dates */
 .eng-row{display:flex;gap:8px;flex-wrap:wrap;}
-.eng-q{flex:0 0 auto;min-width:96px;padding:7px 12px;border-radius:10px;background:var(--surface2);}
+.eng-q{flex:0 0 auto;min-width:96px;padding:8px 14px;border-radius:10px;background:var(--surface);border:1px solid var(--div);}
 .eng-q .n{font-size:16px;font-weight:750;letter-spacing:-.025em;line-height:1.2;}
 .eng-q .k{font-size:10.5px;color:var(--muted);margin-top:2px;letter-spacing:.01em;}
-.eng-q.yes .n{color:#16a34a;font-size:12.5px;}
-.eng-q.no .n{color:var(--acc);font-size:12.5px;}
+.eng-q.mk{display:flex;align-items:center;gap:10px;}
+.eng-q.mk .n{font-size:14px;font-weight:700;letter-spacing:-.01em;}
+.eng-tk{width:22px;height:22px;border-radius:50%;background:#EAF3DE;color:#3B6D11;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:0 0 auto;}
+.eng-q.no .eng-tk{background:#FBEAEA;color:#8A1C1C;}
 .eng-chips{display:flex;gap:6px;flex-wrap:wrap;}
 .eng-chips .bd-chip{background:var(--surface);border:1px solid var(--div);}
 .eng-out{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
@@ -1412,6 +1414,7 @@ select#brand-sel option, select#year-sel option{color:#111;background:#fff;}
 .brow:hover .bacts,.brow.bmuted .bacts,.brow.bhid .bacts{visibility:visible;}
 /* V120.5 — Chirag, 29 Nov: always visible, so each brand's state reads at a glance */
 #brand-panel .bacts{visibility:visible;}
+#brand-panel .bact.bdis{opacity:.35;cursor:default;pointer-events:none;}
 .bact{width:24px;height:21px;border-radius:6px;border:none;background:transparent;
   color:var(--subtle);font-size:13px;display:inline-flex;align-items:center;justify-content:center;
   cursor:pointer;font-family:inherit;padding:0;}
@@ -10291,7 +10294,9 @@ function brandRowHtml(k,b,indent){
         `notifMute('${k}',${mut?0:1})`, `ti-bell${mut?"-off":""}`),
     eye?act(hid?"mut":"", hid?`Put ${escAttr(b.name)} back in your list`
                              :`Hide ${escAttr(b.name)} from your list — just for you`,
-        `brandHide('${k}',${hid?0:1})`, `ti-eye${hid?"-off":""}`):"",
+        `brandHide('${k}',${hid?0:1})`, `ti-eye${hid?"-off":""}`)
+       /* V120.7 — Chirag, 30 Nov: the open brand shows its eye too, greyed and not clickable */
+       :`<button class="bact bdis" disabled title="Switch to another brand to hide this one"><i class="ti ti-eye"></i></button>`,
     canEdit()?act("", "Who is on this brand", `openBrandPeople('${k}')`, "ti-users"):"",
     (typeof rvdBrandAct==="function")?rvdBrandAct(k,b):""      /* V119.20 — track this brand in Review */
   ].join("");
@@ -14956,7 +14961,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.5 Cappadocia";
+const TOOL_VERSION="V120.7 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -20627,6 +20632,10 @@ async function loadEngagement(brandId){
         stories:commits?x.stories_per_month:null,
         reels:commits?x.reels_per_month:null,
         production:commits?x.production_included:null,
+        /* V120.6 — influencer marketing is a switch on the contract now,
+           like production. Until a line carries the switch, its own
+           words in "What's covered" are read the old way. */
+        influencer:commits?engInflOf(x):null,
         /* CADENCE · 20 September 2026. Production stopped being a
            yes-or-no on the contract: a line can commit one production
            every month or every alternate month. NULL is every month —
@@ -20637,7 +20646,7 @@ async function loadEngagement(brandId){
         prodEveryN:(commits&&x.production_included===true)
                     ? (Number(x.production_every_n_months)===2?2:1) : null,
         setup:commits?x.setup_included:null,
-        covers:x.covers||[], notOurs:x.not_included||[],
+        covers:(commits&&engInflOf(x)===true)?(x.covers||[]).filter(c=>!ENG_INFL_PLAIN.test(String(c||""))):(x.covers||[]), notOurs:x.not_included||[],
         /* Same rule as the counts: a service that does not run ads shows
            no platforms and no payer, whatever the row holds. */
         platforms: kind==="ads" ? (x.ad_platforms||[]) : [],
@@ -20702,15 +20711,20 @@ function engDate(d){
 function engCell(n,k){
   return n==null?"":`<div class="eng-q"><div class="n">${escAttr(String(n))}</div><div class="k">${escAttr(k)}</div></div>`;
 }
+/* V120.6 — Chirag, 30 Nov 2026 (mockup "02 - Scope of work tiles",
+   option 2): "The included gets more importance than the content it
+   self." The NAME is the line you read; the tick sits quietly beside it
+   and what was the headline ("Included", or how often) is the caption. */
+const ENG_INFL_PLAIN=/^\s*influencers?(\s+(marketing|management|managment))?(\s*(&|and)\s*(management|managment))?\s*$/i;
+const ENG_INFL_MORE=/^\s*influencers?\s*(\(on demand\)|activity|identification)\s*$/i;
+function engInflOf(x){
+  if(x.influencer_included===true||x.influencer_included===false) return x.influencer_included;
+  return (x.covers||[]).some(c=>ENG_INFL_PLAIN.test(String(c||""))||ENG_INFL_MORE.test(String(c||"")))?true:null;
+}
 function engMark(v,k,note){
   if(v!==true&&v!==false) return "";
-  /* `note` qualifies an Included tile — how often, for production.
-     It rides in the caption under the tick rather than as a tile of
-     its own: "every month" is not a second fact, it is half of the
-     first one, and a tile of its own would read as another
-     commitment. */
-  const cap=escAttr(k)+(v===true&&note?` &middot; ${escAttr(note)}`:"");
-  return `<div class="eng-q ${v?"yes":"no"}"><div class="n">${v?"&#10003; Included":"&#10007; Not included"}</div><div class="k">${cap}</div></div>`;
+  const cap=v===true?(note?escAttr(note.charAt(0).toUpperCase()+note.slice(1)):"Included"):"Not included";
+  return `<div class="eng-q mk ${v?"yes":"no"}"><span class="eng-tk"><i class="ti ti-${v?"check":"x"}"></i></span><div><div class="n">${escAttr(k)}</div><div class="k">${cap}</div></div></div>`;
 }
 /* Said the same way in three places — this row, the plan's Production
    section and the Planner — so one function says it. */
@@ -20772,8 +20786,9 @@ function engIn(n){ return n===0?"today":n===1?"tomorrow":"in "+n+" days"; }
 function engBlock(l){
   const cells=engCell(l.posts,"Posts a month")+engCell(l.stories,"Stories a month")
              +engCell(l.reels,"Reels a month")
-             +engMark(l.production,"Production",l.prodEveryN?cadenceSays(l.prodEveryN):null)
-             +engMark(l.setup,"One-time setup")
+             +engMark(l.production,"SM Production",l.prodEveryN?cadenceSays(l.prodEveryN):null)
+             +engMark(l.influencer,"Influencer Marketing")
+             +engMark(l.setup,"One-time Setup")
              /* Whose card the spend leaves on reads as a figure, beside
                 the counts, because it is the same kind of fact: a thing
                 the contract settled that the team has to know. */
@@ -61390,7 +61405,7 @@ function btfCaretSet(el,n){
 .pbf-hd{display:flex;gap:28px;padding:4px 0 16px;border-bottom:1px solid #F0EFEC;flex-wrap:wrap;}
 .pbf-cap,.pbf-t label{font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--subtle);}
 .pbf-cap{display:block;margin-bottom:8px;}
-.pbf-ts{display:flex;gap:10px;flex-wrap:wrap;}
+.pbf-ts{display:flex;gap:8px;flex-wrap:wrap;}
 .pbf-t{min-width:128px;background:#F7F6F2;border-radius:10px;padding:10px 12px;}
 .pbf-t label{display:flex;align-items:center;gap:6px;margin:0 0 4px;}
 .pbf-t label .ti{font-size:14px;}
@@ -61422,23 +61437,19 @@ function pbfGoals(t){
   return (pbfPlan(t).items||[]).filter(i=>i.category==="goal").sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
 }
 function pbfTxt(s){ try{ return typeof mpPlain==="function"?mpPlain(s):String(s||""); }catch(e){ return String(s||""); } }
-function pbfTile(ic,lb,v,sub){
-  return '<div class="pbf-t"><label><i class="ti ti-'+ic+'"></i>'+escHtml(lb)+'</label><b>'+escHtml(v)+'</b><em>'+escHtml(sub)+'</em></div>';
-}
-/* what the contract commits in that month: the social lines in force */
+/* what the contract commits in that month: the social lines in force,
+   drawn with the scope of work's own tiles (V120.6) */
 function pbfCommitHtml(t){
   const ym=mptYM(t), y=ym.y, m=ym.m;
   if(mptWant(y,m)===null) return "";
   const a=y+"-"+String(m).padStart(2,"0")+"-01", z=y+"-"+String(m).padStart(2,"0")+"-"+String(new Date(y,m,0).getDate()).padStart(2,"0");
   const ls=(ENG.lines||[]).filter(l=>l.kind==="social"&&l.start&&l.start<=z&&(!l.end||l.end>=a||l.renewalDue));
-  const sum=k=>ls.reduce((n,l)=>n+(Number(l[k])||0),0);
-  let h="";
-  if(sum("posts")>0)   h+=pbfTile("photo","Posts",String(sum("posts")),"a month");
-  if(sum("reels")>0)   h+=pbfTile("movie","Reels",String(sum("reels")),"a month");
-  if(sum("stories")>0) h+=pbfTile("circle-dashed","Stories",String(sum("stories")),"a month");
+  const sum=k=>{ const v=ls.filter(l=>l[k]!=null); return v.length?v.reduce((n,l)=>n+(Number(l[k])||0),0):null; };
   const pr=ls.filter(l=>l.production===true);
-  if(pr.length) h+=pbfTile("video","Production","1",pr.some(l=>l.prodEveryN!==2)?"shoot a month":"shoot in 2 months");
-  if(ls.some(l=>(l.covers||[]).some(c=>/influenc/i.test(String(c))))) h+=pbfTile("users","Influencers","Covered","no number");
+  const h=engCell(sum("posts")||null,"Posts a month")+engCell(sum("reels")||null,"Reels a month")+engCell(sum("stories")||null,"Stories a month")
+    +(pr.length?engMark(true,"SM Production",cadenceSays(pr.some(l=>l.prodEveryN!==2)?1:2)):"")
+    +(ls.some(l=>l.influencer===true)?engMark(true,"Influencer Marketing"):"")
+    +(ls.some(l=>l.setup===true)?engMark(true,"One-time Setup"):"");
   return h||'<div class="pbf-none">—</div>';
 }
 /* the daily follower count, read once per brand */
@@ -61456,7 +61467,7 @@ function pbfFolHtml(t){
   const ord=["instagram","facebook","linkedin","youtube"];
   rows.sort((x,y2)=>(ord.indexOf(x.platform)+99)%99-(ord.indexOf(y2.platform)+99)%99);
   return '<div class="pbf-grp"><span class="pbf-cap">Followers now</span><div class="pbf-ts">'
-    +rows.map(r=>{ const p=String(r.platform||""); return pbfTile("brand-"+p,p.charAt(0).toUpperCase()+p.slice(1),saFollow(r.followers),r.measured_on?"on "+fmtShort(r.measured_on):""); }).join("")
+    +rows.map(r=>{ const p=String(r.platform||""); return engCell(saFollow(r.followers),p.charAt(0).toUpperCase()+p.slice(1)+(r.measured_on?" · "+fmtShort(r.measured_on):"")); }).join("")
     +'</div></div>';
 }
 function pbfHtml(t){
