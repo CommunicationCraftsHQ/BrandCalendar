@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.8 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.9 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14961,7 +14961,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.8 Cappadocia";
+const TOOL_VERSION="V120.9 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -61406,10 +61406,11 @@ function btfCaretSet(el,n){
 .pbf-cap,.pbf-t label{font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--subtle);}
 .pbf-cap{display:block;margin-bottom:8px;}
 .pbf-ts{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;}
-.pbf-s{font-size:11.5px;font-weight:600;color:#7A5312;margin-top:6px;padding-top:6px;border-top:1px solid #F0EFEC;white-space:nowrap;}
-.pbf-s.ok{color:#3B6D11;}
-.eng-q.has-s.mk{align-items:flex-start;}
-.eng-q.has-s.mk .eng-tk{margin-top:2px;}
+.pbf-bt{display:flex;flex-direction:column;border:1px solid var(--div);border-radius:10px;overflow:hidden;background:var(--surface);}
+.pbf-bt > .eng-q{border:0;border-radius:0;flex:1 1 auto;padding:10px 14px;}
+.pbf-ft{padding:6px 14px;font-size:11.5px;font-weight:600;line-height:1.4;background:#F7F6F2;color:var(--muted);border-top:1px solid #F0EFEC;white-space:nowrap;}
+.pbf-ft.ok{background:#EAF3DE;color:#3B6D11;}
+.pbf-ft.w{background:#FFF6E8;color:#7A5312;}
 .pbf-t{min-width:128px;background:#F7F6F2;border-radius:10px;padding:10px 12px;}
 .pbf-t label{display:flex;align-items:center;gap:6px;margin:0 0 4px;}
 .pbf-t label .ti{font-size:14px;}
@@ -61465,10 +61466,12 @@ function pbfProdTot(bid){
 /* the status line goes inside the tile: under the words of a ticked
    tile, under the caption of a number tile */
 function pbfStat(tile,txt,ok){
-  if(!tile||!txt) return tile;
-  const line='<div class="pbf-s'+(ok?" ok":"")+'">'+escHtml(txt)+'</div>';
-  if(tile.indexOf('class="eng-q mk')>-1) return tile.replace('class="eng-q mk','class="eng-q has-s mk').replace(/<\/div><\/div>$/,()=>line+'</div></div>');
-  return tile.replace(/<\/div>$/,()=>line+'</div>');
+  /* V120.9 — the status is a band along the bottom of the tile, edge to
+     edge (mockup "04 - Scope of work tiles - with status", option 1,
+     the one Chirag approved). A tile with nothing to report keeps an
+     empty band so the row stays one height. */
+  if(!tile) return tile;
+  return '<div class="pbf-bt">'+tile+'<div class="pbf-ft'+(txt?(ok?" ok":" w"):"")+'">'+(txt?escHtml(txt):"&nbsp;")+'</div></div>';
 }
 function pbfInflStat(t,ls){
   try{
@@ -61480,7 +61483,7 @@ function pbfInflStat(t,ls){
       if(y*12+m<fy*12+fm||y*12+m>ny*12+nm) return;
       (mps[k].items||[]).forEach(i=>{ if(i.category==="influencer"&&i.status==="published"&&(!i.discipline||i.discipline==="social")) n++; }); });
     const avg=Math.round(n/months*10)/10;
-    return n+" published · "+avg+" a month so far";
+    return n+" published · "+avg+" a month";
   }catch(e){ return ""; }
 }
 function pbfCommitHtml(t){
@@ -61496,14 +61499,14 @@ function pbfCommitHtml(t){
     pl={posts:ps.filter(p=>!["reel","video","story"].includes(p.format||"static")).length,
         reels:ps.filter(p=>p.format==="reel"||p.format==="video").length,
         stories:ps.filter(p=>p.format==="story").length}; } }catch(e){}
-  const cnt=(k,lbl)=>{ const w=sum(k)||null; return pbfStat(engCell(w,lbl),(pl&&w)?pl[k]+" planned for "+(MN[m]||""):"",!!(pl&&w&&pl[k]>=w)); };
+  const cnt=(k,lbl)=>{ const w=sum(k)||null; return pbfStat(engCell(w,lbl),(pl&&w)?pl[k]+" of "+w+" planned":"",!!(pl&&w&&pl[k]>=w)); };
   const pt=pr.length?pbfProdTot(t.brand_id):null;
   const inf=ls.some(l=>l.influencer===true);
   const h=cnt("posts","Posts a month")+cnt("reels","Reels a month")+cnt("stories","Stories a month")
     +(pr.length?pbfStat(engMark(true,"SM Production",cadenceSays(pr.some(l=>l.prodEveryN!==2)?1:2)),
-        pt?(pt.shots_done||0)+" done · "+(pt.committed_over||0)+" committed so far":"",!!(pt&&(pt.shots_done||0)>=(pt.committed_over||0))):"")
+        pt?(pt.shots_done||0)+" done · "+(pt.committed_over||0)+" committed":"",!!(pt&&(pt.shots_done||0)>=(pt.committed_over||0))):"")
     +(inf?pbfStat(engMark(true,"Influencer Marketing"),pbfInflStat(t,ls),false):"")
-    +(ls.some(l=>l.setup===true)?engMark(true,"One-time Setup"):"");
+    +(ls.some(l=>l.setup===true)?pbfStat(engMark(true,"One-time Setup"),"",false):"");
   return h||'<div class="pbf-none">—</div>';
 }
 /* the daily follower count, read once per brand */
