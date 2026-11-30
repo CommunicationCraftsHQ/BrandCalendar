@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.9 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.11 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14961,7 +14961,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.9 Cappadocia";
+const TOOL_VERSION="V120.11 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -61471,7 +61471,7 @@ function pbfStat(tile,txt,ok){
      the one Chirag approved). A tile with nothing to report keeps an
      empty band so the row stays one height. */
   if(!tile) return tile;
-  return '<div class="pbf-bt">'+tile+'<div class="pbf-ft'+(txt?(ok?" ok":" w"):"")+'">'+(txt?escHtml(txt):"&nbsp;")+'</div></div>';
+  return '<div class="pbf-bt">'+tile+'<div class="pbf-ft'+(txt?(ok===true?" ok":(ok==="n"?"":" w")):"")+'">'+(txt?escHtml(txt):"&nbsp;")+'</div></div>';
 }
 function pbfInflStat(t,ls){
   try{
@@ -61509,6 +61509,27 @@ function pbfCommitHtml(t){
     +(ls.some(l=>l.setup===true)?pbfStat(engMark(true,"One-time Setup"),"",false):"");
   return h||'<div class="pbf-none">—</div>';
 }
+/* V120.10 — Chirag, 30 Nov 2026: "If the follower campaign is running or
+   not, should also be visible right below the follower count box." The
+   same band the other tiles carry, read from the brand's promotions. */
+let PBF_PRW=null;
+function pbfFolCamp(t){
+  try{
+    if(!canCap("view_promotions")) return ["",false];
+    const b=String(t.brand_id);
+    if(PR.key!==b){
+      if(b===String(activeBrand)){ mpPromoEnsure();
+        if(!PBF_PRW){ let n=0; PBF_PRW=setInterval(()=>{ n++;
+          if(PR.key===b||n>40){ clearInterval(PBF_PRW); PBF_PRW=null; if(PR.key===b&&document.querySelector(".pbf-hd")) mptRedraw(); } },400); } }
+      return ["",false];
+    }
+    const fs=(PR.list||[]).filter(p=>p.objective_key==="follower_increase");
+    if(fs.some(p=>mpPrState(p)[0]==="Running")) return ["Follower campaign running",true];
+    const nx=fs.filter(p=>mpPrState(p)[0]==="To start"&&p.starts_on).map(p=>String(p.starts_on)).sort()[0];
+    if(nx) return ["Follower campaign from "+fmtShort(nx),false];
+    return ["No follower campaign","n"];
+  }catch(e){ return ["",false]; }
+}
 /* the daily follower count, read once per brand */
 function pbfFolHtml(t){
   const b=t.brand_id;
@@ -61521,10 +61542,11 @@ function pbfFolHtml(t){
   }
   const rows=(PBF_FOL.rows||[]).filter(r=>r.followers!=null);
   if(!rows.length) return "";
+  const camp=pbfFolCamp(t);
   const ord=["instagram","facebook","linkedin","youtube"];
   rows.sort((x,y2)=>(ord.indexOf(x.platform)+99)%99-(ord.indexOf(y2.platform)+99)%99);
   return '<div class="pbf-grp"><span class="pbf-cap">Followers now</span><div class="pbf-ts">'
-    +rows.map(r=>{ const p=String(r.platform||""); return engCell(saFollow(r.followers),p.charAt(0).toUpperCase()+p.slice(1)+(r.measured_on?" · "+fmtShort(r.measured_on):"")); }).join("")
+    +rows.map(r=>{ const p=String(r.platform||""); return pbfStat(engCell(saFollow(r.followers),p.charAt(0).toUpperCase()+p.slice(1)+(r.measured_on?" · "+fmtShort(r.measured_on):"")),camp[0],camp[1]); }).join("")
     +'</div></div>';
 }
 function pbfHtml(t){
@@ -61675,6 +61697,164 @@ function pbfPinHtml(t){
       }
     }catch(e){ console.warn("v120.4",e); }
     return base.apply(this,arguments);
+  };
+})();
+</script>
+<style id="pcd-1211-css">
+/* ══ V120.11 CAPPADOCIA · THE MONTH CARD LIVES IN THE PLAN TASK ══════════
+   Chirag, 30 Nov 2026 (mockups 10 and 11, approved): "What appears on the
+   top of the post page needs to be part of the conversation after the
+   brief" and "you don't have to edit anything on the marketing calendar
+   post page, but you have a monthly plan task where everything happens".
+   The card sits under the Brief box of the plan task and is edited there.
+   On the Posts page the same card is read only and always shows, with its
+   status and one button, "Edit in the plan task". */
+.pcd-card{max-width:810px;margin:12px 0 4px;}
+.pcd-card .mp-hero{min-height:0!important;height:auto!important;display:block!important;margin:0!important;}
+.pcd-card .mp-hero .mp-g{max-height:none!important;position:static!important;margin-top:14px!important;}
+.pcd-card .mp-hero .ttl{white-space:normal!important;overflow:visible!important;}
+.pcd-card .mp-pw,.pcd-card .mp-p{max-height:none!important;overflow:visible!important;display:block!important;-webkit-line-clamp:unset!important;}
+.pcd-card .mp-p{font-size:13.5px;line-height:1.6;color:var(--text);margin-top:6px;}
+.pcd-card .mp-pw .rm{display:none!important;}
+.pcd-card .c-infl .mp-rw{grid-template-columns:1fr 92px 166px 20px;}
+.pcd-card .c-infl .mp-rw .mp-sel{width:100%;max-width:none;}
+.pcd-edit{border:1px solid var(--div);background:#fff;border-radius:8px;padding:6px 12px;font:inherit;font-size:12.5px;font-weight:600;display:inline-flex;gap:6px;align-items:center;cursor:pointer;margin-left:8px;white-space:nowrap;color:var(--text);}
+.pcd-edit:hover{background:#F7F6F2;}
+.cap .b.pcd-atp{padding:0 12px 0 10px;font:inherit;font-size:12.5px;font-weight:600;color:var(--text);cursor:pointer;white-space:nowrap;}
+.cap .b.pcd-atp:hover{background:#F1EFEA;}
+.cap .b.pcd-atp.done{color:#3B6D11;cursor:default;}
+</style>
+<script id="pcd-1211">
+let PCD_RO=0, PCD_IN=0, PCD_BRK=null;
+/* the plan task of a month, when the card may live there for this person */
+function pcdTaskFor(m){
+  try{ if(!mptOn()||!activeBrand||!brands[activeBrand]) return null; return mptTaskFor(YEAR,m); }catch(e){ return null; }
+}
+/* the card can be edited in the task only while the plan's year is the
+   year on screen: every save on the card writes to that year */
+function pcdIn(t){
+  try{
+    if(!(t&&mptIs(t)&&mptOn()&&t.brand_id===activeBrand&&brands[activeBrand])) return false;
+    const ym=mptYM(t); return !!ym.m&&ym.y===YEAR;
+  }catch(e){ return false; }
+}
+function pcdCardHtml(t){
+  if(!pcdIn(t)) return "";
+  const m=mptYM(t).m; let h="";
+  PCD_IN++; try{ h=monthPlanCardHtml(m); } finally{ PCD_IN--; }
+  const tp=document.createElement("template"); tp.innerHTML=h;
+  const hero=tp.content.firstElementChild; if(!hero) return "";
+  hero.classList.add("grown");
+  hero.querySelectorAll(".mp-pw .rm").forEach(x=>x.remove());
+  const st=hero.querySelector("select.mp-status"); if(st) st.setAttribute("onchange","pcdSetStatus(this.value,"+m+")");
+  return '<div class="pcd-card" data-pcd="'+escAttr(t.id)+'">'+hero.outerHTML+'</div>';
+}
+/* the status picker, from inside the task: the month comes from the task,
+   and the Tasks page is what gets drawn again */
+function pcdSetStatus(val,m){
+  if(!canEdit()) return;
+  const mp=monthPlanFor(activeBrand,YEAR,m);
+  if(!mp.id&&!monthPlanHasData(activeBrand,YEAR,m)){ toast("Start the month plan first","err"); return; }
+  mp.status=val;
+  if(!mp.id) mp.id=newMonthPlanId();
+  dbSaveMonthPlan(activeBrand,YEAR,m);
+  try{ render(); }catch(e){}
+  try{ if(mptOn()) mptFromPlan(YEAR,m,val); }catch(e){ console.warn("v120.11",e); }
+}
+function pcdOpen(id){
+  try{ openTaskScreen(id); }catch(e){ console.warn("v120.11",e); }
+}
+/* words of a message, as the plan's paragraph stores words */
+function pcdRich(v){ const raw=String(v==null?"":v); return wIsRich(raw)?wClean(raw):wEsc(raw).replace(/\n/g,"<br>"); }
+function pcdFlat(v){ return String(wPlain(pcdRich(v))||"").replace(/\s+/g," ").trim(); }
+function pcdMsgWords(mid){
+  try{ const m=(TASK.msgs||[]).find(x=>x.id===mid); if(!m) return ""; return String(taskReplyOf(m.body).rest||""); }catch(e){ return ""; }
+}
+function pcdHas(t,mid){
+  try{ const w=pcdFlat(pcdMsgWords(mid)); if(!w) return false;
+    return pcdFlat(monthPlanFor(activeBrand,YEAR,mptYM(t).m).key_theme).indexOf(w)>=0; }catch(e){ return false; }
+}
+async function pcdAddMsg(e,mid){
+  if(e){ e.preventDefault(); e.stopPropagation(); }
+  if(!canEdit()){ toast("View-only account","err"); return; }
+  const t=mptTask(BR_OPEN); if(!pcdIn(t)) return;
+  const words=pcdMsgWords(mid), add=pcdRich(words).trim();
+  if(!pcdFlat(words)){ toast("This message has no words to add","err"); return; }
+  if(pcdHas(t,mid)){ toast("Already in the plan"); return; }
+  const m=mptYM(t).m, mp=monthPlanFor(activeBrand,YEAR,m);
+  const cur=String(mp.key_theme||"").trim();
+  mp.key_theme=cur?pcdRich(cur)+"<br>"+add:add;
+  if(!mp.id) mp.id=newMonthPlanId();
+  await dbSaveMonthPlan(activeBrand,YEAR,m);
+  try{ render(); }catch(_){}
+  toast("Added to the plan");
+}
+(function(){
+  /* 1 · the card under the Brief box of the plan task */
+  const basePin=brBriefPin;
+  brBriefPin=function(t){
+    const h=basePin.apply(this,arguments);
+    try{
+      if(!pcdIn(t)) return h;
+      const k='<div class="br-start">', i=h.lastIndexOf(k);
+      if(i<0) return h;
+      return h.slice(0,i)+pcdCardHtml(t)+h.slice(i);
+    }catch(e){ console.warn("v120.11",e); return h; }
+  };
+  /* 2 · read only on the Posts page while the month has a plan task */
+  const baseCan=can;
+  can=function(perm){ if(PCD_RO&&perm==="create") return false; return baseCan.apply(this,arguments); };
+  const baseCard=monthPlanCardHtml;
+  monthPlanCardHtml=function(m,opt){
+    let t=null;
+    try{
+      if(!(opt&&opt.wide)&&!PCD_IN&&view==="content"){
+        t=pcdTaskFor(m);
+        if(!t&&mptOn()&&activeBrand&&!(BR&&BR.ok&&BR.brand===activeBrand)&&!(BR&&BR.loading)&&PCD_BRK!==activeBrand&&typeof loadBranding==="function"){
+          PCD_BRK=activeBrand; const b=activeBrand;
+          Promise.resolve(loadBranding(b)).then(()=>{ if(activeBrand===b&&view==="content"&&typeof mpPanelRedraw==="function") mpPanelRedraw(); }).catch(()=>{});
+        }
+      }
+    }catch(e){ t=null; }
+    if(!t) return baseCard.apply(this,arguments);
+    let h=""; PCD_RO++; try{ h=baseCard.apply(this,arguments); } finally{ PCD_RO--; }
+    try{
+      const tp=document.createElement("template"); tp.innerHTML=h;
+      const hero=tp.content.firstElementChild; if(!hero) return h;
+      const acts=hero.querySelector(":scope > .mp-h .acts");
+      if(acts&&baseCan("create")) acts.insertAdjacentHTML("beforeend",'<button class="pcd-edit" onclick="pcdOpen(\''+escAttr(t.id)+'\')"><i class="ti ti-pencil"></i>Edit in the plan task</button>');
+      return hero.outerHTML;
+    }catch(e){ console.warn("v120.11",e); return h; }
+  };
+  /* 3 · a redraw of the card redraws the one in the task too */
+  const basePan=mpPanelRedraw;
+  mpPanelRedraw=function(){
+    const r=basePan.apply(this,arguments);
+    try{ document.querySelectorAll(".pcd-card[data-pcd]").forEach(c=>{ const t=mptTask(c.getAttribute("data-pcd")); if(t) c.outerHTML=pcdCardHtml(t); }); }catch(e){ console.warn("v120.11",e); }
+    return r;
+  };
+  const baseRep=mpvRepaint;
+  mpvRepaint=function(){
+    if(view==="branding"){ try{ render(); }catch(e){} return; }
+    return baseRep.apply(this,arguments);
+  };
+  /* 4 · "Add to plan" on a message of the plan task */
+  const baseCap=capDress;
+  capDress=function(th,t){
+    const r=baseCap.apply(this,arguments);
+    try{
+      if(!th||!pcdIn(t)||!canEdit()) return r;
+      th.querySelectorAll(".th-m.tm[data-mid] > .cap").forEach(c=>{
+        if(c.querySelector(".pcd-atp")) return;
+        const mid=c.parentElement.getAttribute("data-mid");
+        if(!pcdFlat(pcdMsgWords(mid))) return;
+        const done=pcdHas(t,mid);
+        const b='<button class="b pcd-atp'+(done?" done":"")+'"'+(done?"":' onclick="pcdAddMsg(event,\''+escAttr(mid)+'\')"')+' title="'+(done?"These words are in the month plan":"Add this message to the month plan")+'"><i class="ti '+(done?"ti-check":"ti-file-plus")+'"></i>'+(done?"Added to plan":"Add to plan")+'</button>';
+        const at=c.querySelector(":scope > .dlv-mb")||c.querySelector(":scope > .b.ic:not(.rep)");
+        if(at) at.insertAdjacentHTML("beforebegin",b); else c.insertAdjacentHTML("beforeend",b);
+      });
+    }catch(e){ console.warn("v120.11",e); }
+    return r;
   };
 })();
 </script>
