@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.14 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.16 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -4154,6 +4154,10 @@ input.ml-tt{flex:1 1 200px;height:28px;padding:0 2px;font-size:14.5px;letter-spa
 .prfolbox{background:var(--surface);border:1px solid var(--div);border-radius:12px;overflow:hidden;margin-bottom:12px}
 .prfolbox>div{min-width:170px}
 .prfolbox .prtk i{font-size:14px;vertical-align:-2px}
+.prfolt .prtk{display:flex;align-items:center;gap:6px}
+.sbadge{display:inline-flex;align-items:center;justify-content:center;width:18px!important;height:18px!important;min-width:18px;flex:0 0 18px;border-radius:50%;color:#fff;font-size:12px;line-height:1}
+.sbadge.fb{background:#3B5998}
+.sbadge.ig{background:radial-gradient(circle at 30% 107%,#fdf497 0%,#fdf497 5%,#fd5949 45%,#d6249f 60%,#285AEB 90%)}
 .prfd{font-size:12px;font-weight:700;color:var(--muted);margin-top:4px}
 .prfd.up{color:#2E6B4A}.prfd.dn{color:#B3261E}.prfd.na{color:#A35A00;font-weight:600}
 .prfs{font-size:11px;color:var(--subtle);margin-top:2px}
@@ -14978,7 +14982,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.14 Cappadocia";
+const TOOL_VERSION="V120.16 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -30453,6 +30457,25 @@ function prFolNote(p,ms){
    Instagram and Facebook followers, whether a campaign runs or not.
    Super administrator only until he opens it (the preview rule); never
    a client. Read from the nightly follower job's own record. */
+/* V120.15 — Chirag, 1 Dec (mockup 02 approved, "do it now"): the follower
+   figures sit INSIDE the page's one strip, first, as round platform badges
+   with the day they were read. No second box. */
+function prFolTilesHtml(){
+  if(!prFolBoxOn()) return "";
+  const by=PR.fol&&PR.fol.by;
+  return ["instagram","facebook"].map(pl=>{
+    const x=by?by[pl]:null, cls=pl==="instagram"?"ig":"fb";
+    const badge=`<span class="sbadge ${cls}"><i class="ti ti-brand-${pl}"></i></span>`;
+    if(!x||x.now===null||x.now===undefined){
+      const why=!x||!x.state?"Not read yet":(pl==="facebook"&&x.state==="not_connected"?"Page not in CC's business portfolio":"Not measured");
+      return `<div class="prfolt" title="${escAttr(why)}"><div class="prtk">${badge}Not read</div>
+        <div class="prtv sm"><span class="nsdim">—</span></div></div>`;
+    }
+    const tip=[x.handle?(pl==="instagram"?"@":"")+x.handle:"",pl==="instagram"?"Instagram":"Facebook"].filter(Boolean).join(" · ");
+    return `<div class="prfolt" title="${escAttr(tip)}"><div class="prtk">${badge}Read ${x.on?escHtml(prShort(String(x.on))):""}</div>
+      <div class="prtv">${Number(x.now).toLocaleString("en-IN")} <small>followers</small></div></div>`;
+  }).join("");
+}
 function prFolBoxOn(){ return typeof isSuperAdmin==="function"&&isSuperAdmin()&&actorKind()!=="client"; }
 function prFolBoxHtml(){
   if(!prFolBoxOn()) return "";
@@ -31620,15 +31643,20 @@ function prListHtml(){
       ${fltCountHtml(rows.length,PR.list.length,"promotion")}
       ${nsw}
       ${sortChip}
-    </div>`+prFolBoxHtml();
+    </div>`;
+  /* V120.15 — with nothing to list, the strip still carries the followers */
+  const folOnly=(PR_DASH&&prFolBoxOn())?`<div class="prtot">${prFolTilesHtml()}
+    <div><div class="prtk">Showing</div><div class="prtv">0 <small>promotions</small></div></div></div>`:"";
 
   if(!PR.list.length){
-    return bar+`<div class="nswrap" style="padding-top:0"><div class="nstile" style="min-height:0;">
-      <span class="val none">No promotions yet</span></div></div>`;
+    return bar+(folOnly?`<div class="nswrap" style="padding-top:0"><div class="prlist">${folOnly}<div class="nstile" style="min-height:0;border:0">
+      <span class="val none">No promotions yet</span></div></div></div>`:`<div class="nswrap" style="padding-top:0"><div class="nstile" style="min-height:0;">
+      <span class="val none">No promotions yet</span></div></div>`);
   }
   if(!rows.length){
-    return bar+`<div class="nswrap" style="padding-top:0"><div class="nstile" style="min-height:0;">
-      <span class="val none">Nothing matches these filters</span></div></div>`;
+    return bar+(folOnly?`<div class="nswrap" style="padding-top:0"><div class="prlist">${folOnly}<div class="nstile" style="min-height:0;border:0">
+      <span class="val none">Nothing matches these filters</span></div></div></div>`:`<div class="nswrap" style="padding-top:0"><div class="nstile" style="min-height:0;">
+      <span class="val none">Nothing matches these filters</span></div></div>`);
   }
   if(prMomOn()) return bar+prMomHtml(rows);
 
@@ -31753,7 +31781,7 @@ function prTotalsHtml(rows){
     <div><div class="prtk">Qualified</div><div class="prtv">${f.q===null?'<span class="nsdim">—</span>':prFmt(f.q)}${
       (f.q!==null&&f.base>0)?` <small>of ${prFmt(f.base)}</small>`:""}</div></div>
     <div><div class="prtk">Closed</div><div class="prtv">${f.c===null?'<span class="nsdim">—</span>':prFmt(f.c)}</div></div>`;
-  return `<div class="prtot">
+  return `<div class="prtot">${prFolTilesHtml()}
     <div><div class="prtk">Showing</div><div class="prtv">${rows.length}
       <small>${rows.length===1?"promotion":"promotions"}</small></div></div>
     <div><div class="prtk">Objectives</div><div class="prtv">${Object.keys(objs).length}
@@ -62103,5 +62131,311 @@ async function pcdAddMsg(e,mid){
   };
 })();
 </script>
+<script>
+/* ══ V120.16 CAPPADOCIA · THE MERGED NUMBERS PAGE ═════════════════════
+   Chirag, 1 Dec 2026: mockup "02 - Post numbers list - mockup.html"
+   approved, "do it now". One strip, one list of posts (one line each,
+   opened for its detail), an Organic / With ads switch and an Audience
+   door. Super administrator only until he opens it (the preview rule);
+   everybody else keeps the Numbers page exactly as it was.
+   Figures come from the nightly instagram-capture run (file 147).
+   A figure Meta did not give is a dash, never a zero. */
+const NS2={key:null,loading:false,err:null,acct:[],posts:[],aud:[],audOn:null,audErr:null,
+  ym:null,door:"posts",mode:"org",type:"",q:"",open:{},mmenu:false};
+function ns2On(){ return typeof isSuperAdmin==="function"&&isSuperAdmin()&&actorKind()!=="client"; }
+function ns2Ym(){
+  if(!NS2.ym){ const d=new Date(); NS2.ym=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); }
+  return NS2.ym;
+}
+function ns2YmName(ym){ const [y,m]=String(ym).split("-").map(Number); return (MN[m]||"")+" "+y; }
+function ns2Key(){ return activeBrand+"|"+ns2Ym(); }
+function ns2N(v){ return (v===null||v===undefined||v==="")?null:Number(v); }
+function ns2F(v){ const n=ns2N(v); return n===null||isNaN(n)?'<span class="nsdim">—</span>':n.toLocaleString("en-IN"); }
+function ns2Sum(rows,fn){ let t=null; rows.forEach(r=>{ const v=ns2N(fn(r)); if(v!==null&&!isNaN(v)) t=(t===null?0:t)+v; }); return t; }
+function ns2Day(iso){ const d=new Date(String(iso).slice(0,10)+"T00:00:00"); return isNaN(d)?"":d.getDate()+" "+(MN[d.getMonth()+1]||"").slice(0,3); }
+function ns2Kind(t){ const k=String(t||"").toUpperCase();
+  if(k==="REELS"||k==="VIDEO") return "reel"; if(k==="STORY") return "story"; if(k==="CAROUSEL_ALBUM") return "carousel"; return "image"; }
+const NS2_KIND={reel:["Reel","ti-movie"],story:["Story","ti-circle-dashed"],carousel:["Carousel","ti-layout-columns"],image:["Image","ti-photo"]};
+/* Organic is Meta's own insight; with ads is the public counter (likes,
+   comments) and total_views. Rows read before file 147 have only the
+   counter, so they fall back to it. */
+const NS2_V={
+  likes:r=>NS2.mode==="ads"?r.likes:(r.likes_org!=null?r.likes_org:r.likes),
+  comments:r=>NS2.mode==="ads"?r.comments:(r.comments_org!=null?r.comments_org:r.comments),
+  views:r=>NS2.mode==="ads"?(r.views_total!=null?r.views_total:r.views):r.views
+};
+function ns2Promoted(r){
+  /* only money spent, or likes beyond Meta's organic count, mark a post as
+     promoted; total_views can also carry Facebook cross-post views */
+  return ns2N(r.ad_spend)>0||(ns2N(r.likes_org)!==null&&ns2N(r.likes)!==null&&ns2N(r.likes)>ns2N(r.likes_org));
+}
+async function ns2Load(k){
+  NS2.loading=true; NS2.err=null; NS2.audErr=null;
+  const ym=ns2Ym(), [y,m]=ym.split("-").map(Number);
+  const from=ym+"-01", to=m===12?(y+1)+"-01-01":y+"-"+String(m+1).padStart(2,"0")+"-01";
+  try{
+    const a=await sb.from("account_insights").select("*").eq("brand_id",activeBrand)
+      .gte("captured_on",from).lt("captured_on",to).order("captured_on",{ascending:true});
+    if(a.error) throw new Error(a.error.message);
+    /* one row per post per night it was read, so paged past the 1,000-row
+       cap, then the newest reading of each post is kept */
+    let all=[];
+    for(let i=0;i<10;i++){
+      const p=await sb.from("post_insights").select("*").eq("brand_id",activeBrand)
+        .gte("posted_at",from).lt("posted_at",to).order("captured_on",{ascending:false}).range(i*1000,i*1000+999);
+      if(p.error) throw new Error(p.error.message);
+      all=all.concat(p.data||[]); if((p.data||[]).length<1000) break;
+    }
+    const seen={}, rows=[];
+    all.forEach(r=>{ if(!seen[r.ig_media_id]){ seen[r.ig_media_id]=1; rows.push(r); } });
+    rows.sort((x,z)=>new Date(z.posted_at)-new Date(x.posted_at));
+    NS2.acct=a.data||[]; NS2.posts=rows;
+    NS2.aud=[]; NS2.audOn=null;
+    const last=await sb.from("account_audience").select("captured_on").eq("brand_id",activeBrand)
+      .lt("captured_on",to).order("captured_on",{ascending:false}).limit(1);
+    if(last.error) NS2.audErr=last.error.message;
+    else if((last.data||[]).length){
+      NS2.audOn=last.data[0].captured_on;
+      const au=await sb.from("account_audience").select("kind,key,value").eq("brand_id",activeBrand).eq("captured_on",NS2.audOn);
+      if(au.error) NS2.audErr=au.error.message; else NS2.aud=au.data||[];
+    }
+  }catch(e){ NS2.err=(e&&e.message)||String(e); NS2.acct=[]; NS2.posts=[]; }
+  NS2.loading=false; NS2.key=k;
+  if(view==="numbers") render();
+}
+function ns2Shown(){
+  const q=String(NS2.q||"").trim().toLowerCase();
+  return NS2.posts.filter(r=>{
+    const k=ns2Kind(r.media_type);
+    if(NS2.type==="reel"&&k!=="reel") return false;
+    if(NS2.type==="story"&&k!=="story") return false;
+    if(NS2.type==="image"&&k!=="image"&&k!=="carousel") return false;
+    if(q&&String(r.caption||"").toLowerCase().indexOf(q)<0) return false;
+    return true;
+  });
+}
+function ns2Strip(rows){
+  const ac=NS2.acct, last=ac.length?ac[ac.length-1]:null, first=ac.find(r=>ns2N(r.followers_total)!==null);
+  const badge='<span class="sbadge ig"><i class="ti ti-brand-instagram"></i></span>';
+  let fol;
+  if(!last||ns2N(last.followers_total)===null){
+    fol=`<div><div class="prtk ns2tk">${badge}Not read</div><div class="prtv sm"><span class="nsdim">—</span></div></div>`;
+  }else{
+    const d=(first&&first!==last)?ns2N(last.followers_total)-ns2N(first.followers_total):null;
+    const mv=d===null?"":`<div class="prfd${d>0?" up":d<0?" dn":""}">${d>0?"+":d<0?"−":""}${Math.abs(d).toLocaleString("en-IN")} in ${escHtml((MN[Number(ns2Ym().slice(5,7))]||"").slice(0,3))}</div>`;
+    fol=`<div><div class="prtk ns2tk">${badge}Read ${escHtml(ns2Day(last.captured_on))}</div>
+      <div class="prtv">${ns2F(last.followers_total)}</div>${mv}</div>`;
+  }
+  const st=rows.filter(r=>ns2Kind(r.media_type)==="story").length;
+  const spend=ns2Sum(rows,r=>r.ad_spend), promo=rows.filter(r=>ns2N(r.ad_spend)>0);
+  const cur=(promo[0]&&promo[0].ad_currency)||"INR";
+  const sym=typeof prSym==="function"?prSym(cur):"₹";
+  const taps=ns2Sum(ac,r=>r.website_taps);
+  const t=(k,v,sub)=>`<div><div class="prtk">${k}</div><div class="prtv">${v}</div>${sub?`<div class="prfs">${sub}</div>`:""}</div>`;
+  return `<div class="prtot ns2strip">${fol}
+    ${t("Posts",rows.length.toLocaleString("en-IN"),`${rows.length-st} posts · ${st} stories`)}
+    ${t("Reach",ns2F(ns2Sum(rows,r=>r.reach)),"from these posts")}
+    ${t("Views",ns2F(ns2Sum(rows,NS2_V.views)),NS2.mode==="ads"?"with ads":"")}
+    ${t("Interactions",ns2F(ns2Sum(rows,r=>r.total_interactions)),"likes, comments, saves, shares")}
+    ${t("Follows from posts",ns2F(ns2Sum(rows,r=>r.follows)),"")}
+    ${t("Profile visits",ns2F(ns2Sum(ac,r=>r.profile_views)),taps===null?"":taps.toLocaleString("en-IN")+" website taps")}
+    ${spend?t("Ad spend",sym+Math.round(spend).toLocaleString("en-IN"),`on ${promo.length} promoted ${promo.length===1?"post":"posts"}`)
+      :t("Ad spend",'<span class="nsdim">—</span>',"none found in ad accounts shared with CC")}
+  </div>`;
+}
+const NS2_GRID="minmax(250px,1.7fr) repeat(7,minmax(62px,.8fr)) minmax(130px,1.2fr) 46px 18px";
+function ns2Extra(r){
+  const k=ns2Kind(r.media_type);
+  if(k==="reel"&&(ns2N(r.avg_watch_ms)!==null||ns2N(r.skip_rate)!==null)){
+    const a=ns2N(r.avg_watch_ms), s=ns2N(r.skip_rate);
+    return [a!==null?(a/1000).toFixed(a<10000?1:0).replace(/\.0$/,"")+"s avg":"",s!==null?Math.round(s)+"% skip":""].filter(Boolean).join(" · ");
+  }
+  if(k==="story"&&ns2N(r.exits)!==null) return ns2N(r.exits).toLocaleString("en-IN")+" exits";
+  return '<span class="nsdim">—</span>';
+}
+function ns2Detail(r){
+  const k=ns2Kind(r.media_type);
+  const c=(l,v,sub)=>`<div><span>${l}</span><b>${v}</b>${sub?`<small>${sub}</small>`:""}</div>`;
+  const sp=ns2N(r.ad_spend), sym=typeof prSym==="function"?prSym(r.ad_currency||"INR"):"₹";
+  const spend=sp?c("Ad spend on it",sym+Math.round(sp).toLocaleString("en-IN"),
+    ns2N(r.follows)>0?sym+Math.round(sp/ns2N(r.follows)).toLocaleString("en-IN")+" per follow":""):c("Ad spend on it",'<span class="nsdim">—</span>');
+  let cells;
+  if(k==="reel"){
+    const a=ns2N(r.avg_watch_ms), w=ns2N(r.watch_time_ms);
+    cells=[c("Average watch",a===null?'<span class="nsdim">—</span>':(a/1000).toFixed(1).replace(/\.0$/,"")+" sec"),
+      c("Skipped in first 3 sec",ns2N(r.skip_rate)===null?'<span class="nsdim">—</span>':Math.round(ns2N(r.skip_rate))+"%"),
+      c("Total watch time",w===null?'<span class="nsdim">—</span>':(w/3600000).toFixed(1).replace(/\.0$/,"")+" hrs"),
+      c("Saves",ns2F(r.saves)),c("Shares",ns2F(r.shares)),spend];
+  }else if(k==="story"){
+    cells=[c("Tapped forward",ns2F(r.taps_forward)),c("Tapped back",ns2F(r.taps_back)),c("Exited",ns2F(r.exits)),
+      c("Replies",ns2F(r.replies)),c("Follows from it",ns2F(r.follows)),c("Profile visits from it",ns2F(r.profile_visits))];
+  }else{
+    cells=[c("Profile visits from it",ns2F(r.profile_visits)),c("Follows from it",ns2F(r.follows)),
+      c("Saves",ns2F(r.saves)),c("Shares",ns2F(r.shares)),
+      c("Views with ads",ns2F(r.views_total!=null?r.views_total:r.views)),spend];
+  }
+  return `<div class="ns2det">${cells.join("")}</div>`;
+}
+function ns2Row(r){
+  const k=ns2Kind(r.media_type), [lab,ic]=NS2_KIND[k], id=String(r.ig_media_id), op=!!NS2.open[id];
+  const pr=ns2Promoted(r)?'<span class="ns2promo">Promoted</span>':"";
+  const live=r.is_final?"":'<span class="ns2cnt">Still counting</span>';
+  const withAds=(col,val,tot)=>{
+    if(NS2.mode==="ads"||tot===null||val===null||tot<=val) return ns2F(val);
+    return ns2F(val)+`<small class="ns2ads">${tot.toLocaleString("en-IN")} with ads</small>`;
+  };
+  const vOrg=ns2N(NS2_V.views(r)), vAll=ns2N(r.views_total);
+  const lOrg=ns2N(NS2_V.likes(r)), lAll=ns2N(r.likes_org)!==null?ns2N(r.likes):null;
+  const link=r.permalink?`<a class="ns2open" href="${escAttr(r.permalink)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open</a>`:"";
+  return `<div class="prrow${op?" open":""}" data-ns2="${escAttr(id)}" style="grid-template-columns:${NS2_GRID}" onclick="ns2Toggle('${escAttr(id)}')">
+    <div class="ns2post"><span class="sbadge ig"><i class="ti ti-brand-instagram"></i></span><span class="ns2type"><i class="ti ${ic}"></i>${lab}</span><b>${escHtml(ns2Day(r.posted_at))}</b>${pr}${live}</div>
+    <div class="ns2n">${ns2F(r.reach)}</div>
+    <div class="ns2n">${withAds("views",vOrg,vAll)}</div>
+    <div class="ns2n">${withAds("likes",lOrg,lAll)}</div>
+    <div class="ns2n">${ns2F(NS2_V.comments(r))}</div>
+    <div class="ns2n">${ns2F(r.saves)}</div>
+    <div class="ns2n">${ns2F(r.shares)}</div>
+    <div class="ns2n">${ns2F(r.follows)}</div>
+    <div class="ns2x">${ns2Extra(r)}</div>
+    <div class="ns2n">${link}</div>
+    <div class="prcv"><i class="ti ti-chevron-${op?"up":"down"}"></i></div>
+  </div>${op?ns2Detail(r):""}`;
+}
+function ns2Audience(){
+  const tot={}; NS2.aud.forEach(a=>{ tot[a.kind]=(tot[a.kind]||0)+(ns2N(a.value)||0); });
+  const of=k=>NS2.aud.filter(a=>a.kind===k);
+  /* the bar is sized against the biggest in its list; the figure is the share */
+  const bar=(l,v,t,mx)=>{ const p=t?Math.round(v/t*100):0, w=mx?Math.round(v/mx*100):p;
+    return `<div class="ns2bar"><span>${escHtml(l)}</span><i><b style="width:${w}%"></b></i><em>${p}%</em></div>`; };
+  if(!NS2.aud.length){
+    return `<div class="nstile" style="min-height:0;border:0"><span class="val none">${NS2.audErr?"Audience could not be read":"Audience not read yet"}</span>${NS2.audErr?`<span class="sub">${escHtml(NS2.audErr)}</span>`:""}</div>`;
+  }
+  const age=of("age").sort((a,b)=>String(a.key).localeCompare(String(b.key)));
+  const gl={M:"Men",F:"Women",U:"Not said"};
+  const gen=of("gender").sort((a,b)=>ns2N(b.value)-ns2N(a.value));
+  const city=of("city").sort((a,b)=>ns2N(b.value)-ns2N(a.value)).slice(0,6);
+  const fol=NS2.acct.length?ns2N(NS2.acct[NS2.acct.length-1].followers_total):null;
+  const cityBase=fol||tot.city||0;
+  /* the hours, three to a slot, in India time */
+  const hrs=of("hour"), slot=[0,0,0,0,0,0,0,0];
+  hrs.forEach(h=>{ const i=Math.floor(Number(h.key)/3); if(i>=0&&i<8) slot[i]+=ns2N(h.value)||0; });
+  const sl=["12am","3am","6am","9am","12pm","3pm","6pm","9pm"], mx=Math.max.apply(null,slot)||0, best=slot.indexOf(mx);
+  const hb=hrs.length?`<div class="ns2hrs">${slot.map((v,i)=>`<div class="ns2h${i===best?" top":""}"><i style="height:${mx?Math.max(4,Math.round(v/mx*100)):0}%"></i><span>${sl[i]}</span></div>`).join("")}</div>
+    <div class="prfs" style="margin-top:8px">Most online: ${sl[best]}–${sl[(best+1)%8]}</div>`:'<span class="nsdim">—</span>';
+  return `<div class="ns2aud">
+    <div><div class="ns2ah">Age</div>${age.map(a=>bar(a.key,ns2N(a.value),tot.age)).join("")||'<span class="nsdim">—</span>'}</div>
+    <div><div class="ns2ah">Gender</div>${gen.map(a=>bar(gl[a.key]||a.key,ns2N(a.value),tot.gender)).join("")||'<span class="nsdim">—</span>'}
+      <div class="ns2ah" style="margin-top:16px">Top cities</div>${city.map(a=>bar(String(a.key).split(",")[0],ns2N(a.value),cityBase,city.length?ns2N(city[0].value):0)).join("")||'<span class="nsdim">—</span>'}</div>
+    <div><div class="ns2ah">When followers are online</div>${hb}</div>
+  </div><div class="prfs" style="padding:0 22px 16px">Read ${escHtml(ns2Day(NS2.audOn))}</div>`;
+}
+function ns2Bar(n){
+  const seg=(cur,arr,fn)=>`<div class="bh-seg">${arr.map(([k,l])=>`<button class="bh-door${cur===k?" on":""}" aria-pressed="${cur===k}" onclick="${fn}('${k}')">${l}</button>`).join("")}</div>`;
+  return `<div class="pgbar prfb fb ns2bar-row">
+    <input class="fi brfb-q prfb-q ns2q" placeholder="Search posts…" value="${escAttr(NS2.q||"")}" oninput="ns2SetQ(this.value)" onclick="event.stopPropagation()">
+    <span style="flex:1"></span>
+    <div class="lc"><b>${n}</b> <span class="sub">${n===1?"post":"posts"}</span></div>
+    ${seg(NS2.door,[["posts","Posts"],["audience","Audience"]],"ns2Door")}
+    ${NS2.door==="posts"?seg(NS2.mode,[["org","Organic"],["ads","With ads"]],"ns2Mode"):""}
+    ${typeof prNumSwitchHtml==="function"?prNumSwitchHtml("numbers"):""}
+  </div>`;
+}
+function ns2Render(){
+  const mc=document.getElementById("main"); if(!mc) return;
+  const k=ns2Key();
+  if(NS2.key!==k&&!NS2.loading) ns2Load(k);
+  if(NS2.key!==k){
+    mc.innerHTML=pageHead()+ns2Bar(0)+`<div class="nswrap" style="padding-top:0"><div class="nstile" style="min-height:0;"><span class="val none">Reading the numbers…</span></div></div>`;
+    return;
+  }
+  if(NS2.err){
+    mc.innerHTML=pageHead()+ns2Bar(0)+`<div class="nswrap" style="padding-top:0"><div class="nstile" style="min-height:0;">
+      <span class="lbl">The numbers could not be read</span><span class="sub">${escHtml(NS2.err)}</span></div></div>`;
+    return;
+  }
+  const rows=ns2Shown();
+  let body;
+  if(NS2.door==="audience") body=ns2Audience();
+  else if(!rows.length) body=`<div class="nstile" style="min-height:0;border:0"><span class="val none">${NS2.posts.length?"Nothing matches":"Nothing read for "+escHtml(ns2YmName(ns2Ym()))}</span></div>`;
+  else{
+    const hd=`<div class="prhd" style="grid-template-columns:${NS2_GRID}"><div>Post</div>${["Reach","Views","Likes","Comments","Saves","Shares","Follows"].map(h=>`<div class="prnmh">${h}</div>`).join("")}<div>Watched / exits</div><div></div><div></div></div>`;
+    const ft=`<div class="prrow ns2foot" style="grid-template-columns:${NS2_GRID}"><div>${rows.length} ${rows.length===1?"post":"posts"}</div>
+      <div class="ns2n">${ns2F(ns2Sum(rows,r=>r.reach))}</div><div class="ns2n">${ns2F(ns2Sum(rows,NS2_V.views))}</div>
+      <div class="ns2n">${ns2F(ns2Sum(rows,NS2_V.likes))}</div><div class="ns2n">${ns2F(ns2Sum(rows,NS2_V.comments))}</div>
+      <div class="ns2n">${ns2F(ns2Sum(rows,r=>r.saves))}</div><div class="ns2n">${ns2F(ns2Sum(rows,r=>r.shares))}</div>
+      <div class="ns2n">${ns2F(ns2Sum(rows,r=>r.follows))}</div><div></div><div></div><div></div></div>`;
+    body=hd+rows.map(ns2Row).join("")+ft;
+  }
+  mc.innerHTML=pageHead()+ns2Bar(NS2.door==="audience"?NS2.posts.length:rows.length)+
+    `<div class="nswrap" style="padding-top:0"><div class="prlist">${ns2Strip(NS2.door==="audience"?NS2.posts:rows)}${body}</div></div>`;
+}
+function ns2Side(){
+  const st=document.getElementById("sb-stats"); if(st) st.innerHTML="";
+  const sm=document.getElementById("sb-months"); if(!sm) return;
+  const now=new Date(), list=[];
+  for(let i=0;i<12;i++){ const d=new Date(now.getFullYear(),now.getMonth()-i,1); list.push(d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")); }
+  const ym=ns2Ym();
+  const menu=NS2.mmenu?`<div class="mdb-menu" onclick="event.stopPropagation()">${list.map(x=>`<div class="mdb-mi${x===ym?" on":""}" onclick="ns2Month('${x}')"><i class="ti ti-${x===ym?"check":"point"}"></i>${escHtml(ns2YmName(x))}</div>`).join("")}</div>`:"";
+  const P=NS2.key===ns2Key()?NS2.posts:[];
+  const cnt=t=>P.filter(r=>{ const k=ns2Kind(r.media_type); return t==="image"?(k==="image"||k==="carousel"):k===t; }).length;
+  const ty=(t,l,ic)=>`<div class="mdb-trow${NS2.type===t?" on":""}" onclick="ns2Type('${t}')"><i class="ti ${ic}"></i><span class="nm">${l}</span><span class="ct">${cnt(t)}</span></div>`;
+  sm.innerHTML=`<div class="s-lbl sb-head"><span>Showing</span></div>
+    <div class="mdb-trow prwin${NS2.mmenu?" menu":""}" onclick="ns2MonthMenu(event)"><i class="ti ti-calendar-month"></i><span class="nm">${escHtml(ns2YmName(ym))}</span><i class="ti ti-chevron-down"></i>${menu}</div>
+    <div class="s-lbl sb-head" style="margin-top:18px"><span>Platform</span></div>
+    <div class="mdb-trow bfav on"><span class="sbadge ig"><i class="ti ti-brand-instagram"></i></span><span class="nm">Instagram</span><span class="ct">${P.length}</span></div>
+    <div class="mdb-trow bfav ns2off" onclick="toast('Facebook posts need Meta\\'s approval first.')"><span class="sbadge fb"><i class="ti ti-brand-facebook"></i></span><span class="nm">Facebook</span><span class="ct">—</span></div>
+    <div class="s-lbl sb-head" style="margin-top:18px"><span>Type</span></div>
+    ${ty("reel","Reels","ti-movie")}${ty("image","Images","ti-photo")}${ty("story","Stories","ti-circle-dashed")}`;
+}
+function ns2Toggle(id){ NS2.open[id]=!NS2.open[id]; render(); }
+function ns2Door(d){ NS2.door=d; render(); }
+function ns2Mode(m){ NS2.mode=m; render(); }
+function ns2Type(t){ NS2.type=NS2.type===t?"":t; render(); }
+function ns2MonthMenu(e){ if(e) e.stopPropagation(); NS2.mmenu=!NS2.mmenu; ns2Side(); }
+function ns2Month(ym){ NS2.mmenu=false; NS2.ym=ym; NS2.open={}; render(); }
+function ns2SetQ(v){
+  NS2.q=v; const box=document.querySelector(".ns2q"), at=box?box.selectionStart:null;
+  render(); const b2=document.querySelector(".ns2q");
+  if(b2){ b2.focus(); try{ b2.setSelectionRange(at,at); }catch(err){} }
+}
+document.addEventListener("click",()=>{ if(view==="numbers"&&NS2.mmenu){ NS2.mmenu=false; ns2Side(); } });
+(function(){
+  const baseN=renderNumbers;
+  renderNumbers=function(){ if(!ns2On()) return baseN.apply(this,arguments); return ns2Render(); };
+  const base=viewRoute;
+  viewRoute=function(v){
+    if(v==="numbers"&&ns2On()) return {render:renderNumbers,sidebar:ns2Side,needs:"view_social_insights"};
+    return base(v);
+  };
+})();
+</script>
+<style>
+.ns2strip{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.ns2strip>div{min-width:0}
+.ns2tk{display:flex;align-items:center;gap:6px}
+.ns2post{display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden}
+.ns2type{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);min-width:58px}
+.ns2promo{font-size:11px;font-weight:700;color:#185FA5;background:#E6F0FA;border-radius:10px;padding:1px 8px}
+.ns2cnt{font-size:11px;font-weight:700;color:#8a6d00;background:#FFF4D1;border-radius:10px;padding:1px 8px}
+.ns2n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.25}
+.ns2ads{display:block;font-size:11px;color:#185FA5}
+.ns2x{font-size:12px;color:var(--muted);padding-left:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ns2open{color:var(--acc);font-weight:600;font-size:13px;text-decoration:none}
+.ns2foot{font-weight:700;background:rgba(13,13,13,.02);cursor:default}
+.ns2det{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;padding:12px 18px 16px 60px;background:#f6f4f2;border-bottom:1px solid var(--div)}
+.ns2det div{display:flex;flex-direction:column;gap:2px}.ns2det span{font-size:11px;color:var(--muted)}.ns2det b{font-size:16px}.ns2det small{font-size:11px;color:var(--muted)}
+.ns2aud{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:28px;padding:20px 22px 12px}
+.ns2ah{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.ns2bar{display:grid;grid-template-columns:90px 1fr 38px;align-items:center;gap:8px;font-size:13px;margin:6px 0}
+.ns2bar i{height:8px;background:rgba(13,13,13,.06);border-radius:4px;overflow:hidden}.ns2bar b{display:block;height:100%;background:var(--acc);border-radius:4px}.ns2bar em{font-style:normal;text-align:right;color:var(--muted)}
+.ns2hrs{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;height:120px;align-items:end}
+.ns2h{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+.ns2h i{display:block;width:100%;background:rgba(214,40,40,.35);border-radius:4px 4px 0 0}.ns2h.top i{background:var(--acc)}
+.ns2h span{font-size:10px;color:var(--muted)}
+.mdb-trow.ns2off{opacity:.45}
+.mdb-trow .sbadge{max-height:18px;line-height:18px;overflow:hidden;align-self:center}
+@media (max-width:900px){.ns2aud{grid-template-columns:1fr}.ns2det{grid-template-columns:repeat(2,1fr);padding-left:18px}}
+</style>
+
 </body>
 </html>
