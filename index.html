@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.21 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.22 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.21 Cappadocia";
+const TOOL_VERSION="V120.22 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -48275,7 +48275,49 @@ function dlvRailHtml(t){
    · Every line of the card starts on the same left edge (the "Filed in
      From us" line used to sit flush against the border). */
 let DLV_ALLV=new Set(), DLV_VM=null, DLV_VMV=null, DLV_DRAG=null, DLV_DRAGGING=null, DLV_FP=null;
-function dlvVerName(v){ const fs=dlvAttached(v); if(!fs.length) return "No file on this message"; return (fs[0].filename||"file")+(fs.length>1?` +${fs.length-1}`:""); }
+/* ══ V120.22 · A SHAREPOINT OR ONEDRIVE LINK IS THE DELIVERY'S FILE TOO ══
+   Chirag, 2 Dec: a version whose message carried a pasted SharePoint link
+   said "No file on this message". A link to SharePoint or OneDrive on the
+   version's message now stands as its file: the card names it and opens
+   it. Only the look-up is new — nothing is stored, and a real attached
+   file still comes first. A link is not copied into Final deliveries and
+   is not attached to the client's email; those still want a file. */
+const DLV_LINK_HOST=/(^|\.)(sharepoint\.com|onedrive\.live\.com|onedrive\.com|1drv\.ms)$/i;
+const DLV_LK=new Map();
+function dlvLinkFile(u){
+  let U; try{ U=new URL(u); }catch(e){ return ""; }
+  const pick=x=>{ let p=""; try{ p=decodeURIComponent(x||""); }catch(e){ p=x||""; } const n=p.split("/").filter(Boolean).pop()||""; return /\.[A-Za-z0-9]{2,5}$/.test(n)?n:""; };
+  return pick(U.searchParams.get("id"))||pick(U.searchParams.get("file"))||pick(U.pathname);
+}
+function dlvLinks(v){
+  if(!v||!v.message_id||typeof TASK==="undefined") return [];
+  const m=(TASK.msgs||[]).find(x=>x.id===v.message_id); if(!m||!m.body) return [];
+  const hit=DLV_LK.get(m.id); if(hit&&hit.b===m.body) return hit.r;
+  const out=[];
+  try{
+    const doc=new DOMParser().parseFromString("<div id=r>"+fbBody(m.body)+"</div>","text/html"), root=doc.getElementById("r"), seen=new Set();
+    root.querySelectorAll("a[href]").forEach(a=>{
+      const u=a.getAttribute("href")||""; let h=""; try{ h=new URL(u).hostname; }catch(e){ return; }
+      if(!/^https?:/i.test(u)||!DLV_LINK_HOST.test(h)||seen.has(u)) return; seen.add(u);
+      out.push({url:u,site:/sharepoint/i.test(h)?"SharePoint":"OneDrive"});
+    });
+    if(out.length){
+      root.querySelectorAll("a").forEach(a=>a.remove());
+      const words=(root.textContent||"").replace(/\s+/g," ").trim();
+      out.forEach(l=>{ l.name=dlvLinkFile(l.url)||(words?(words.length>60?words.slice(0,60)+"…":words):l.site+" link"); });
+    }
+  }catch(e){}
+  DLV_LK.set(m.id,{b:m.body,r:out});
+  return out;
+}
+function dlvOpenLink(vid){
+  const v=DLV.vers.find(x=>x.id===vid); DLV_VM=null; render();
+  const l=v?dlvLinks(v)[0]:null; if(!l){ toast("No file on this message","err"); return; }
+  window.open(l.url,"_blank","noopener");
+}
+function dlvVerName(v){ const fs=dlvAttached(v);
+  if(!fs.length){ const ls=dlvLinks(v); return ls.length?ls[0].name+(ls.length>1?` +${ls.length-1}`:""):"No file on this message"; }
+  return (fs[0].filename||"file")+(fs.length>1?` +${fs.length-1}`:""); }
 function dlvIsFinal(d,v){ return v.status==="approved"; }
 /* V118.123 — a version can carry several files (Metro Design v1: five JPGs on one
    message). The box and the Final files card show each one, and Download sends
@@ -48293,11 +48335,12 @@ function dlvBoxHtml(d,v,done,t,mayE){
     <div class="tx"><div class="nm"><span class="vchip">v${v.version}</span><span class="fnm">${fsAll.length} files</span></div></div>
     ${t?`<span class="dlv-vm" onclick="event.stopPropagation()"><button class="go" onclick="dlvVerMenu(event,'${escAttr(v.id)}')" title="More"><i class="ti ti-dots"></i></button>${DLV_VM===v.id?dlvVerMenuHtml(d,t,v,mayE):""}</span>`:""}</div>`;
   const a=dlvAttached(v)[0]||null;
+  const lk=a?null:(dlvLinks(v)[0]||null);   /* V120.22 — no file, but a SharePoint / OneDrive link on the message */
   const pic=a?(a.thumb_path||(isPdf(a)?a.view_path:"")||(a.kind==="image"?(a.view_path||""):"")||""):"";
   const ext=a?(tfExt(a)||"file").toUpperCase().slice(0,4):"";
   return `<div class="dlv-fb${done?" fin":""}" onclick="event.stopPropagation();${v.message_id?`dlvJump('${escAttr(v.message_id)}')`:""}" title="Go to the message">
-    <div class="pv"${pic?` data-sign="${escAttr(pic)}"`:""}>${pic?"":"▤"}${a?`<span class="tf-ty ${tfTy(a)}">${escHtml(ext)}</span>`:""}</div>
-    <div class="tx"><div class="nm"><span class="vchip">v${v.version}</span><span class="fnm">${escHtml(a?(a.filename||"file")+(dlvAttached(v).length>1?` +${dlvAttached(v).length-1}`:""):"No file on this message")}</span></div></div>
+    <div class="pv"${pic?` data-sign="${escAttr(pic)}"`:""}>${pic?"":lk?'<i class="ti ti-link"></i>':"▤"}${a?`<span class="tf-ty ${tfTy(a)}">${escHtml(ext)}</span>`:""}</div>
+    <div class="tx"><div class="nm"><span class="vchip">v${v.version}</span><span class="fnm"${lk?` title="${escAttr(lk.name)}"`:""}>${escHtml(a?(a.filename||"file")+(dlvAttached(v).length>1?` +${dlvAttached(v).length-1}`:""):dlvVerName(v))}</span></div>${lk?`<div class="d" data-dlv-link="1">${escHtml(lk.site)} · <a class="go" href="${escAttr(lk.url)}" target="_blank" rel="noreferrer noopener" onclick="event.stopPropagation()">Open</a></div>`:""}</div>
     ${t?`<span class="dlv-vm" onclick="event.stopPropagation()"><button class="go" onclick="dlvVerMenu(event,'${escAttr(v.id)}')" title="More"><i class="ti ti-dots"></i></button>${DLV_VM===v.id?dlvVerMenuHtml(d,t,v,mayE):""}</span>`:""}</div>`;   /* V118.105 — the boxed version has its ⋯ too (Undo the approval lives there) */
 }
 function dlvMailLn(v){ return ""; }   /* V118.104 — Email moved into the version's ⋯ */
@@ -48332,7 +48375,7 @@ function dlvVerMenuHtml(d,t,v,mayE){
   const L=[];
   if(ans) L.push(`<div class="mh">The client's answer</div>${ans}`);
   const mid=[can?`<div class="mi" onclick="DLV_VM=null;dlvMailOpen('${q}')"><i class="ti ti-mail"></i>Email to the client</div>`:"", bk,
-    files?`<div class="mi" onclick="dlvDownload('${q}')"><i class="ti ti-download"></i>Download</div>`:"",
+    files?`<div class="mi" onclick="dlvDownload('${q}')"><i class="ti ti-download"></i>Download</div>`:dlvLinks(v).length?`<div class="mi" onclick="dlvOpenLink('${q}')"><i class="ti ti-external-link"></i>Open the link</div>`:"",
     v.message_id?`<div class="mi" onclick="dlvVerGo('${q}')"><i class="ti ti-arrow-up-right"></i>Go to the message</div>`:""].join("");
   if(mid) L.push(mid);
   if(can) L.push(`<div class="mi" onclick="dlvFilePick('${q}')"><i class="ti ti-switch-horizontal"></i>Change file</div>
@@ -48720,10 +48763,13 @@ function dlvDress(){
     vs.forEach(v=>{
       const at=v.message_id&&th.querySelector(`.th-m[data-mid="${CSS.escape(v.message_id)}"]`);
       if(at){
-        /* after the last message of that person's run, so the marker
-           does not split a run of messages in two */
-        let end=at; while(end.nextElementSibling&&end.nextElementSibling.classList.contains("cont")) end=end.nextElementSibling;
-        end.insertAdjacentHTML("afterend",dlvMarkHtml(v));
+        /* V120.22 — RIGHT UNDER ITS OWN MESSAGE. It used to go after the
+           last message of that person's run, so a run was not split in
+           two; Chirag, 2 Dec, on a task where one person posted v2 to v5
+           in a row: all four marks piled up at the bottom, newest on top,
+           away from the files they spoke of. A mark between two messages
+           of one person reads as what it is; a pile does not. */
+        at.insertAdjacentHTML("afterend",dlvMarkHtml(v));
       }
     });
   }
@@ -49039,7 +49085,7 @@ async function dlvUndo(vid){
 async function dlvBackup(vid){
   const x=dlvVerOf(vid); if(!x||!dlvMayEdit(x.t)||brIsClient()) return;
   DLV_VM=null; render();
-  if(!dlvAttached(x.v).length){ toast("No file on this message — use ⋯ › Change file","err"); return; }
+  if(!dlvAttached(x.v).length){ toast(dlvLinks(x.v).length?"A link cannot be copied into Final deliveries — use ⋯ › Change file":"No file on this message — use ⋯ › Change file","err"); return; }
   if(x.v.status!=="approved"){ toast("Only the approved version goes into Final deliveries","err"); return; }
   toast(`Adding v${x.v.version} to Final deliveries…`);
   try{
@@ -49105,6 +49151,7 @@ function v38Dress(){
 .dlv-fb .d{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.35;}
 .dlv-fb.fin .d{color:#1E6B2E;}
 .dlv-fb .go{font-weight:700;text-decoration:underline;cursor:pointer;}
+.dlv-fb a.go{color:var(--text);}   /* V120.22 — the Open link on a linked version */
 .dlv-c > .dlv-ln{margin:-4px 11px 8px;}
 .dlv-c .d-vers .lbl.tg{cursor:pointer;display:flex;align-items:center;gap:4px;}
 .dlv-c .d-vers .lbl.tg i{font-size:12px;}
