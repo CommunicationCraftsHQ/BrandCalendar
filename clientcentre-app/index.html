@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="cc-tool-version" content="V1.0 Salzburg"/>
+<meta name="cc-tool-version" content="V1.1 Salzburg"/>
 <title>Client Centre</title>
 <meta name="theme-color" content="#DCEBE3">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16,14 +16,17 @@
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* ═══════════════════════════════════════════════════════════════════
-   CLIENT CENTRE · THE PHONE APP          V1.0 Salzburg · 2 Dec 2026
+   CLIENT CENTRE · THE PHONE APP          V1.1 Salzburg · 3 Dec 2026
    Chirag, 2 Dec: a small separate app for the sales team showing only
    the Client Centre's collaterals and clients. Read-only. It opens from
    a copy saved on the phone and refreshes quietly.
    Look: mockup "02 - Clients and collaterals phone app - mockup.html",
    which follows the five screenshots he sent that day.
-   WHAT IT NEVER SHOWS: contracts, invoices, contacts. The database
-   refuses those to the Sales role as well; this file does not ask.
+   V1.1, 3 Dec: Chirag asked for everything on the client page: about,
+   brands, people and contracts. "The page will be only accessed by me."
+   PEOPLE AND CONTRACTS ARE DECIDED BY THE DATABASE, not by this file:
+   it asks, and the database answers only for roles allowed to read
+   them (it refuses the Sales role). No answer, no tab content.
    ═══════════════════════════════════════════════════════════════════ */
 :root{--ink:#2A3731;--mut:#5F6F67;--line:#D6E6DC;--edge:#CFE2D7;--tint:#E7F0EA;--g:#8CC3A7;--gd:#6BA588;--gdd:#5E9C7C;
   --safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
@@ -104,6 +107,8 @@ input,select{font:inherit;color:inherit}
 .sel svg{position:absolute;right:12px;top:13px;color:var(--mut);pointer-events:none}
 .sb{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
 .box{background:#fff;border-radius:26px;border:1.5px solid var(--line);box-shadow:0 5px 0 var(--edge);padding:16px}
+.box.ab{padding:8px 16px 14px}.wrap{display:flex;flex-wrap:wrap;gap:6px}a.bt{text-decoration:none;color:inherit}a.bt.c{color:#8A5A12}
+.card .kv b{white-space:normal;overflow-wrap:anywhere}
 .box h4{margin:0 0 4px;font-size:19px}.box p{margin:0;color:var(--mut);font-size:14.5px;overflow-wrap:anywhere}
 .fld{height:48px;border-radius:14px;background:#E7F0EA;border:1.5px solid var(--line);padding:0 14px;font-size:16px;width:100%;outline:0;margin-top:10px}
 .err{color:#A8452F;font-size:14.5px;margin-top:10px;min-height:18px}
@@ -124,7 +129,7 @@ input,select{font:inherit;color:inherit}
 var SB_URL='https://qsxldzqdjdplffxqdokd.supabase.co';
 var SB_KEY='sb_publishable_6ng_3jnvQbJUZifYTxmRrw_0yhCZuY9';
 var SHELF=SB_URL+'/functions/v1/shelf';
-var VERSION='V1.0 Salzburg';
+var VERSION='V1.1 Salzburg';
 var GATE_TOOL='proposal_bank', GATE_KEY='page_phone_app';
 var PAGE=1000, MAX_PAGES=20, STEP=40;
 var sb=window.supabase.createClient(SB_URL,SB_KEY);
@@ -133,7 +138,7 @@ var $app=document.getElementById('app');
 /* ── state ─────────────────────────────────────────────────────────── */
 var S={user:null,tab:'col',data:null,savedAt:0,offline:false,kept:{},
   cq:'',ckind:'',f:{kinds:{},service:'',year:'',industry:'',brand:'',kept:false},
-  open:null,shown:STEP,clq:'',clf:'',client:null,sheet:false,busy:false};
+  open:null,shown:STEP,clq:'',clf:'',client:null,ctab:'work',sheet:false,busy:false};
 
 /* ── small helpers ─────────────────────────────────────────────────── */
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -189,16 +194,29 @@ async function fetchFresh(){
   var rs=await Promise.all([
     readAll(function(){return sb.from('pf_documents').select(DOC_COLS).is('deleted_at',null).order('id');}),
     readAll(function(){return sb.from('pf_document_links').select('document_id,url,sort').order('document_id').order('sort');}),
-    readAll(function(){return sb.from('brands').select('id,name,parent_brand_id,status,scale,market,country').is('deleted_at',null).order('id');}),
+    readAll(function(){return sb.from('brands').select('id,name,parent_brand_id,status,scale,market,country,relationship_type,biz_type,legal_entity,alt_names').is('deleted_at',null).order('id');}),
     readAll(function(){return sb.from('industries').select('id,label,parent_id').is('deleted_at',null).order('pos');}),
-    readAll(function(){return sb.from('brand_industries').select('brand_id,industry_id,is_primary').order('brand_id').order('industry_id');})
+    readAll(function(){return sb.from('brand_industries').select('brand_id,industry_id,is_primary').order('brand_id').order('industry_id');}),
+    /* the three below answer only for roles the database allows; an error or
+       an empty answer simply leaves People and Contracts empty */
+    readAll(function(){return sb.from('contacts').select('id,brand_id,name,title,email_official,phone_official,email_personal,phone_personal,linkedin').is('deleted_at',null).order('id');}),
+    readAll(function(){return sb.from('service_contracts').select('id,brand_id,name,contract_type,start_date,end_date,actual_end_date,value,currency,value_basis,signed_by,signed_on').is('deleted_at',null).order('id');}),
+    readAll(function(){return sb.from('contract_invoices').select('id,service_contract_id,amount,collected_amount,status').is('deleted_at',null).order('id');})
   ]);
   for(var i=0;i<3;i++)if(rs[i].error)throw new Error(rs[i].error.message||'Could not read the lists');
-  return{docs:rs[0].data,links:rs[1].data,brands:rs[2].data,inds:rs[3].error?[]:rs[3].data,bi:rs[4].error?[]:rs[4].data};
+  return{docs:rs[0].data,links:rs[1].data,brands:rs[2].data,inds:rs[3].error?[]:rs[3].data,bi:rs[4].error?[]:rs[4].data,
+    people:rs[5].error?[]:rs[5].data,deals:rs[6].error?[]:rs[6].data,invs:rs[7].error?[]:rs[7].data};
 }
 
 /* ── turning the rows into what the screens draw ───────────────────── */
 var KIND_LABEL={video:'Video',website:'Website',case_study:'Case study',other:'Other'};
+var WORDS={direct_client:'Direct client',agency_client:'Through an agency',b2b:'B2B',b2c:'B2C',government:'Government',ecommerce:'E-commerce',
+  international:'International',national:'National',regional:'Regional',retainer:'Retainer',ad_hoc:'Ad hoc'};
+function money(v,cur){if(v==null||v==='')return'';var n=Number(v);if(!isFinite(n))return'';
+  return(cur==='USD'?'$':'₹')+Math.round(n).toLocaleString(cur==='USD'?'en-US':'en-IN');}
+function mon(d){if(!d)return'';var x=new Date(d+'T00:00:00');return isNaN(x)?'':x.toLocaleDateString('en-IN',{month:'short',year:'numeric'});}
+function telOf(s){var t=String(s||'').replace(/[^0-9+]/g,'');return t.length>=6?t:'';}
+function mailOf(s){s=String(s||'').trim();return /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(s)?s:'';}
 function build(raw){
   var B={},kids={},ind={},bInd={},link={};
   raw.brands.forEach(function(b){B[b.id]=b;});
@@ -226,6 +244,31 @@ function build(raw){
       meta:[b.scale,b.country||b.market].filter(Boolean).map(function(s){s=String(s);return s.length<=3?s.toUpperCase():s.charAt(0).toUpperCase()+s.slice(1);}).join(' · '),
       hay:(b.name||'').toLowerCase()};
   }).sort(function(a,c){return(c.work-a.work)||a.name.localeCompare(c.name);});
+  /* about, brands, people and contracts, gathered under the top-level client */
+  var byId={};clients.forEach(function(c){byId[c.id]=c;c.people=[];c.deals=[];c.kids=[];});
+  raw.brands.forEach(function(b){
+    var c=byId[b.id];if(c){c.rel=WORDS[b.relationship_type]||'';c.biz=WORDS[b.biz_type]||'';c.scale=WORDS[b.scale]||'';c.legal=b.legal_entity||'';
+      c.country=b.country?String(b.country).toUpperCase():'';c.alt=Array.isArray(b.alt_names)?b.alt_names.filter(Boolean):[];
+      c.inds=(bInd[b.id]||[]).slice().sort(function(a,x){return(x.p-a.p)||a.l.localeCompare(x.l);}).map(function(x){return x.l;});}
+    else if(b.parent_brand_id&&b.status!=='prospect'){var r=rootOf(b.id);if(r&&byId[r.id])byId[r.id].kids.push({name:b.name||'',active:b.status==='active'});}
+  });
+  (raw.people||[]).forEach(function(p){var r=p.brand_id?rootOf(p.brand_id):null,c=r&&byId[r.id];if(!c)return;
+    c.people.push({name:p.name||'',title:p.title||'',brand:B[p.brand_id]&&p.brand_id!==c.id?B[p.brand_id].name:'',
+      phone:p.phone_official||p.phone_personal||'',email:p.email_official||p.email_personal||'',li:safeUrl(p.linkedin)});});
+  var inv={};(raw.invs||[]).forEach(function(i){if(!i.service_contract_id)return;var s=inv[i.service_contract_id]=inv[i.service_contract_id]||{collected:0,raised:0,planned:0,got:0,due:0};
+    if(i.status==='collected'){s.collected++;s.got+=Number(i.collected_amount||i.amount||0);}
+    else if(i.status==='raised'){s.raised++;s.due+=Number(i.amount||0)-Number(i.collected_amount||0);}
+    else s.planned++;});
+  var today=new Date().toISOString().slice(0,10);
+  (raw.deals||[]).forEach(function(k){var r=k.brand_id?rootOf(k.brand_id):null,c=r&&byId[r.id];if(!c)return;
+    var end=k.actual_end_date||k.end_date||'';
+    c.deals.push({name:k.name||'Contract',type:WORDS[k.contract_type]||'',start:k.start_date||'',end:end,live:!end||end>=today,
+      value:k.value,cur:k.currency||'INR',basis:k.value_basis==='per_month'?' a month':'',signedBy:k.signed_by||'',
+      brand:B[k.brand_id]&&k.brand_id!==c.id?B[k.brand_id].name:'',inv:inv[k.id]||null});});
+  clients.forEach(function(c){
+    c.people.sort(function(a,x){return a.name.localeCompare(x.name);});
+    c.kids.sort(function(a,x){return(x.active-a.active)||a.name.localeCompare(x.name);});
+    c.deals.sort(function(a,x){return(x.live-a.live)||String(x.start).localeCompare(String(a.start));});});
   var kc={video:0,website:0,case_study:0,other:0};docs.forEach(function(d){kc[d.kind]++;});
   return{docs:docs,clients:clients,kc:kc,
     opts:{service:Object.keys(svc).sort(),year:Object.keys(yrs).sort().reverse(),industry:Object.keys(indSet).sort(),
@@ -309,13 +352,41 @@ function cliPage(){
     qHtml('clq','Search clients',S.clq)+'<div class="cols"><span>Work</span><span>Brands</span><span>Active</span></div>'+
     '<div id="list"><div style="display:flex;flex-direction:column;gap:12px">'+cliRows()+'</div></div></div>';
 }
+function kv(k,v){return v?'<div class="kv"><span>'+k+'</span><b>'+esc(v)+'</b></div>':'';}
+function aboutHtml(c){
+  var rows=kv('Industry',c.inds&&c.inds.slice(0,3).join(', '))+kv('Relationship',c.rel)+kv('Business',c.biz)+kv('Reach',[c.scale,c.country].filter(Boolean).join(' · '))+
+    kv('Legal name',c.legal)+kv('Also known as',c.alt&&c.alt.join(', '));
+  var kids=c.kids&&c.kids.length?'<div class="lb" style="margin:14px 0 8px">Brands</div><div class="wrap">'+c.kids.map(function(k){return'<span class="pl'+(k.active?' gr':'')+'">'+esc(k.name)+'</span>';}).join('')+'</div>':'';
+  return rows||kids?'<div class="box ab">'+rows+kids+'</div>':'';
+}
+function personHtml(p){
+  var t=telOf(p.phone),m=mailOf(p.email);
+  return'<div class="card"><div class="ct">'+esc(p.name||'No name')+'</div>'+
+    (p.title||p.brand?'<div class="pills">'+(p.title?'<span class="pl b">'+esc(p.title)+'</span>':'')+(p.brand?'<span class="pl">'+esc(p.brand)+'</span>':'')+'</div>':'')+
+    kv('Phone',p.phone)+kv('Email',p.email)+
+    (t||m||p.li?'<div class="acts" style="grid-template-columns:repeat('+((t?1:0)+(m?1:0)+(p.li?1:0))+',1fr)">'+
+      (t?'<a class="bt g" href="tel:'+esc(t)+'">Call</a>':'')+(m?'<a class="bt c" href="mailto:'+esc(m)+'">Email</a>':'')+
+      (p.li?'<a class="bt w" href="'+esc(p.li)+'" target="_blank" rel="noopener">LinkedIn</a>':'')+'</div>':'')+'</div>';
+}
+function dealHtml(k){
+  var i=k.inv,per=[mon(k.start),k.end?mon(k.end):(k.start?'ongoing':'')].filter(Boolean).join(' to ');
+  return'<div class="card"><div class="ct">'+esc(k.name)+'</div><div class="pills">'+
+    '<span class="pl '+(k.live?'gr':'')+'">'+(k.live?'Running':'Ended')+'</span>'+(k.type?'<span class="pl b">'+esc(k.type)+'</span>':'')+(k.brand?'<span class="pl">'+esc(k.brand)+'</span>':'')+'</div>'+
+    kv('Value',money(k.value,k.cur)?money(k.value,k.cur)+k.basis:'')+kv('Period',per)+kv('Signed by',k.signedBy)+
+    (i?kv('Invoices',[i.collected?i.collected+' collected':'',i.raised?i.raised+' raised':'',i.planned?i.planned+' planned':''].filter(Boolean).join(' · '))+
+       kv('Collected',i.got?money(i.got,k.cur):'')+kv('Raised, not collected',i.due>0?money(i.due,k.cur):''):'')+'</div>';
+}
 function clientPage(){
   var c=null;S.data.clients.forEach(function(x){if(x.id===S.client)c=x;});
   if(!c){S.client=null;return cliPage();}
-  var list=S.data.docs.filter(function(d){return d.rootId===c.id;}),v=0;list.forEach(function(d){if(d.kind==='video')v++;});
+  var list=S.data.docs.filter(function(d){return d.rootId===c.id;}),P=c.people||[],K=c.deals||[],body;
+  if(S.ctab==='people')body=P.length?P.map(personHtml).join(''):'<div class="empty">No people listed</div>';
+  else if(S.ctab==='deals')body=K.length?K.map(dealHtml).join(''):'<div class="empty">No contracts listed</div>';
+  else body=null;
   return'<div class="pg"><div class="hd"><button class="rb wh" data-a="client" data-v="" aria-label="Back">'+svg(I.back,22,2.6)+'</button><b class="two-l" style="flex:1">'+esc(c.name)+'</b>'+(c.active?'<span class="pl gr">Active</span>':'')+'</div>'+offHtml()+
-    '<div class="tiles"><div class="tile on"><b>'+num(list.length)+'</b><small>Work</small></div><div class="tile"><b>'+num(v)+'</b><small>Videos</small></div><div class="tile"><b>'+num(list.length-v)+'</b><small>Other</small></div></div>'+
-    '<div id="list">'+listWrap(list)+'</div></div>';
+    '<div class="tiles">'+[['work','Work',list.length],['people','People',P.length],['deals','Contracts',K.length]].map(function(t){
+      return'<button class="tile'+(S.ctab===t[0]?' on':'')+'" data-a="ctab" data-v="'+t[0]+'"><b>'+num(t[2])+'</b><small>'+t[1]+'</small></button>';}).join('')+'</div>'+
+    aboutHtml(c)+'<div id="list">'+(body===null?listWrap(list):'<div style="display:flex;flex-direction:column;gap:12px">'+body+'</div>')+'</div></div>';
 }
 function manPage(){
   var u=S.user||{},kept=Object.keys(S.kept).length,when=S.savedAt?new Date(S.savedAt).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'Not yet';
@@ -439,7 +510,8 @@ document.addEventListener('click',function(ev){
   else if(a==='go'){var d=docById(v);if(d)goOpen(d);}
   else if(a==='share'){var d2=docById(v);if(d2)goShare(d2);}
   else if(a==='keep'){keepToggle(v);}
-  else if(a==='client'){S.client=v||null;S.open=null;S.shown=STEP;draw();}
+  else if(a==='client'){S.client=v||null;S.ctab='work';S.open=null;S.shown=STEP;draw();}
+  else if(a==='ctab'){S.ctab=v;S.open=null;S.shown=STEP;draw(true);}
   else if(a==='sheet'){S.sheet=!S.sheet;S.shown=STEP;S.open=null;draw(true);}
   else if(a==='fkind'){if(S.f.kinds[v])delete S.f.kinds[v];else S.f.kinds[v]=1;draw(true);}
   else if(a==='fkept'){S.f.kept=v==='1';draw(true);}
