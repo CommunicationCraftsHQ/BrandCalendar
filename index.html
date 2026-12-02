@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.23 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.24 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.23 Cappadocia";
+const TOOL_VERSION="V120.24 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -48797,7 +48797,8 @@ function dlvDress(){
   if(talk&&dlvMayEdit(t)&&phone) th&&th.querySelectorAll(".th-m[data-mid] .th-acts .rgt").forEach(r=>{
     if(r.querySelector(".dlv-mb")) return;
     const mid=r.closest(".th-m").getAttribute("data-mid");
-    if(DLV.vers.some(v=>v.message_id===mid)) return;
+    const dv=DLV.vers.find(v=>v.message_id===mid&&v.task_id===t.id);
+    if(dv){ r.insertAdjacentHTML("afterbegin",`<span class="dlv-mb"><button class="done" data-dlv-done="1" disabled>Delivered · v${dv.version}</button></span>`); return; }   /* V120.24 */
     const open=DLV_MP===mid, ds=dlvFor(t.id);
     r.insertAdjacentHTML("afterbegin",`<span class="dlv-mb"><button onclick="dlvMsgMenu(event,'${escAttr(mid)}')" title="Record this message as a delivery">Deliver</button>${open?dlvMsgMenuHtml(mid,ds):""}</span>`);
     if(open) setTimeout(()=>{ const i=document.getElementById("dlv-mn"); if(i&&!ds.length) i.focus(); },30);
@@ -48828,12 +48829,18 @@ function capDress(th,t){
     const mid=m.getAttribute("data-mid"), q=escAttr(mid);
     const rx=!!m.querySelector(".th-addrx");
     const own=!!m.querySelector('.th-acts .rgt button[onclick^="taskStartEdit"]');
-    const dl=mayD&&!DLV.vers.some(v=>v.message_id===mid);
+    /* V120.24 — A DELIVERED MESSAGE KEEPS ITS BUTTON. Chirag, 3 Dec, mockup
+       "Delivered message" option A: Deliver used to vanish once a message
+       was delivered; it now stays in the same place and reads
+       "Delivered · v2", green. A click shows the delivery on its card. */
+    const dv=t._promo?null:(DLV.vers.find(v=>v.message_id===mid&&v.task_id===t.id)||null), dd=dv?DLV.list.find(x=>x.id===dv.deliverable_id):null;
+    const dl=mayD&&!dv;
     const rep=canComment();   /* V118.77 — reply to a message */
-    if(!rx&&!own&&!dl&&!rep) return;
+    if(!rx&&!own&&!dl&&!rep&&!dd) return;
     const open=DLV_MP===mid;
     const well=rx?`<span class="well">${REACTIONS.map(e=>`<button class="b emo${taskMyRx(mid,e)?" mine":""}" onclick="taskToggleRx('${q}','${e}')" title="React ${e}">${e}</button>`).join("")}</span>`:"";
-    const dlv=dl?`<span class="dlv-mb"><button class="b dlv" onclick="dlvMsgMenu(event,'${q}')" title="Record this message as a delivery"><i class="ti ti-package"></i>Deliver</button>${open?dlvMsgMenuHtml(mid,ds):""}</span>`:"";
+    const dlv=dl?`<span class="dlv-mb"><button class="b dlv" onclick="dlvMsgMenu(event,'${q}')" title="Record this message as a delivery"><i class="ti ti-package"></i>Deliver</button>${open?dlvMsgMenuHtml(mid,ds):""}</span>`
+      :dd?`<span class="dlv-mb"><button class="b dlv done" data-dlv-done="1" onclick="event.stopPropagation();dlvTagGo('${dd.id}')" title="${escAttr("Delivered as "+dd.name+" · v"+dv.version+". Show it on the delivery card")}"><i class="ti ti-package"></i>Delivered · v${dv.version}</button></span>`:"";
     const ed=own?`<button class="b ic" onclick="taskStartEdit('${q}')" title="Edit"><i class="ti ti-pencil"></i></button>
       <button class="b ic del" onclick="taskDeleteMsg('${q}')" title="Delete"><i class="ti ti-trash"></i></button>`:"";
     const rpb=rep?`<button class="b ic rep" onclick="taskReplyMsg(event,'${q}')" title="Reply to this message"><i class="ti ti-corner-up-left"></i></button>`:"";
@@ -49171,6 +49178,9 @@ function v38Dress(){
 .dlv-fb.fin .d{color:#1E6B2E;}
 .dlv-fb .go{font-weight:700;text-decoration:underline;cursor:pointer;}
 .dlv-fb a.go{color:var(--text);}   /* V120.22 — the Open link on a linked version */
+/* V120.24 — the Deliver button on a delivered message */
+.cap .b.dlv.done,.cap .b.dlv.done:hover{background:#E2F1E5;color:#1E6B2E;border-radius:999px;padding:0 10px;font-weight:700;}
+.dlv-mb button.done:not(.b){color:#1E6B2E;font-weight:700;opacity:1;cursor:default;}
 /* ══ V120.23 · the delivery card as one list of versions (mockup 15, C1) ══ */
 /* the rail is 48px wider, so Open, Approved and Changes sit in one row with their words; on a narrow window it keeps its old width and the row drops what it must */
 .br-in.dlv{grid-template-columns:minmax(0,1fr) 312px;}
