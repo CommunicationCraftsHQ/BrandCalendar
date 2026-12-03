@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.26 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.27 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.26 Cappadocia";
+const TOOL_VERSION="V120.27 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -63236,6 +63236,51 @@ function svwPage(){ return view==="branding"?"tasks":view==="promotions"?"promot
   let t=null; window.addEventListener("resize",()=>{ clearTimeout(t); t=setTimeout(()=>{ const p=svwPage(); if(p) svwFit(p); },180); });
   /* fonts and late data change what a value needs; fit once more when they land */
   try{ if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ const p=svwPage(); if(p) svwFit(p); }); }catch(e){}
+})();
+</script>
+
+<script>
+/* == V120.27 CAPPADOCIA · AC MGMT › DELIVERIES CAN BE SORTED ==============
+   Chirag, 3 Dec 2026: "need an option here to sort by time (default), brand, Ac Manager, Sent by".
+   The kit's own Sort chip, last on the row as on every other tab. Over several days the days stay
+   in order, newest first, and the sort works inside each day. A Saved view keeps the sort. */
+const ACX_DLSORTS=[["time","Time"],["brand","Brand"],["am","Account manager"],["by","Sent by"]];
+try{ const s=localStorage.getItem("cc-acx-dlsort"); if(ACX_DLSORTS.some(x=>x[0]===s)) ACX.dl.sort=s; }catch(e){}
+function acxDlSort(k){
+  ACX.dl.sort=ACX_DLSORTS.some(x=>x[0]===k)?k:"time";
+  try{ localStorage.setItem("cc-acx-dlsort",ACX.dl.sort); }catch(e){}
+  acRefresh();
+}
+(function(){
+  const g=acxDlGroups;
+  acxDlGroups=function(){
+    const out=g.apply(this,arguments), k=ACX.dl.sort||"time";
+    if(k==="time"||!out||out.length<2) return out;
+    const multi=ACX.win!=="today"&&ACX.win!=="yest";
+    const day=s=>{ const d=new Date(s); return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(); };
+    const key=x=>{
+      if(k==="brand") return String((brands[x.brand_id]||{}).name||"").toLowerCase();
+      if(k==="am"){ const t=acAMsOf(x.brand_id)[0]; return t?String(acxPerson(t.user_id)).toLowerCase():"￿"; }
+      const p=String(acxPerson((x.rows[0]||{}).created_by)||"").toLowerCase(); return p&&p!=="—"?p:"\uffff";
+    };
+    return out.slice().sort((a,b)=>(multi?day(b.last)-day(a.last):0)||key(a).localeCompare(key(b))||String(b.last).localeCompare(String(a.last)));
+  };
+  const ab=acBar;
+  acBar=function(){
+    const r=ab.apply(this,arguments);
+    try{
+      if(AC.tab==="dlv"){ const bar=document.getElementById("ac-bar"), w=bar&&bar.querySelector(".fb-end .acx-win");
+        if(w&&!bar.querySelector(".fb-end [data-sort]")) w.insertAdjacentHTML("afterend",fltSortHtml("accounts",ACX_DLSORTS,ACX.dl.sort||"time","time","acxDlSort")); }
+    }catch(e){}
+    return r;
+  };
+  /* Saved views on Services, Productions and Deliveries keep that tab's own sort */
+  const A=SVA.accounts, now=A.now, put=A.put, keep=A.keep, back=A.back;
+  const own=()=>AC.tab==="dlv"?["dl","time"]:AC.tab==="prod"?["pr","owe"]:AC.tab==="dlb"?["so","name"]:null;
+  A.now=()=>{ const s=now(), o=own(); if(o) s.sort=ACX[o[0]].sort||o[1]; return s; };
+  A.put=s=>{ const o=own(); if(!o) return put(s); const srt=s&&s.sort; put(Object.assign({},s,{sort:null})); if(srt) ACX[o[0]].sort=srt; };
+  A.keep=()=>Object.assign(keep(),{x:{dl:ACX.dl.sort,pr:ACX.pr.sort,so:ACX.so.sort}});
+  A.back=k=>{ back(k); if(k.x){ ACX.dl.sort=k.x.dl; ACX.pr.sort=k.x.pr; ACX.so.sort=k.x.so; } };
 })();
 </script>
 
