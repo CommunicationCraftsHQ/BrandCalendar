@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta name="cc-tool-version" content="V2.1 Salzburg"/>
+<meta name="cc-tool-version" content="V2.2 Salzburg"/>
 <title>Client Centre</title>
 <meta name="theme-color" content="#E4E2DD">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -80,6 +80,9 @@
    the buttons were folded with flex-grow, and a flex item counts its
    whole content for as long as flex-grow is above zero. They now fold
    with a grid column (0fr to 1fr), which shrinks evenly to nothing.
+   V2.2, 3 Dec: Chirag on a client's page: the about card shows only on
+   People; tiles read Work, Contracts, People; and running contracts sit
+   under their own heading, apart from ended ones, which are dimmed.
    PEOPLE AND CONTRACTS ARE DECIDED BY THE DATABASE, not by this file:
    it asks, and the database answers only for roles allowed to read
    them (it refuses the Sales role). No answer, no tab content.
@@ -104,6 +107,7 @@ a{color:inherit;text-decoration:none}
 .dp.on{background:var(--glow)}.dp.on small,.dp.on em{color:#4A4844}
 .dp:active,.go2:active,.bt:active,.rnd:active,.act:active{transform:scale(.97)}
 .g2{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:10px 6px 0}.g2:first-child{padding-top:2px}
+.g2.gap{padding-top:26px}.old{display:flex;flex-direction:column;gap:10px}.old .c2{background:rgba(255,255,255,.55)}.old .c2 b{color:var(--mut)}
 .g2 b{font-size:19px;font-weight:600;letter-spacing:-.01em;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.g2 span{font-size:13px;color:var(--mut);flex:none}
 .c2{display:block;width:100%;text-align:left;background:#fff;border-radius:26px;padding:14px 14px 13px}
 .c2.tap{cursor:pointer}#opened{scroll-margin:16px 0 140px}
@@ -223,7 +227,7 @@ html.kb .qf{bottom:calc(var(--kb,0px) + 8px)}
 var SB_URL='https://qsxldzqdjdplffxqdokd.supabase.co';
 var SB_KEY='sb_publishable_6ng_3jnvQbJUZifYTxmRrw_0yhCZuY9';
 var SHELF=SB_URL+'/functions/v1/shelf';
-var VERSION='V2.1 Salzburg';
+var VERSION='V2.2 Salzburg';
 var GATE_TOOL='proposal_bank', GATE_KEY='page_phone_app';
 var PAGE=1000, MAX_PAGES=20, STEP=40, FIRST_CARDS=14, FIRST_ROWS=24;
 var sb=window.supabase.createClient(SB_URL,SB_KEY);
@@ -597,11 +601,13 @@ function clientPage(){
   if(!c){S.client=null;return cliPage();}
   var list=S.data.docs.filter(function(d){return d.rootId===c.id;}),P=c.people||[],K=c.deals||[],body;
   if(S.ctab==='people')body=P.length?P.map(personHtml).join(''):'<div class="empty">No people listed</div>';
-  else if(S.ctab==='deals')body=K.length?K.map(dealHtml).join(''):'<div class="empty">No contracts listed</div>';
+  else if(S.ctab==='deals'){var run=K.filter(function(k){return k.live;}),end=K.filter(function(k){return!k.live;});
+    body=K.length?(run.length?'<div class="g2"><b>Running</b><span>'+run.length+'</span></div>'+run.map(dealHtml).join(''):'')+
+      (end.length?'<div class="g2 gap"><b>Ended</b><span>'+end.length+'</span></div><div class="old">'+end.map(dealHtml).join('')+'</div>':''):'<div class="empty">No contracts listed</div>';}
   else body=null;
   return'<div class="pg"><div class="hd2"><button class="bk" data-a="client" data-v="" aria-label="Back">'+svg(I.back,20,2.4)+'</button><b>'+esc(c.name)+'</b>'+(c.active?'<span class="chp st"><i></i>Active</span>':'')+'</div>'+offHtml()+
-    stripHtml('ctab',S.ctab,[['work','Work',list.length,'collaterals'],['people','People',P.length,'contacts'],['deals','Contracts',K.length,'signed']])+
-    aboutHtml(c)+'<div id="list">'+(body===null?listWrap(list):'<div class="lst">'+body+'</div>')+'</div></div>';
+    stripHtml('ctab',S.ctab,[['work','Work',list.length,'collaterals'],['deals','Contracts',K.length,'signed'],['people','People',P.length,'contacts']])+
+    (S.ctab==='people'?aboutHtml(c):'')+'<div id="list">'+(body===null?listWrap(list):'<div class="lst">'+body+'</div>')+'</div></div>';
 }
 function manPage(){
   var u=S.user||{},kept=Object.keys(S.kept).length,when=S.savedAt?new Date(S.savedAt).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'Not yet';
