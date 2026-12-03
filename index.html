@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.27 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.28 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.27 Cappadocia";
+const TOOL_VERSION="V120.28 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -63189,13 +63189,16 @@ function svwFit(page){
     svwCss(page,"");                                    /* measure against the page's own grid, not the last fit */
     const all=[...box.querySelectorAll(C.rows)].filter(r=>r.offsetParent!==null);
     const hd=all.find(r=>r.matches(".brl-hd,.prhd,.acx-r.hd"))||all[0]; if(!hd) return;
-    const items=r=>[...r.children].map((c,i)=>{ const s=getComputedStyle(c); return s.display==="none"?null:{c,o:parseInt(s.order,10)||0,i}; }).filter(Boolean).sort((a,b)=>a.o-b.o||a.i-b.i).map(x=>x.c);
+    /* V120.28 — a cell that floats over the row (the drag grip on Tasks under Custom sort) is not a column */
+    const items=r=>[...r.children].map((c,i)=>{ const s=getComputedStyle(c); return (s.display==="none"||s.position==="absolute"||s.position==="fixed")?null:{c,o:parseInt(s.order,10)||0,i}; }).filter(Boolean).sort((a,b)=>a.o-b.o||a.i-b.i).map(x=>x.c);
     const H=items(hd), N=H.length, keys=C.keys(), L=N-1-keys.length;
     if(N<3||L<1) return;
     const hs=getComputedStyle(hd), orig=svwTracks(hs.gridTemplateColumns).map(x=>parseFloat(x)||0);
     if(orig.length!==N) return;
     const nc=new Set(svNcNow(page)), keyOf=j=>(j>=L&&j<N-1)?keys[j-L]:null;
     const good=[]; all.forEach(r=>{ const it=items(r); if(it.length===N) good.push(it); });
+    /* V120.28 — never size the columns from the heading alone: if the rows could not be read, the page keeps its own widths */
+    if(all.length>1&&good.length<2) return;
     good.forEach(it=>it.forEach((c,j)=>c.classList.toggle("sv-nc",nc.has(keyOf(j)))));
     /* which columns hold text that is built to be cut */
     const text=new Array(N).fill(false);
