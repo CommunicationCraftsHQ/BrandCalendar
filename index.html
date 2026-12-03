@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.25 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.26 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.25 Cappadocia";
+const TOOL_VERSION="V120.26 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -63102,6 +63102,141 @@ document.addEventListener("click",e=>{
   const p=svxPage(); if(!p) return;
   if(SVX.menu&&!(e.target.closest&&e.target.closest(".mdb-menu"))){ SVX.menu=null; svSide(p); }
 });
+</script>
+
+<style id="v12026-css">
+/* == V120.26 CAPPADOCIA · COLUMN WIDTHS AND "NEVER CUT" ==
+   Chirag, 3 Dec 2026 (mockups "01–04 - Calendar column widths", 04 approved). */
+.bpanel .brk-ioh.sv-h2{display:flex;align-items:center;justify-content:flex-start;padding-right:10px;}
+.bpanel .brk-ioh.sv-h2 .sv-nch{margin-left:auto;width:74px;text-align:center;white-space:nowrap;color:var(--text);letter-spacing:.08em;}
+.bpanel .brow .bnm{flex:1 1 auto;min-width:0;}
+.bpanel .brow .sv-sw{flex:none;width:28px;height:16px;border-radius:999px;background:#D9D5CC;position:relative;margin:0 23px;cursor:pointer;transition:background 140ms;}
+.bpanel .brow .sv-sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform 140ms;}
+.bpanel .brow .sv-sw.on{background:#0D0D0D;}
+.bpanel .brow .sv-sw.on::after{transform:translateX(12px);}
+.bpanel .brow.brk-lock .sv-sw{visibility:hidden;}
+/* measuring: every column at the width its content asks for */
+@media(min-width:769px){
+  .svw-m .brl-hd,.svw-m .brl-tr,.svw-m .acx-r,.svw-m .prhd,.svw-m .prrow{grid-template-columns:repeat(40,max-content)!important;}
+  .sv-nc .dvbox .n{max-width:none;}
+}
+</style>
+<script>
+/* == V120.26 CAPPADOCIA · COLUMN WIDTHS AND "NEVER CUT" =================
+   Chirag, 3 Dec 2026, on Ac Mgmt Deliveries: "some columns are getting truncated ... and there is
+   some column which is far more space than what it needs. How can we solve this problem permanently
+   across all listing pages?" and "can I choose which columns I do not want to get truncated".
+
+   THE RULE (the suite's table column standard, brought to the Calendar's lists): a column is as wide
+   as its longest value ON SCREEN and no wider. Spare space stays empty before the row's last cell.
+   When the page is too narrow, text columns give way first; the ones switched to "Never cut", and the
+   row's own name, give way last; dates, figures, pills and bars keep their width.
+
+   HOW: after a list is drawn, its rows are measured once with every column at the width its content
+   asks for, and one grid is written for all of them. Nothing in the lists' own code is changed.
+   Desktop widths only; the phone layouts are left alone. */
+const SVN_LS="cc-colfull";
+let SVN=(()=>{ try{ return JSON.parse(localStorage.getItem(SVN_LS)||"{}")||{}; }catch(e){ return {}; } })();
+function svNcNow(page){ const d=svDef(page); return (SVN[svKey(page)]||[]).filter(k=>d.includes(k)); }
+function svNcSet(page,keys){
+  const k=svKey(page), d=svDef(page), v=(keys||[]).filter(x=>d.includes(x));
+  if(v.length) SVN[k]=v; else delete SVN[k];
+  try{ localStorage.setItem(SVN_LS,JSON.stringify(SVN)); }catch(e){}
+}
+function svNc(page,k){
+  const now=svNcNow(page), i=now.indexOf(k);
+  if(i>-1) now.splice(i,1); else now.push(k);
+  svNcSet(page,now); svwFit(page); svFill(page); svSide(page);
+}
+/* the Columns list: Reset where "Columns" was, Never cut over its switches (mockup 04) */
+svFill=function(page){
+  const c=svCols(page), el=document.getElementById(c.panel); if(!el) return;
+  const nc=svNcNow(page);
+  el.innerHTML=`<div class="brk-ioh sv-h2"><span class="sv-rs" data-sv-reset onclick="event.stopPropagation();svReset('${page}')">Reset</span><span class="sv-nch">Never cut</span></div>
+    <div class="brow brk-lock"><span class="sv-grip"><i class="ti ti-grip-vertical"></i></span><span class="brk-bx on"><i class="ti ti-lock"></i></span><span class="bnm">${c.lock}</span><span class="sv-sw"></span></div>`+
+    c.list.map(([k,l,on])=>`<div class="brow" data-svk="${k}" draggable="true" onclick="svFlip('${page}','${k}')"
+      ondragstart="svDS(event,'${page}','${k}')" ondragover="svDO(event,'${k}')" ondragleave="this.classList.remove('sv-over')" ondrop="svDP(event,'${page}','${k}')" ondragend="svDE()">
+      <span class="sv-grip" title="Drag to change the order"><i class="ti ti-grip-vertical"></i></span><span class="brk-bx${on?" on":""}">${on?"✓":""}</span><span class="bnm">${escHtml(l)}</span>
+      <span class="sv-sw${nc.includes(k)?" on":""}" data-sv-nc="${k}" role="switch" aria-checked="${nc.includes(k)}" title="Never cut" onclick="event.stopPropagation();svNc('${page}','${k}')"></span></div>`).join("");
+};
+(function(){
+  const rs=svReset; svReset=function(page){ svNcSet(page,[]); return rs.apply(this,arguments); };
+  /* a Saved view keeps the Never cut choices with the rest of the columns */
+  const cn=svColsNow; svColsNow=function(page){ const c=cn.apply(this,arguments); const f=svNcNow(page).slice().sort(); if(f.length) c.full=f; return c; };
+  const cs=svColsSet; svColsSet=function(page,c){ if(c) svNcSet(page,c.full||[]); return cs.apply(this,arguments); };
+  const ce=svColsEq; svColsEq=function(a,b){ const f=c=>((c&&c.full)||[]).slice().sort().join("|"); return f(a)===f(b)&&ce.apply(this,arguments); };
+})();
+/* ── the measuring pass ────────────────────────────────────────────── */
+const SVW={
+  tasks:{box:()=>document.querySelector("#main .brl.svwt"),rows:".brl-hd,.brl-tr",keys:()=>{ const H=brHideNow(); return BRK_COLS.map(c=>c[0]).filter(k=>!H.has(k)); },keep:{ms:120}},
+  promotions:{box:()=>view==="promotions"?document.querySelector("#main .prlist"):null,rows:".prhd,.prrow",keys:()=>prVisibleCols().filter(c=>c.label).map(c=>c.k),keep:{prog:160}},
+  numbers:{box:()=>view==="numbers"?document.querySelector("#main .prlist"):null,rows:".prhd,.prrow",keys:()=>ns2Cols().map(c=>c.k),keep:{watch:130}},
+  accounts:{box:()=>document.querySelector("#ac-list .acx-list")||document.querySelector("#ac-list .brl.acl"),rows:".brl-hd,.brl-tr,.acx-r",keys:()=>acColsNow().map(c=>c[0]).filter(k=>!AC_HIDE.has(k)),keep:{adopt:120,pr_mo:380}},
+  trash:{box:()=>document.querySelector("#tr-list .brl.trl"),rows:".brl-hd,.brl-tr",keys:()=>TR_COLS.map(c=>c[0]).filter(k=>!TR_HIDE.has(k)),keep:{}}
+};
+function svwCss(page,css){
+  let el=document.getElementById("svw-css-"+page);
+  if(!el){ el=document.createElement("style"); el.id="svw-css-"+page; document.head.appendChild(el); }
+  if(el.textContent!==css) el.textContent=css;
+}
+function svwTracks(s){ const out=[]; let d=0, cur=""; for(const ch of String(s||"")){ if(ch==="(") d++; if(ch===")") d--; if(ch===" "&&d===0){ if(cur) out.push(cur); cur=""; } else cur+=ch; } if(cur) out.push(cur); return out; }
+function svwFit(page){
+  const C=SVW[page]; if(!C) return;
+  try{
+    if(window.innerWidth<769||(typeof mfNarrow==="function"&&mfNarrow())){ svwCss(page,""); return; }
+    const box=C.box(); if(!box){ svwCss(page,""); return; }
+    const cls="svw-"+page; box.classList.add(cls);
+    svwCss(page,"");                                    /* measure against the page's own grid, not the last fit */
+    const all=[...box.querySelectorAll(C.rows)].filter(r=>r.offsetParent!==null);
+    const hd=all.find(r=>r.matches(".brl-hd,.prhd,.acx-r.hd"))||all[0]; if(!hd) return;
+    const items=r=>[...r.children].map((c,i)=>{ const s=getComputedStyle(c); return s.display==="none"?null:{c,o:parseInt(s.order,10)||0,i}; }).filter(Boolean).sort((a,b)=>a.o-b.o||a.i-b.i).map(x=>x.c);
+    const H=items(hd), N=H.length, keys=C.keys(), L=N-1-keys.length;
+    if(N<3||L<1) return;
+    const hs=getComputedStyle(hd), orig=svwTracks(hs.gridTemplateColumns).map(x=>parseFloat(x)||0);
+    if(orig.length!==N) return;
+    const nc=new Set(svNcNow(page)), keyOf=j=>(j>=L&&j<N-1)?keys[j-L]:null;
+    const good=[]; all.forEach(r=>{ const it=items(r); if(it.length===N) good.push(it); });
+    good.forEach(it=>it.forEach((c,j)=>c.classList.toggle("sv-nc",nc.has(keyOf(j)))));
+    /* which columns hold text that is built to be cut */
+    const text=new Array(N).fill(false);
+    good.slice(0,8).forEach(it=>it.forEach((c,j)=>{ if(text[j]) return;
+      if(getComputedStyle(c).textOverflow==="ellipsis"){ text[j]=true; return; }
+      const inner=c.querySelectorAll("*"); for(let n=0;n<inner.length&&n<12;n++){ if(getComputedStyle(inner[n]).textOverflow==="ellipsis"){ text[j]=true; break; } } }));
+    box.classList.add("svw-m");
+    const w=new Array(N).fill(0), hw=new Array(N).fill(0);
+    good.forEach(it=>it.forEach((c,j)=>{ const x=Math.ceil(c.getBoundingClientRect().width); if(x>w[j]) w[j]=x; }));
+    H.forEach((c,j)=>{ hw[j]=Math.ceil(c.getBoundingClientRect().width); });
+    box.classList.remove("svw-m");
+    const gap=parseFloat(hs.columnGap)||0, avail=hd.clientWidth-(parseFloat(hs.paddingLeft)||0)-(parseFloat(hs.paddingRight)||0)-gap*(N-1);
+    const pad=Math.max(2,16-gap);                       /* air between columns where the list's own gap is small */
+    const W=w.map((x,j)=>{ const k=keyOf(j);
+      if(x<6||j<L-1) return Math.round(orig[j]);                /* a bar or a spacer with nothing in it keeps its own width */
+      if(k&&C.keep[k]) return Math.max(x+pad,C.keep[k]);
+      return x+pad; });
+    let over=W.reduce((a,b)=>a+b,0)-avail;
+    const shrink=(tier,min)=>{ if(over<=0) return;
+      const fl=j=>Math.min(W[j],min||Math.max(hw[j]+2,72)), room=tier.reduce((a,j)=>a+(W[j]-fl(j)),0); if(room<=0) return;
+      const take=Math.min(over,room); tier.forEach(j=>{ W[j]-=Math.floor(take*(W[j]-fl(j))/room); }); over-=take; };
+    const idx=[...Array(N-1).keys()];
+    shrink(idx.filter(j=>text[j]&&j>=L&&!nc.has(keyOf(j))));      /* text columns first */
+    shrink(idx.filter(j=>text[j]&&(j<L||nc.has(keyOf(j)))));      /* the name and the Never cut columns last */
+    shrink(idx.filter(j=>j>=L&&C.keep[keyOf(j)]),64);              /* a very narrow window: the bars give way */
+    shrink(idx.filter(j=>text[j]),44);                             /* then text down to a stub */
+    const tpl=W.slice(0,N-1).map(x=>x+"px").join(" ")+" minmax("+W[N-1]+"px,1fr)";
+    const sel=C.rows.split(",").map(s=>"."+cls+" "+s.trim()).join(",");
+    svwCss(page,`@media(min-width:769px){${sel}{grid-template-columns:${tpl}!important;}${C.rows.split(",").map(s=>"."+cls+" "+s.trim()+">:last-child").join(",")}{justify-self:end;}}`);
+  }catch(e){}
+}
+function svwPage(){ return view==="branding"?"tasks":view==="promotions"?"promotions":view==="numbers"?"numbers":view==="accounts"?"accounts":view==="trash"?"trash":null; }
+(function(){
+  const bc=brColsClass; brColsClass=function(){ return bc.apply(this,arguments)+" svwt"; };
+  const br=render; render=function(){ const out=br.apply(this,arguments); try{ const p=svwPage(); if(p==="tasks"||p==="promotions"||p==="numbers") svwFit(p); }catch(e){} return out; };
+  const al=acList; acList=function(){ const r=al.apply(this,arguments); svwFit("accounts"); return r; };
+  const tl=trList; trList=function(){ const r=tl.apply(this,arguments); svwFit("trash"); return r; };
+  let t=null; window.addEventListener("resize",()=>{ clearTimeout(t); t=setTimeout(()=>{ const p=svwPage(); if(p) svwFit(p); },180); });
+  /* fonts and late data change what a value needs; fit once more when they land */
+  try{ if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ const p=svwPage(); if(p) svwFit(p); }); }catch(e){}
+})();
 </script>
 
 </body>
