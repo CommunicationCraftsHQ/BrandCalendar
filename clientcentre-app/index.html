@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="cc-tool-version" content="V1.3 Salzburg"/>
+<meta name="cc-tool-version" content="V1.4 Salzburg"/>
 <title>Client Centre</title>
 <meta name="theme-color" content="#DCEBE3">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -30,6 +30,10 @@
    V1.3, 3 Dec: the collateral list is broken down by brand (a heading
    per brand, its work beneath) and has a Sort button: group by brand
    or not, and four orders. The choice is remembered on the device.
+   V1.4, 3 Dec: the card is three rows (title, then two rows of pills) so
+   a collateral can be told apart before it is opened: format, type,
+   service, year, execution style, purpose, language, length. The
+   format pill is a button: it opens the collateral straight away.
    PEOPLE AND CONTRACTS ARE DECIDED BY THE DATABASE, not by this file:
    it asks, and the database answers only for roles allowed to read
    them (it refuses the Sales role). No answer, no tab content.
@@ -111,6 +115,11 @@ input,select{font:inherit;color:inherit}
 .sel{position:relative;height:44px;border-radius:14px;background:#E7F0EA}
 .sel select{appearance:none;-webkit-appearance:none;width:100%;height:100%;border:0;background:none;outline:0;padding:0 38px 0 14px;font-size:16px;border-radius:14px;text-overflow:ellipsis}
 .sel svg{position:absolute;right:12px;top:13px;color:var(--mut);pointer-events:none}
+.card.tap{cursor:pointer}.ctr{display:flex;align-items:center;gap:8px}.ctr .ct{flex:1;min-width:0}.kp{color:#2F6B45;flex:none;display:grid}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:66px;overflow:hidden}.tags.all{max-height:none}
+.pl.s{background:#FBF4E4;color:#8A5A12}
+.pl.go{background:var(--g);color:var(--ink);border:1.5px solid var(--gd);box-shadow:0 2px 0 var(--gd);height:28px;margin-bottom:2px;font-weight:700;cursor:pointer}
+.pl.go:active{transform:translateY(2px);box-shadow:none}.pl.go[disabled]{opacity:.45}
 .hb{display:flex;gap:10px;flex:none}
 .gh{display:flex;align-items:center;gap:9px;padding:10px 6px 0}.gh:first-child{padding-top:2px}
 .gh b{flex:1;min-width:0;font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -150,7 +159,7 @@ input,select{font:inherit;color:inherit}
 var SB_URL='https://qsxldzqdjdplffxqdokd.supabase.co';
 var SB_KEY='sb_publishable_6ng_3jnvQbJUZifYTxmRrw_0yhCZuY9';
 var SHELF=SB_URL+'/functions/v1/shelf';
-var VERSION='V1.3 Salzburg';
+var VERSION='V1.4 Salzburg';
 var GATE_TOOL='proposal_bank', GATE_KEY='page_phone_app';
 var PAGE=1000, MAX_PAGES=20, STEP=40;
 var sb=window.supabase.createClient(SB_URL,SB_KEY);
@@ -210,7 +219,7 @@ async function readAll(make){
     if(!r.data||r.data.length<PAGE)return{data:out,error:null};
   }
 }
-var DOC_COLS='id,name,kind,doc_type,video_type,website_type,year,brand_id,services,item_id';
+var DOC_COLS='id,name,kind,doc_type,fmt,video_type,website_type,website_style,execution_style,purpose,language,duration_seconds,year,brand_id,services,item_id';
 async function fetchFresh(){
   var rs=await Promise.all([
     readAll(function(){return sb.from('pf_documents').select(DOC_COLS).is('deleted_at',null).order('id');}),
@@ -254,8 +263,9 @@ function build(raw){
     var indX=(b&&bInd[b.id]?bInd[b.id]:(root&&bInd[root.id]?bInd[root.id]:[])).slice().sort(function(a,c){return(c.p-a.p)||a.l.localeCompare(c.l);});
     var inds=indX.map(function(x){return x.l;});
     var o={id:d.id,name:d.name||'Untitled',kind:kind,sub:sub,year:d.year||0,brand:b?b.name:'',brandId:b?b.id:'',rootId:root?root.id:'',
+      fmt:d.fmt||KIND_LABEL[kind],exec:d.execution_style||d.website_style||'',purpose:d.purpose||'',lang:d.language||'',secs:Number(d.duration_seconds)||0,
       services:Array.isArray(d.services)?d.services.filter(Boolean):[],inds:inds,indIds:indX.map(function(x){return x.i;}),item:d.item_id||'',url:link[d.id]||''};
-    o.hay=(o.name+' '+o.brand+' '+o.sub+' '+(root?root.name:'')+' '+o.year).toLowerCase();
+    o.hay=(o.name+' '+o.brand+' '+o.sub+' '+(root?root.name:'')+' '+o.year+' '+o.fmt+' '+o.exec+' '+o.purpose+' '+o.lang+' '+o.services.join(' ')).toLowerCase();
     if(root)work[root.id]=(work[root.id]||0)+1;
     o.services.forEach(function(s){svc[s]=1;}); if(o.year)yrs[o.year]=1; inds.forEach(function(s){indSet[s]=1;}); if(o.brand)brandSet[o.brandId]=o.brand;
     return o;
@@ -327,18 +337,30 @@ function navHtml(){var t=[['col','Collaterals','folder'],['cli','Clients','build
   return'<nav class="nav"><div>'+t.map(function(x){return'<button class="nt'+(S.tab===x[0]?' on':'')+'" data-a="tab" data-v="'+x[0]+'">'+svg(I[x[2]],24,1.8)+x[1]+'</button>';}).join('')+'</div></nav>';}
 function offHtml(){return S.offline?'<span class="off">'+svg(I.wifi,16,2.2)+'Offline</span>':'';}
 function qHtml(id,ph,v){return'<label class="q">'+svg(I.search,19,2)+'<input id="'+id+'" type="search" enterkeyhint="search" autocomplete="off" placeholder="'+esc(ph)+'" value="'+esc(v)+'">'+(v?'<button data-a="clearq" data-v="'+id+'" aria-label="Clear">'+svg(I.x,18,2.2)+'</button>':'')+'</label>';}
+function dur(s){if(!s)return'';var m=Math.floor(s/60),x=Math.round(s%60);return m+':'+(x<10?'0':'')+x;}
+/* the pills that tell one collateral from another. The first is a button:
+   it opens the collateral without opening the card. */
+function tagsHtml(d,all){
+  var way=d.item||d.url,ic=d.kind==='video'?I.video:(d.kind==='website'?I.web:I.doc),t=dur(d.secs);
+  return'<div class="tags'+(all?' all':'')+'">'+
+    '<button class="pl go" data-a="go" data-v="'+esc(d.id)+'"'+(way?'':' disabled')+' aria-label="Open '+esc(d.fmt)+'">'+svg(ic,15,2.2)+esc(d.fmt)+svg(I.ext,13,2.6)+'</button>'+
+    (S.group==='brand'&&!all?'':'<span class="pl">'+esc(d.brand||'No brand')+'</span>')+
+    (d.sub&&d.sub!==d.fmt?'<span class="pl b">'+esc(d.sub)+'</span>':'')+
+    (d.year?'<span class="pl y">'+d.year+'</span>':'')+
+    d.services.map(function(s){return'<span class="pl s">'+esc(s)+'</span>';}).join('')+
+    (d.exec?'<span class="pl">'+esc(d.exec)+'</span>':'')+(d.purpose?'<span class="pl">'+esc(d.purpose)+'</span>':'')+
+    (d.lang?'<span class="pl">'+esc(d.lang)+'</span>':'')+(t?'<span class="pl">'+t+'</span>':'')+'</div>';
+}
 function cardHtml(d){
   if(S.open===d.id)return openHtml(d);
-  return'<button class="card" data-a="open" data-v="'+esc(d.id)+'"><div class="ct">'+esc(d.name)+'</div><div class="pills">'+
-    (S.group==='brand'?'':'<span class="pl">'+esc(d.brand||'No brand')+'</span>')+'<span class="pl b">'+esc(d.sub)+'</span>'+(d.year?'<span class="pl y">'+d.year+'</span>':'')+
-    (S.kept[d.id]?'<span class="pl gr">'+svg(I.pin,15,2)+'</span>':'')+'</div></button>';
+  return'<div class="card tap" role="button" tabindex="0" data-a="open" data-v="'+esc(d.id)+'"><div class="ctr"><div class="ct">'+esc(d.name)+'</div>'+
+    (S.kept[d.id]?'<span class="kp">'+svg(I.pin,16,2.2)+'</span>':'')+'</div>'+tagsHtml(d,false)+'</div>';
 }
 function openHtml(d){
   var way=d.item||d.url, ic=d.kind==='video'?I.play:(d.kind==='website'?I.web:I.doc);
   return'<div class="card open" id="opened"><div class="tbx"><div class="tb">'+esc(d.name)+'</div><button class="rb lt" data-a="open" data-v="" aria-label="Close">'+svg(I.up,22,2.6)+'</button></div>'+
-    '<div class="pills"><span class="pl">'+esc(d.brand||'No brand')+'</span><span class="pl b">'+esc(d.sub)+'</span>'+(d.year?'<span class="pl y">'+d.year+'</span>':'')+'</div>'+
+    tagsHtml(d,true)+
     '<button class="pv" data-a="go" data-v="'+esc(d.id)+'"'+(way?'':' disabled')+' aria-label="Open"><span>'+svg(ic,24,2)+'</span></button>'+
-    (d.services.length?'<div class="kv"><span>Service</span><b>'+esc(d.services.join(', '))+'</b></div>':'')+
     (d.inds.length?'<div class="kv"><span>Industry</span><b>'+esc(d.inds.slice(0,2).join(', '))+'</b></div>':'')+
     '<div class="acts"><button class="bt g" data-a="go" data-v="'+esc(d.id)+'"'+(way?'':' disabled')+'>'+svg(I.ext,19,2.2)+'Open</button>'+
     '<button class="bt c" data-a="share" data-v="'+esc(d.id)+'"'+(d.url?'':' disabled')+'>'+svg(I.share,19,2.2)+'Share</button>'+
@@ -612,6 +634,7 @@ document.addEventListener('click',function(ev){
   else if(a==='ms'){sb.auth.signInWithOAuth({provider:'azure',options:{scopes:'email openid profile',redirectTo:location.origin+location.pathname}}).then(function(r){if(r.error)signInScreen(r.error.message||'Microsoft could not be reached');});}
   else if(a==='pwshow'){var f=document.getElementById('pw');if(f)f.style.display='block';b.style.display='none';}
 });
+document.addEventListener('keydown',function(ev){if((ev.key==='Enter'||ev.key===' ')&&ev.target.classList&&ev.target.classList.contains('tap')){ev.preventDefault();ev.target.click();}});
 document.addEventListener('input',function(ev){
   var t=ev.target;
   if(t.id==='cq'){S.cq=t.value;S.shown=STEP;S.open=null;drawList();}
