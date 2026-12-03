@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="cc-tool-version" content="V1.4 Salzburg"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="cc-tool-version" content="V1.5 Salzburg"/>
 <title>Client Centre</title>
 <meta name="theme-color" content="#DCEBE3">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -34,6 +34,10 @@
    a collateral can be told apart before it is opened: format, type,
    service, year, execution style, purpose, language, length. The
    format pill is a button: it opens the collateral straight away.
+   V1.5, 3 Dec: Chirag's idea. The page title is gone; the bottom bar's
+   lit tab grows wide and carries that page's buttons (Search, Sort,
+   Filter), so they sit by the thumb. The other tabs are icons. Search
+   opens a field just above the bar, already focused.
    PEOPLE AND CONTRACTS ARE DECIDED BY THE DATABASE, not by this file:
    it asks, and the database answers only for roles allowed to read
    them (it refuses the Sales role). No answer, no tab content.
@@ -47,7 +51,7 @@ body{margin:0;font-family:Outfit,Inter,-apple-system,"Segoe UI",Roboto,sans-seri
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
 input,select{font:inherit;color:inherit}
 #app{max-width:520px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
-.pg{flex:1;padding:calc(26px + var(--safe-t)) 20px calc(104px + var(--safe-b));display:flex;flex-direction:column;gap:12px}
+.pg{flex:1;padding:calc(22px + var(--safe-t)) 20px calc(104px + var(--safe-b));display:flex;flex-direction:column;gap:12px}
 .pg>*{flex:none}
 .hd{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
 .hd b{font-size:36px;font-weight:700;letter-spacing:-.02em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -146,6 +150,20 @@ input,select{font:inherit;color:inherit}
 .center h1{font-size:34px;margin:0;letter-spacing:-.02em}.center p{margin:0;color:var(--mut);font-size:16px}
 .lnk{color:var(--mut);font-size:14.5px;text-decoration:underline;align-self:flex-start}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(110px + var(--safe-b));z-index:40;background:#2A3731;color:#fff;border-radius:16px;padding:10px 16px;font-size:14.5px;max-width:86vw;text-align:center}
+/* V1.5: the bar carries the page's buttons */
+.nav>div{display:flex;align-items:center;gap:4px}
+.nw{flex:1;min-width:0;height:64px;border-radius:22px;background:#fff;box-shadow:0 4px 0 var(--edge);display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 10px 0 6px}
+.nl{display:flex;align-items:center;gap:9px;height:64px;padding:0 10px;font-size:16px;font-weight:700;color:#0D0D0D;flex:none}
+.nl svg{flex:none}.nl i{font-style:normal}
+.nbx{display:flex;gap:10px;flex:none}.nw .rb{width:42px;height:42px}
+.nw.tight{padding:0 8px 0 2px;gap:2px}.nw.tight .nl{flex-direction:column;justify-content:center;gap:4px;font-size:12px;padding:0 4px}
+.nw.tight .nbx{gap:6px}.nw.tight .rb{width:40px;height:40px}
+.ni{width:46px;height:64px;border-radius:20px;display:grid;place-items:center;color:var(--mut);flex:none}
+.qf{position:fixed;left:0;right:0;bottom:calc(96px + var(--safe-b));z-index:21;display:flex;justify-content:center;padding:0 12px;pointer-events:none}
+html.kb .qf{bottom:calc(var(--kb,0px) + 8px)}
+.qf .q{pointer-events:auto;width:100%;max-width:496px;background:#fff;height:50px;box-shadow:0 4px 0 var(--edge),0 10px 24px rgba(42,55,49,.18);border-color:var(--gd)}
+.pg>.off{margin-top:0}
+.q input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
 @media (prefers-reduced-motion:no-preference){.card,.tile,.bt,.rb{transition:transform .08s ease}}
 </style>
 </head>
@@ -159,7 +177,7 @@ input,select{font:inherit;color:inherit}
 var SB_URL='https://qsxldzqdjdplffxqdokd.supabase.co';
 var SB_KEY='sb_publishable_6ng_3jnvQbJUZifYTxmRrw_0yhCZuY9';
 var SHELF=SB_URL+'/functions/v1/shelf';
-var VERSION='V1.4 Salzburg';
+var VERSION='V1.5 Salzburg';
 var GATE_TOOL='proposal_bank', GATE_KEY='page_phone_app';
 var PAGE=1000, MAX_PAGES=20, STEP=40;
 var sb=window.supabase.createClient(SB_URL,SB_KEY);
@@ -167,7 +185,7 @@ var $app=document.getElementById('app');
 
 function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
 /* ── state ─────────────────────────────────────────────────────────── */
-var S={user:null,tab:'col',data:null,savedAt:0,offline:false,kept:{},
+var S={user:null,tab:'col',qopen:false,data:null,savedAt:0,offline:false,kept:{},
   cq:'',ckind:'',f:{kinds:{},service:'',year:'',inds:{},brand:'',kept:false},indSheet:false,sortSheet:false,group:lsGet('cc-cca-group')||'brand',sort:lsGet('cc-cca-sort')||'new',
   open:null,shown:STEP,clq:'',clf:'',client:null,ctab:'work',sheet:false,busy:false};
 
@@ -333,10 +351,21 @@ function matchDocs(f,q,kind){
 }
 
 /* ── pieces of screen ──────────────────────────────────────────────── */
-function navHtml(){var t=[['col','Collaterals','folder'],['cli','Clients','build'],['man','Manage','gear']];
-  return'<nav class="nav"><div>'+t.map(function(x){return'<button class="nt'+(S.tab===x[0]?' on':'')+'" data-a="tab" data-v="'+x[0]+'">'+svg(I[x[2]],24,1.8)+x[1]+'</button>';}).join('')+'</div></nav>';}
+/* which search box belongs to the page on screen ('' = none) */
+function qKey(){return S.tab==='col'?'cq':(S.tab==='cli'&&!S.client?'clq':'');}
+function navHtml(){var t=[['col','Collaterals','folder'],['cli','Clients','build'],['man','Manage','gear']],nf=nFilters(),qk=qKey(),qv=qk==='cq'?S.cq:S.clq,h='';
+  t.forEach(function(x){
+    if(S.tab!==x[0]){h+='<button class="ni" data-a="tab" data-v="'+x[0]+'" aria-label="'+x[1]+'">'+svg(I[x[2]],24,1.8)+'</button>';return;}
+    var b=qk?'<button class="rb '+(S.qopen||qv?'lt':'wh')+'" id="qbtn" data-a="qopen" aria-label="Search">'+svg(I.search,20,2.2)+'</button>':'';
+    if(x[0]==='col')b+='<button class="rb wh" data-a="sortopen" aria-label="Sort">'+svg(I.sort,20,2.2)+'</button><button class="rb" data-a="sheet" aria-label="Filter">'+svg(I.filter,21,2.4)+(nf?'<em>'+nf+'</em>':'')+'</button>';
+    h+='<div class="nw'+(x[0]==='col'?' tight':'')+'"><button class="nl" data-a="tab" data-v="'+x[0]+'">'+svg(I[x[2]],24,1.8)+'<i>'+x[1]+'</i></button>'+(b?'<span class="nbx">'+b+'</span>':'')+'</div>';
+  });
+  return'<nav class="nav"><div>'+h+'</div></nav>'+(S.qopen&&qk?'<div class="qf">'+qHtml(qk,qk==='cq'?'Search collaterals':'Search clients',qv,true)+'</div>':'');}
+/* hide the search field without redrawing the page (a redraw under a moving finger stops the scroll) */
+function closeQ(){if(!S.qopen)return;S.qopen=false;var f=document.querySelector('.qf'),b=document.getElementById('qbtn'),k=qKey(),v=k==='cq'?S.cq:S.clq;
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();if(f)f.remove();if(b)b.className='rb '+(v?'lt':'wh');}
 function offHtml(){return S.offline?'<span class="off">'+svg(I.wifi,16,2.2)+'Offline</span>':'';}
-function qHtml(id,ph,v){return'<label class="q">'+svg(I.search,19,2)+'<input id="'+id+'" type="search" enterkeyhint="search" autocomplete="off" placeholder="'+esc(ph)+'" value="'+esc(v)+'">'+(v?'<button data-a="clearq" data-v="'+id+'" aria-label="Clear">'+svg(I.x,18,2.2)+'</button>':'')+'</label>';}
+function qHtml(id,ph,v,always){return'<label class="q">'+svg(I.search,19,2)+'<input id="'+id+'" type="search" enterkeyhint="search" autocomplete="off" placeholder="'+esc(ph)+'" value="'+esc(v)+'">'+(v||always?'<button data-a="clearq" data-v="'+id+'" aria-label="Clear">'+svg(I.x,18,2.2)+'</button>':'')+'</label>';}
 function dur(s){if(!s)return'';var m=Math.floor(s/60),x=Math.round(s%60);return m+':'+(x<10?'0':'')+x;}
 /* the pills that tell one collateral from another. The first is a button:
    it opens the collateral without opening the card. */
@@ -410,10 +439,10 @@ function sortSheetHtml(){
 }
 function colPage(){
   var D=S.data,list=matchDocs(S.f,S.cq,S.ckind),nf=nFilters();
-  return'<div class="pg"><div class="hd"><b>Collaterals</b><span class="hb"><button class="rb wh" data-a="sortopen" aria-label="Sort">'+svg(I.sort,21,2.2)+'</button><button class="rb" data-a="sheet" aria-label="Filter">'+svg(I.filter,22,2.4)+(nf?'<em>'+nf+'</em>':'')+'</button></span></div>'+offHtml()+
+  return'<div class="pg">'+offHtml()+
     '<div class="tiles">'+[['','All',D.docs.length],['video','Videos',D.kc.video],['website','Websites',D.kc.website]].map(function(t){
       return'<button class="tile'+(S.ckind===t[0]?' on':'')+'" data-a="ckind" data-v="'+t[0]+'"><b>'+num(t[2])+'</b><small>'+t[1]+'</small></button>';}).join('')+'</div>'+
-    qHtml('cq','Search collaterals',S.cq)+'<div id="list">'+listWrap(list)+'</div></div>';
+    '<div id="list">'+listWrap(list)+'</div></div>';
 }
 function listWrap(list){return'<div style="display:flex;flex-direction:column;gap:12px">'+listHtml(list)+'</div>';}
 function cliRows(){
@@ -431,10 +460,10 @@ function cliRows(){
 }
 function cliPage(){
   var C=S.data.clients,act=0,wk=0;C.forEach(function(c){if(c.active)act++;if(c.work)wk++;});
-  return'<div class="pg"><div class="hd"><b>Clients</b></div>'+offHtml()+
+  return'<div class="pg">'+offHtml()+
     '<div class="tiles">'+[['','Clients',C.length],['active','Active',act],['work','With work',wk]].map(function(t){
       return'<button class="tile'+(S.clf===t[0]?' on':'')+'" data-a="clf" data-v="'+t[0]+'"><b>'+num(t[2])+'</b><small>'+t[1]+'</small></button>';}).join('')+'</div>'+
-    qHtml('clq','Search clients',S.clq)+'<div class="cols"><span>Work</span><span>Brands</span><span>Active</span></div>'+
+    '<div class="cols"><span>Work</span><span>Brands</span><span>Active</span></div>'+
     '<div id="list"><div style="display:flex;flex-direction:column;gap:12px">'+cliRows()+'</div></div></div>';
 }
 function kv(k,v){return v?'<div class="kv"><span>'+k+'</span><b>'+esc(v)+'</b></div>':'';}
@@ -475,7 +504,7 @@ function clientPage(){
 }
 function manPage(){
   var u=S.user||{},kept=Object.keys(S.kept).length,when=S.savedAt?new Date(S.savedAt).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'Not yet';
-  return'<div class="pg"><div class="hd"><b>Manage</b></div>'+offHtml()+
+  return'<div class="pg">'+offHtml()+
     '<div class="box"><h4>'+esc(u.name||'Signed in')+'</h4><p>'+esc(u.email||'')+'</p></div>'+
     '<button class="card rw" data-a="showkept"><span class="av">'+svg(I.pin,17,2)+'</span><b>Kept on phone</b><span class="ch'+(kept?'':' n')+'">'+(kept||'–')+'</span></button>'+
     '<div class="box"><h4>Saved copy</h4><p>'+esc(when)+'</p><div class="sb" style="margin-top:14px"><button class="bt g" data-a="refresh"'+(S.busy?' disabled':'')+'>Refresh</button><button class="bt w" data-a="signout">Sign out</button></div></div>'+
@@ -513,15 +542,17 @@ function sheetHtml(){
 
 /* ── drawing ───────────────────────────────────────────────────────── */
 function draw(keepScroll){
-  var y=window.scrollY,h;
+  var y=window.scrollY,h,fk=document.activeElement&&document.activeElement.id;
   if(!S.data){$app.innerHTML='<div class="center"><h1>Client Centre</h1><p>Loading…</p></div>';return;}
   h=S.tab==='col'?colPage():S.tab==='cli'?(S.client?clientPage():cliPage()):manPage();
   var sh=document.querySelector('.sheet>div'),st=sh&&keepScroll?sh.scrollTop:0;
   $app.innerHTML=h+navHtml()+(S.sheet?(S.indSheet?indSheetHtml():sheetHtml()):'')+(S.sortSheet?sortSheetHtml():'');
   if(st){sh=document.querySelector('.sheet>div');if(sh)sh.scrollTop=st;}
   if(keepScroll)window.scrollTo(0,y);else window.scrollTo(0,0);
+  if(S.qopen&&(fk==='cq'||fk==='clq'))focusQ();
   watchMore();
 }
+function focusQ(){var i=document.querySelector('.qf input');if(!i)return;i.focus({preventScroll:true});try{i.setSelectionRange(i.value.length,i.value.length);}catch(e){}}
 /* only the list is redrawn while typing, so the keyboard and the caret stay put */
 function drawList(){
   var el=document.getElementById('list');if(!el){draw(true);return;}
@@ -606,6 +637,8 @@ async function signOut(){
 document.addEventListener('click',function(ev){
   var b=ev.target.closest('[data-a]');if(!b||b.disabled)return;
   var a=b.getAttribute('data-a'),v=b.getAttribute('data-v');
+  if(a==='qopen'){if(S.qopen){closeQ();}else{S.qopen=true;draw(true);focusQ();}return;}
+  if(a!=='clearq'&&!ev.target.closest('.qf'))closeQ();
   if(a==='tab'){if(S.tab===v&&v==='cli'&&S.client){S.client=null;}S.tab=v;S.open=null;S.shown=STEP;S.sheet=false;S.sortSheet=false;draw();}
   else if(a==='ckind'){S.ckind=v;S.shown=STEP;S.open=null;draw(true);}
   else if(a==='clf'){S.clf=v;S.shown=STEP;draw(true);}
@@ -627,7 +660,7 @@ document.addEventListener('click',function(ev){
   else if(a==='fkind'){if(S.f.kinds[v])delete S.f.kinds[v];else S.f.kinds[v]=1;draw(true);}
   else if(a==='fkept'){S.f.kept=v==='1';draw(true);}
   else if(a==='fclear'){S.f={kinds:{},service:'',year:'',inds:{},brand:'',kept:false};draw(true);}
-  else if(a==='clearq'){if(v==='cq')S.cq='';else S.clq='';S.shown=STEP;draw(true);}
+  else if(a==='clearq'){if(v==='cq')S.cq='';else S.clq='';S.qopen=false;S.shown=STEP;draw(true);}
   else if(a==='showkept'){S.f={kinds:{},service:'',year:'',inds:{},brand:'',kept:true};S.cq='';S.ckind='';S.tab='col';S.shown=STEP;draw();}
   else if(a==='refresh'){refresh(false);}
   else if(a==='signout'){signOut();}
@@ -640,6 +673,13 @@ document.addEventListener('input',function(ev){
   if(t.id==='cq'){S.cq=t.value;S.shown=STEP;S.open=null;drawList();}
   else if(t.id==='clq'){S.clq=t.value;S.shown=STEP;drawList();}
 });
+/* scrolling the list puts the search field away; the word stays applied */
+['touchmove','wheel'].forEach(function(n){document.addEventListener(n,function(ev){if(S.qopen&&!(ev.target.closest&&ev.target.closest('.qf,.sheet')))closeQ();},{passive:true});});
+document.addEventListener('keydown',function(ev){if(ev.key==='Enter'&&(ev.target.id==='cq'||ev.target.id==='clq')){ev.preventDefault();closeQ();}});
+/* iPhone: the keyboard covers the bottom of the page, so lift the search field above it */
+if(window.visualViewport){var vvf=function(){var v=window.visualViewport,k=Math.max(0,Math.round(window.innerHeight-v.height-v.offsetTop));
+  document.documentElement.style.setProperty('--kb',k+'px');document.documentElement.classList.toggle('kb',k>80);};
+  window.visualViewport.addEventListener('resize',vvf);window.visualViewport.addEventListener('scroll',vvf);}
 document.addEventListener('change',function(ev){var k=ev.target.getAttribute&&ev.target.getAttribute('data-f');if(k){S.f[k]=ev.target.value;draw(true);}});
 document.addEventListener('submit',function(ev){
   if(ev.target.id!=='pw')return;ev.preventDefault();
