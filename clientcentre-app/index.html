@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="cc-tool-version" content="V1.2 Salzburg"/>
+<meta name="cc-tool-version" content="V1.3 Salzburg"/>
 <title>Client Centre</title>
 <meta name="theme-color" content="#DCEBE3">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -27,6 +27,9 @@
    V1.2, 3 Dec: the Industry filter takes several industries at once and
    lists them as the Client Centre's industry list does: the major
    category, then its sub-industries, in the same order.
+   V1.3, 3 Dec: the collateral list is broken down by brand (a heading
+   per brand, its work beneath) and has a Sort button: group by brand
+   or not, and four orders. The choice is remembered on the device.
    PEOPLE AND CONTRACTS ARE DECIDED BY THE DATABASE, not by this file:
    it asks, and the database answers only for roles allowed to read
    them (it refuses the Sales role). No answer, no tab content.
@@ -108,6 +111,10 @@ input,select{font:inherit;color:inherit}
 .sel{position:relative;height:44px;border-radius:14px;background:#E7F0EA}
 .sel select{appearance:none;-webkit-appearance:none;width:100%;height:100%;border:0;background:none;outline:0;padding:0 38px 0 14px;font-size:16px;border-radius:14px;text-overflow:ellipsis}
 .sel svg{position:absolute;right:12px;top:13px;color:var(--mut);pointer-events:none}
+.hb{display:flex;gap:10px;flex:none}
+.gh{display:flex;align-items:center;gap:9px;padding:10px 6px 0}.gh:first-child{padding-top:2px}
+.gh b{flex:1;min-width:0;font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gh .ch{height:28px;width:auto;min-width:36px;padding:0 9px;font-size:13.5px;background:#E1EFE6;color:#3F7A5A}
 .sel.pick{display:flex;align-items:center;width:100%;padding:0 38px 0 14px;font-size:16px;text-align:left;border:1.5px solid transparent}
 .sel.pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sel.pick.on{border-color:#5F6F67;font-weight:600}
 .ig{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;margin:18px 0 8px;text-align:left}
@@ -143,15 +150,16 @@ input,select{font:inherit;color:inherit}
 var SB_URL='https://qsxldzqdjdplffxqdokd.supabase.co';
 var SB_KEY='sb_publishable_6ng_3jnvQbJUZifYTxmRrw_0yhCZuY9';
 var SHELF=SB_URL+'/functions/v1/shelf';
-var VERSION='V1.2 Salzburg';
+var VERSION='V1.3 Salzburg';
 var GATE_TOOL='proposal_bank', GATE_KEY='page_phone_app';
 var PAGE=1000, MAX_PAGES=20, STEP=40;
 var sb=window.supabase.createClient(SB_URL,SB_KEY);
 var $app=document.getElementById('app');
 
+function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
 /* ── state ─────────────────────────────────────────────────────────── */
 var S={user:null,tab:'col',data:null,savedAt:0,offline:false,kept:{},
-  cq:'',ckind:'',f:{kinds:{},service:'',year:'',inds:{},brand:'',kept:false},indSheet:false,
+  cq:'',ckind:'',f:{kinds:{},service:'',year:'',inds:{},brand:'',kept:false},indSheet:false,sortSheet:false,group:lsGet('cc-cca-group')||'brand',sort:lsGet('cc-cca-sort')||'new',
   open:null,shown:STEP,clq:'',clf:'',client:null,ctab:'work',sheet:false,busy:false};
 
 /* ── small helpers ─────────────────────────────────────────────────── */
@@ -159,7 +167,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function num(n){return Number(n||0).toLocaleString('en-IN');}
 function safeUrl(u){try{var x=new URL(String(u));return(x.protocol==='https:'||x.protocol==='http:')?x.href:'';}catch(e){return'';}}
 function svg(p,w,sw){return'<svg width="'+(w||22)+'" height="'+(w||22)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(sw||2)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';}
-var I={filter:'<path d="M5 7h14M8 12h8M11 17h2"/>',search:'<circle cx="10" cy="10" r="7"/><path d="M21 21l-6-6"/>',x:'<path d="M18 6l-12 12M6 6l12 12"/>',
+var I={sort:'<path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20v-16M17 4l-3 3M17 4l3 3"/>',filter:'<path d="M5 7h14M8 12h8M11 17h2"/>',search:'<circle cx="10" cy="10" r="7"/><path d="M21 21l-6-6"/>',x:'<path d="M18 6l-12 12M6 6l12 12"/>',
  video:'<path d="M15 10l4.553-2.276a1 1 0 0 1 1.447.894v6.764a1 1 0 0 1-1.447.894l-4.553-2.276v-4z"/><rect x="3" y="6" width="12" height="12" rx="2"/>',
  web:'<circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M11.5 3a17 17 0 0 0 0 18M12.5 3a17 17 0 0 1 0 18"/>',
  doc:'<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1-2-2v-14a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M9 13h6M9 17h6"/>',
@@ -188,7 +196,6 @@ function idb(){return new Promise(function(res,rej){var done=false,t=setTimeout(
 function idbGet(k){return idb().then(function(d){return new Promise(function(res,rej){var q=d.transaction(ST).objectStore(ST).get(k);q.onsuccess=function(){res(q.result||null);};q.onerror=function(){rej(q.error);};});}).catch(function(){return null;});}
 function idbSet(k,v){return idb().then(function(d){return new Promise(function(res,rej){var t=d.transaction(ST,'readwrite');t.objectStore(ST).put(v,k);t.oncomplete=function(){res(true);};t.onerror=function(){rej(t.error);};});}).catch(function(){return false;});}
 function idbClear(){return idb().then(function(d){return new Promise(function(res){var t=d.transaction(ST,'readwrite');t.objectStore(ST).clear();t.oncomplete=function(){res(true);};t.onerror=function(){res(false);};});}).catch(function(){return false;});}
-function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
 function lsSet(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){}}
 var LAST='cc-cca-last-user';
 
@@ -323,7 +330,7 @@ function qHtml(id,ph,v){return'<label class="q">'+svg(I.search,19,2)+'<input id=
 function cardHtml(d){
   if(S.open===d.id)return openHtml(d);
   return'<button class="card" data-a="open" data-v="'+esc(d.id)+'"><div class="ct">'+esc(d.name)+'</div><div class="pills">'+
-    '<span class="pl">'+esc(d.brand||'No brand')+'</span><span class="pl b">'+esc(d.sub)+'</span>'+(d.year?'<span class="pl y">'+d.year+'</span>':'')+
+    (S.group==='brand'?'':'<span class="pl">'+esc(d.brand||'No brand')+'</span>')+'<span class="pl b">'+esc(d.sub)+'</span>'+(d.year?'<span class="pl y">'+d.year+'</span>':'')+
     (S.kept[d.id]?'<span class="pl gr">'+svg(I.pin,15,2)+'</span>':'')+'</div></button>';
 }
 function openHtml(d){
@@ -339,16 +346,49 @@ function openHtml(d){
 }
 function listHtml(list){
   if(!list.length)return'<div class="empty">Nothing matches</div>';
-  var n=Math.min(S.shown,list.length),h='';
+  list=arrange(list);
+  var n=Math.min(S.shown,list.length),h='',gc={},last=null;
+  if(S.group==='brand')list.forEach(function(d){gc[d.brandId]=(gc[d.brandId]||0)+1;});
   /* the opened card must be on screen even if it sits beyond the first batch */
   if(S.open){for(var k=0;k<list.length;k++)if(list[k].id===S.open){if(k>=n)n=k+1;break;}}
-  for(var i=0;i<n;i++)h+=cardHtml(list[i]);
+  for(var i=0;i<n;i++){var d=list[i];
+    if(S.group==='brand'&&d.brandId!==last){last=d.brandId;var nm=d.brand||'No brand';
+      h+='<div class="gh"><span class="av">'+esc(nm.charAt(0).toUpperCase())+'</span><b>'+esc(nm)+'</b><span class="ch">'+num(gc[d.brandId])+'</span></div>';}
+    h+=cardHtml(d);}
   if(n<list.length)h+='<div class="more" id="more">'+num(n)+' of '+num(list.length)+'</div>';
   return h;
 }
+/* the order the list is drawn in. Grouped by brand, the brands follow the
+   chosen order too: by their newest (or oldest) work, otherwise A to Z. */
+function cmpDocs(a,c){
+  if(S.sort==='old')return((a.year||9999)-(c.year||9999))||a.name.localeCompare(c.name,undefined,{numeric:true});
+  if(S.sort==='name')return a.name.localeCompare(c.name,undefined,{numeric:true});
+  if(S.sort==='type')return a.sub.localeCompare(c.sub)||(c.year-a.year)||a.name.localeCompare(c.name,undefined,{numeric:true});
+  return(c.year-a.year)||a.name.localeCompare(c.name,undefined,{numeric:true});
+}
+function arrange(list){
+  var L=list.slice();
+  if(S.group!=='brand')return L.sort(cmpDocs);
+  var key={};L.forEach(function(d){var y=d.year||0,k=key[d.brandId];
+    if(k===undefined)key[d.brandId]=y;else if(S.sort==='old'){if(y&&(!k||y<k))key[d.brandId]=y;}else if(y>k)key[d.brandId]=y;});
+  return L.sort(function(a,c){
+    if(a.brandId!==c.brandId){
+      if(!a.brand!==!c.brand)return a.brand?-1:1;
+      if(S.sort==='new'&&key[a.brandId]!==key[c.brandId])return key[c.brandId]-key[a.brandId];
+      if(S.sort==='old'&&key[a.brandId]!==key[c.brandId])return(key[a.brandId]||9999)-(key[c.brandId]||9999);
+      return a.brand.localeCompare(c.brand)||String(a.brandId).localeCompare(String(c.brandId));}
+    return cmpDocs(a,c);});
+}
+function sortSheetHtml(){
+  function o(a,v,t,cur){return'<button class="op'+(cur===v?' on':'')+'" data-a="'+a+'" data-v="'+v+'">'+t+'</button>';}
+  return'<div class="scrim" data-a="sortopen"></div><div class="sheet"><div><h3>Sort</h3><div class="lb" style="margin-top:0">Group by</div><div class="opt">'+
+    o('setgroup','brand','Brand',S.group)+o('setgroup','none','None',S.group)+'</div><div class="lb">Order</div><div class="opt">'+
+    o('setsort','new','Newest first',S.sort)+o('setsort','old','Oldest first',S.sort)+o('setsort','name','Name A to Z',S.sort)+o('setsort','type','Type',S.sort)+
+    '</div><div class="sb" style="grid-template-columns:1fr"><button class="bt g" data-a="sortopen">Done</button></div></div></div>';
+}
 function colPage(){
   var D=S.data,list=matchDocs(S.f,S.cq,S.ckind),nf=nFilters();
-  return'<div class="pg"><div class="hd"><b>Collaterals</b><button class="rb" data-a="sheet" aria-label="Filter">'+svg(I.filter,22,2.4)+(nf?'<em>'+nf+'</em>':'')+'</button></div>'+offHtml()+
+  return'<div class="pg"><div class="hd"><b>Collaterals</b><span class="hb"><button class="rb wh" data-a="sortopen" aria-label="Sort">'+svg(I.sort,21,2.2)+'</button><button class="rb" data-a="sheet" aria-label="Filter">'+svg(I.filter,22,2.4)+(nf?'<em>'+nf+'</em>':'')+'</button></span></div>'+offHtml()+
     '<div class="tiles">'+[['','All',D.docs.length],['video','Videos',D.kc.video],['website','Websites',D.kc.website]].map(function(t){
       return'<button class="tile'+(S.ckind===t[0]?' on':'')+'" data-a="ckind" data-v="'+t[0]+'"><b>'+num(t[2])+'</b><small>'+t[1]+'</small></button>';}).join('')+'</div>'+
     qHtml('cq','Search collaterals',S.cq)+'<div id="list">'+listWrap(list)+'</div></div>';
@@ -455,7 +495,7 @@ function draw(keepScroll){
   if(!S.data){$app.innerHTML='<div class="center"><h1>Client Centre</h1><p>Loading…</p></div>';return;}
   h=S.tab==='col'?colPage():S.tab==='cli'?(S.client?clientPage():cliPage()):manPage();
   var sh=document.querySelector('.sheet>div'),st=sh&&keepScroll?sh.scrollTop:0;
-  $app.innerHTML=h+navHtml()+(S.sheet?(S.indSheet?indSheetHtml():sheetHtml()):'');
+  $app.innerHTML=h+navHtml()+(S.sheet?(S.indSheet?indSheetHtml():sheetHtml()):'')+(S.sortSheet?sortSheetHtml():'');
   if(st){sh=document.querySelector('.sheet>div');if(sh)sh.scrollTop=st;}
   if(keepScroll)window.scrollTo(0,y);else window.scrollTo(0,0);
   watchMore();
@@ -544,7 +584,7 @@ async function signOut(){
 document.addEventListener('click',function(ev){
   var b=ev.target.closest('[data-a]');if(!b||b.disabled)return;
   var a=b.getAttribute('data-a'),v=b.getAttribute('data-v');
-  if(a==='tab'){if(S.tab===v&&v==='cli'&&S.client){S.client=null;}S.tab=v;S.open=null;S.shown=STEP;S.sheet=false;draw();}
+  if(a==='tab'){if(S.tab===v&&v==='cli'&&S.client){S.client=null;}S.tab=v;S.open=null;S.shown=STEP;S.sheet=false;S.sortSheet=false;draw();}
   else if(a==='ckind'){S.ckind=v;S.shown=STEP;S.open=null;draw(true);}
   else if(a==='clf'){S.clf=v;S.shown=STEP;draw(true);}
   else if(a==='open'){S.open=v||null;draw(true);if(v){var el=document.getElementById('opened');if(el&&el.scrollIntoView)el.scrollIntoView({block:'nearest'});}}
@@ -553,6 +593,9 @@ document.addEventListener('click',function(ev){
   else if(a==='keep'){keepToggle(v);}
   else if(a==='client'){S.client=v||null;S.ctab='work';S.open=null;S.shown=STEP;draw();}
   else if(a==='ctab'){S.ctab=v;S.open=null;S.shown=STEP;draw(true);}
+  else if(a==='sortopen'){S.sortSheet=!S.sortSheet;S.sheet=false;S.indSheet=false;draw(true);}
+  else if(a==='setsort'){S.sort=v;lsSet('cc-cca-sort',v);S.shown=STEP;S.open=null;draw(true);}
+  else if(a==='setgroup'){S.group=v;lsSet('cc-cca-group',v);S.shown=STEP;S.open=null;draw(true);}
   else if(a==='indopen'){S.indSheet=true;draw();}
   else if(a==='inddone'){S.indSheet=false;draw();}
   else if(a==='indclear'){S.f.inds={};draw(true);}
