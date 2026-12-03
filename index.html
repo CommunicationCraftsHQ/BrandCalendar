@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.30 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.32 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.30 Cappadocia";
+const TOOL_VERSION="V120.32 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -63555,6 +63555,137 @@ svxPage=function(){ return Object.keys(SVA).find(p=>SVA[p].view===view&&(!SVA[p]
       if(x&&x.spec&&x.spec.grp!=null&&prfavOnId()!==id){ PR_GRP=!!x.spec.grp; try{ localStorage.setItem(PR_GRP_LS,PR_GRP?"1":"0"); }catch(e){}
         if(prfavOnId()===id){ PRFAV.menu=null; render(); return; } } }catch(e){}
     return pp.apply(this,arguments);
+  };
+})();
+</script>
+
+<style id="v12031-css">
+/* == V120.31 CAPPADOCIA · TASK STATUS COLOURS ==
+   Chirag, 3 Dec 2026 (mockup "01 - Task status colours", approved): in the status list every line
+   carries its colour, and Delivered gets one of its own — green — on the pill and in the list.
+   Scoped to the task status cell, so the shared grey "done" tone is untouched elsewhere. */
+.brl-stw .brl-pill.p-done{background:#E6F4EA;color:#1E6B2E;}
+.brl-stw .brl-pill.p-done i{background:#2E8B57;}
+.brl-menu.stm i.d.p-int{background:#4F46E5;}
+.brl-menu.stm i.d.p-done{background:#2E8B57;}
+.brl-menu.stm i.d.p-stop{background:#D62828;}
+</style>
+
+<script>
+/* == V120.32 CAPPADOCIA · "OPEN TASKS" AND "ARCHIVED" CAN BE RENAMED, UPDATED AND REMOVED ==
+   Chirag, 3 Dec 2026, on Tasks: "see the top two favourites in this page ... I cannot edit or
+   remove them", and he chose "per person". The two built-in views get the same three dots as a
+   view a person saved. What a person does to one is kept as their own row in task_favourites,
+   marked spec.base (which built-in it stands for) and spec.hide (removed), so nobody else's list
+   changes and no SQL is needed. Tasks opens on that person's "Open tasks"; on all tasks once they
+   removed it. */
+(function(){
+  const B=id=>BFAV_BUILTIN.find(b=>b.id===id)||null;
+  const ovr=id=>BFAV.mine.find(x=>x.spec&&x.spec.base===id)||null;
+  const gone=x=>!!(x&&x.spec&&x.spec.hide);
+  const me=()=>String((typeof ME==="object"&&ME&&ME.email)||"").toLowerCase();
+  const LS=()=>"cc-bfav-open:"+me();
+  const key=()=>JSON.stringify(bfavNorm(bfavNow()));
+  let AUTO=null;
+  function remember(){
+    try{ if(!BFAV.ok||!me()) return; const o=ovr("__open");
+      if(!o) localStorage.removeItem(LS()); else localStorage.setItem(LS(),JSON.stringify(gone(o)?{hide:1}:{f:o.spec.f||[],q:o.spec.q||""})); }catch(e){}
+  }
+  function opens(){   /* what Tasks opens on; null = all tasks */
+    if(BFAV.ok){ const o=ovr("__open"); return o?(gone(o)?null:o.spec):BFAV_BUILTIN[0].spec; }
+    try{ const c=JSON.parse(localStorage.getItem(LS())||"null"); if(c) return c.hide?null:c; }catch(e){}
+    return BFAV_BUILTIN[0].spec;
+  }
+  async function make(b,name,spec,fail){
+    const m=me(); if(!m) return null;
+    const row={id:crypto.randomUUID(),user_email:m,name,spec,sort:BFAV.mine.length,created_at:new Date().toISOString(),deleted_at:null};
+    const r=await sb.from("task_favourites").insert([row]);
+    if(r.error){ toast(fail+" — "+escHtml(r.error.message),"err"); return null; }
+    BFAV.mine.push(row); remember(); return row;
+  }
+  bfavAll=function(){
+    const out=[];
+    BFAV_BUILTIN.forEach(b=>{ const o=ovr(b.id); if(!o) out.push(b); else if(!gone(o)) out.push({id:o.id,name:o.name,spec:o.spec}); });
+    BFAV.mine.forEach(x=>{ if(!(x.spec&&x.spec.base)) out.push({id:x.id,name:x.name,spec:x.spec||{f:[]}}); });
+    return out;
+  };
+  bfavOnId=function(){
+    const now=bfavNow(), own=BFAV.mine.find(x=>!gone(x)&&svMatch(x.spec||{f:[]},now)); if(own) return own.id;
+    const n=bfavNorm(now); if(!n.f.length&&!n.q) return null;
+    const h=BFAV_BUILTIN.find(x=>!ovr(x.id)&&bfavSame(x.spec,now)); return h?h.id:null;
+  };
+  const sm=svMine; svMine=function(page){ const r=sm.apply(this,arguments); return page==="tasks"?r.filter(x=>!gone(x)):r; };
+  /* a built-in name this person renamed or removed is free to use again */
+  const ss=svSave; svSave=function(page){
+    if(page!=="tasks") return ss.apply(this,arguments);
+    const keep=BFAV_BUILTIN.map(b=>b.name); BFAV_BUILTIN.forEach(b=>{ if(ovr(b.id)) b.name="\u0000"+b.id; });
+    try{ return ss.apply(this,arguments); } finally { BFAV_BUILTIN.forEach((b,i)=>{ b.name=keep[i]; }); }
+  };
+  bfavHtml=function(){
+    const on=bfavOnId(), can=BFAV.ok&&!!me();
+    const row=x=>{
+      if(BFAV.ren===x.id) return `<div class="mdb-trow menu" onclick="event.stopPropagation()"><input class="mdb-ren" id="bfav-ren" value="${escAttr(x.name)}"
+        onkeydown="if(event.key==='Enter'){event.preventDefault();bfavRename('${x.id}',this.value);}if(event.key==='Escape'){BFAV.ren=null;buildBrandingSidebar();}"
+        onblur="bfavRename('${x.id}',this.value)"></div>`;
+      const m=BFAV.menu===x.id, own=!x.builtin||can;
+      return `<div class="mdb-trow bfav${on===x.id?" on":""}${m?" menu":""}" data-fav="${escAttr(x.id)}" onclick="bfavPick('${escAttr(x.id)}')">
+      <span class="bfav-st">★</span><span class="nm">${escHtml(x.name)}</span><span class="ct${own?" hasm":""}">${bfavCount(x.spec)}</span>
+      ${own?`<button class="mdb-tmb" title="${escAttr(x.name)} options" onclick="bfavMenu(event,'${escAttr(x.id)}')"><i class="ti ti-dots"></i></button>`:""}
+      ${m?`<div class="mdb-menu" onclick="event.stopPropagation()">
+        <div class="mdb-mi" onclick="BFAV.menu=null;BFAV.ren='${escAttr(x.id)}';buildBrandingSidebar()"><i class="ti ti-pencil"></i>Rename</div>
+        <div class="mdb-mi" onclick="bfavUpdate('${escAttr(x.id)}')"><i class="ti ti-refresh"></i>Update to the current view</div>
+        <div class="mdb-msep"></div>
+        <div class="mdb-mi red" onclick="bfavRemove('${escAttr(x.id)}')"><i class="ti ti-x"></i>Remove</div></div>`:""}</div>`;
+    };
+    return `<div class="s-lbl sb-head"><span>Favourites</span></div>`+bfavAll().map(row).join("");
+  };
+  const rn=bfavRename; bfavRename=async function(id,v){
+    const b=B(id); if(!b) return rn.apply(this,arguments);
+    if(BFAV.ren!==id) return; BFAV.ren=null;
+    const name=String(v||"").trim().slice(0,60);
+    if(name&&name!==b.name) await make(b,name,Object.assign({},b.spec,{base:b.id}),"Not renamed");
+    buildBrandingSidebar();
+  };
+  bfavUpdate=async function(id){
+    BFAV.menu=null;
+    const spec=bfavNow(), b=B(id);
+    if(b){ spec.base=b.id; const row=await make(b,b.name,spec,"Not updated"); if(row){ render(); toast(`★ ${escHtml(b.name)} updated`); } else buildBrandingSidebar(); return; }
+    const x=BFAV.mine.find(y=>y.id===id); if(!x) return;
+    if(x.spec&&x.spec.base) spec.base=x.spec.base;
+    const r=await sb.from("task_favourites").update({spec,updated_at:new Date().toISOString()}).eq("id",id);
+    if(r.error){ toast("Not updated — "+escHtml(r.error.message),"err"); return; }
+    x.spec=spec; remember(); render(); toast(`★ ${escHtml(x.name)} updated`);
+  };
+  const rm=bfavRemove; bfavRemove=async function(id){
+    const b=B(id), x=b?null:BFAV.mine.find(y=>y.id===id), base=b?b.id:(x&&x.spec&&x.spec.base);
+    if(!base) return rm.apply(this,arguments);
+    BFAV.menu=null;
+    const spec={f:[],base,hide:1}, name=b?b.name:x.name;
+    if(b){ if(!(await make(b,b.name,spec,"Not removed"))){ buildBrandingSidebar(); return; } }
+    else{
+      const r=await sb.from("task_favourites").update({spec,updated_at:new Date().toISOString()}).eq("id",id);
+      if(r.error){ toast("Not removed — "+escHtml(r.error.message),"err"); return; }
+      x.spec=spec; remember();
+    }
+    render(); toast(`${escHtml(name)} removed`);
+  };
+  /* Tasks opens on this person's own "Open tasks" */
+  const rd=render; render=function(){
+    try{
+      if(view==="branding"&&ME&&ME.id&&!BFAV.defaulted){ BFAV.defaulted=true;
+        if(!(brFilter.f||[]).length&&!(brFilter.q||"").trim()){ const d=opens(); if(d) bfavSet(d); AUTO=key(); } }
+    }catch(e){}
+    return rd.apply(this,arguments);
+  };
+  const bl=bfavLoad; bfavLoad=async function(){
+    const first=!BFAV.tried; const r=await bl.apply(this,arguments);
+    if(first) try{
+      remember();
+      if(AUTO!=null){ const was=AUTO; AUTO=null;
+        if(key()===was){ const d=opens(), want=JSON.stringify(bfavNorm(d||{f:[]}));
+          if(want!==was){ if(d) bfavSet(d); else{ brFilter.f=[]; brFilter.q=""; } if(view==="branding") render(); } } }
+    }catch(e){}
+    return r;
   };
 })();
 </script>
