@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="cc-tool-version" content="V1.1 Salzburg"/>
+<meta name="cc-tool-version" content="V1.2 Salzburg"/>
 <title>Client Centre</title>
 <meta name="theme-color" content="#DCEBE3">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -24,6 +24,9 @@
    which follows the five screenshots he sent that day.
    V1.1, 3 Dec: Chirag asked for everything on the client page: about,
    brands, people and contracts. "The page will be only accessed by me."
+   V1.2, 3 Dec: the Industry filter takes several industries at once and
+   lists them as the Client Centre's industry list does: the major
+   category, then its sub-industries, in the same order.
    PEOPLE AND CONTRACTS ARE DECIDED BY THE DATABASE, not by this file:
    it asks, and the database answers only for roles allowed to read
    them (it refuses the Sales role). No answer, no tab content.
@@ -105,6 +108,17 @@ input,select{font:inherit;color:inherit}
 .sel{position:relative;height:44px;border-radius:14px;background:#E7F0EA}
 .sel select{appearance:none;-webkit-appearance:none;width:100%;height:100%;border:0;background:none;outline:0;padding:0 38px 0 14px;font-size:16px;border-radius:14px;text-overflow:ellipsis}
 .sel svg{position:absolute;right:12px;top:13px;color:var(--mut);pointer-events:none}
+.sel.pick{display:flex;align-items:center;width:100%;padding:0 38px 0 14px;font-size:16px;text-align:left;border:1.5px solid transparent}
+.sel.pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sel.pick.on{border-color:#5F6F67;font-weight:600}
+.ig{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;margin:18px 0 8px;text-align:left}
+.ig:first-of-type{margin-top:0}
+.ig span{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);font-weight:700}
+.ig i{font-style:normal;font-size:13px;font-weight:600;color:var(--gdd);background:#E1EFE6;border-radius:12px;padding:5px 11px;flex:none}
+.ir{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:8px 10px 8px 14px;border-radius:14px;background:#E7F0EA;border:1.5px solid transparent;margin-bottom:6px;text-align:left;font-size:16px}
+.ir span{flex:1;min-width:0}.ir em{font-style:normal;font-size:13px;color:var(--mut);flex:none}
+.ir u{width:26px;height:26px;border-radius:50%;border:1.5px solid #B9CDC1;background:#fff;display:grid;place-items:center;flex:none;text-decoration:none;color:#fff}
+.ir.on{border-color:#5F6F67;font-weight:600;background:#DDEEDF}.ir.on u{background:var(--gdd);border-color:var(--gdd)}
+.sb.stick{position:sticky;bottom:calc(-24px - var(--safe-b));background:#F4F9F6;padding:14px 0 calc(24px + var(--safe-b));margin-bottom:calc(-24px - var(--safe-b))}
 .sb{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
 .box{background:#fff;border-radius:26px;border:1.5px solid var(--line);box-shadow:0 5px 0 var(--edge);padding:16px}
 .box.ab{padding:8px 16px 14px}.wrap{display:flex;flex-wrap:wrap;gap:6px}a.bt{text-decoration:none;color:inherit}a.bt.c{color:#8A5A12}
@@ -129,7 +143,7 @@ input,select{font:inherit;color:inherit}
 var SB_URL='https://qsxldzqdjdplffxqdokd.supabase.co';
 var SB_KEY='sb_publishable_6ng_3jnvQbJUZifYTxmRrw_0yhCZuY9';
 var SHELF=SB_URL+'/functions/v1/shelf';
-var VERSION='V1.1 Salzburg';
+var VERSION='V1.2 Salzburg';
 var GATE_TOOL='proposal_bank', GATE_KEY='page_phone_app';
 var PAGE=1000, MAX_PAGES=20, STEP=40;
 var sb=window.supabase.createClient(SB_URL,SB_KEY);
@@ -137,7 +151,7 @@ var $app=document.getElementById('app');
 
 /* ── state ─────────────────────────────────────────────────────────── */
 var S={user:null,tab:'col',data:null,savedAt:0,offline:false,kept:{},
-  cq:'',ckind:'',f:{kinds:{},service:'',year:'',industry:'',brand:'',kept:false},
+  cq:'',ckind:'',f:{kinds:{},service:'',year:'',inds:{},brand:'',kept:false},indSheet:false,
   open:null,shown:STEP,clq:'',clf:'',client:null,ctab:'work',sheet:false,busy:false};
 
 /* ── small helpers ─────────────────────────────────────────────────── */
@@ -222,7 +236,7 @@ function build(raw){
   raw.brands.forEach(function(b){B[b.id]=b;});
   raw.brands.forEach(function(b){if(b.parent_brand_id&&B[b.parent_brand_id])(kids[b.parent_brand_id]=kids[b.parent_brand_id]||[]).push(b.id);});
   raw.inds.forEach(function(x){ind[x.id]=x;});
-  raw.bi.forEach(function(x){var n=ind[x.industry_id];if(!n)return;(bInd[x.brand_id]=bInd[x.brand_id]||[]).push({l:n.label,p:!!x.is_primary});});
+  raw.bi.forEach(function(x){var n=ind[x.industry_id];if(!n)return;(bInd[x.brand_id]=bInd[x.brand_id]||[]).push({l:n.label,p:!!x.is_primary,i:x.industry_id});});
   raw.links.forEach(function(l){if(!link[l.document_id]){var u=safeUrl(l.url);if(u)link[l.document_id]=u;}});
   function rootOf(id){var b=B[id],n=0;while(b&&b.parent_brand_id&&B[b.parent_brand_id]&&n++<5)b=B[b.parent_brand_id];return b;}
   var work={},svc={},yrs={},indSet={},brandSet={};
@@ -230,9 +244,10 @@ function build(raw){
     var b=d.brand_id?B[d.brand_id]:null, root=b?rootOf(b.id):null;
     var kind=KIND_LABEL[d.kind]?d.kind:'other';
     var sub=d.video_type||d.website_type||(kind==='video'||kind==='website'?'':d.doc_type)||d.doc_type||KIND_LABEL[kind];
-    var inds=(b&&bInd[b.id]?bInd[b.id]:(root&&bInd[root.id]?bInd[root.id]:[])).slice().sort(function(a,c){return(c.p-a.p)||a.l.localeCompare(c.l);}).map(function(x){return x.l;});
+    var indX=(b&&bInd[b.id]?bInd[b.id]:(root&&bInd[root.id]?bInd[root.id]:[])).slice().sort(function(a,c){return(c.p-a.p)||a.l.localeCompare(c.l);});
+    var inds=indX.map(function(x){return x.l;});
     var o={id:d.id,name:d.name||'Untitled',kind:kind,sub:sub,year:d.year||0,brand:b?b.name:'',brandId:b?b.id:'',rootId:root?root.id:'',
-      services:Array.isArray(d.services)?d.services.filter(Boolean):[],inds:inds,item:d.item_id||'',url:link[d.id]||''};
+      services:Array.isArray(d.services)?d.services.filter(Boolean):[],inds:inds,indIds:indX.map(function(x){return x.i;}),item:d.item_id||'',url:link[d.id]||''};
     o.hay=(o.name+' '+o.brand+' '+o.sub+' '+(root?root.name:'')+' '+o.year).toLowerCase();
     if(root)work[root.id]=(work[root.id]||0)+1;
     o.services.forEach(function(s){svc[s]=1;}); if(o.year)yrs[o.year]=1; inds.forEach(function(s){indSet[s]=1;}); if(o.brand)brandSet[o.brandId]=o.brand;
@@ -269,22 +284,30 @@ function build(raw){
     c.people.sort(function(a,x){return a.name.localeCompare(x.name);});
     c.kids.sort(function(a,x){return(x.active-a.active)||a.name.localeCompare(x.name);});
     c.deals.sort(function(a,x){return(x.live-a.live)||String(x.start).localeCompare(String(a.start));});});
+  /* the industry list as the Client Centre defines it: major categories in
+     their own order, each with its sub-industries in theirs. raw.inds
+     arrives sorted by position. The number is collaterals, not brands. */
+  var cnt={},tree=[],at={},loose=[];
+  docs.forEach(function(d){d.indIds.forEach(function(i){cnt[i]=(cnt[i]||0)+1;});});
+  raw.inds.forEach(function(x){if(!x.parent_id){at[x.id]={id:x.id,label:x.label,kids:[]};tree.push(at[x.id]);}});
+  raw.inds.forEach(function(x){if(!x.parent_id)return;var k={id:x.id,label:x.label,n:cnt[x.id]||0};if(at[x.parent_id])at[x.parent_id].kids.push(k);else loose.push(k);});
+  tree=tree.filter(function(g){return g.kids.length;});if(loose.length)tree.push({id:'_other',label:'Other',kids:loose});
   var kc={video:0,website:0,case_study:0,other:0};docs.forEach(function(d){kc[d.kind]++;});
   return{docs:docs,clients:clients,kc:kc,
-    opts:{service:Object.keys(svc).sort(),year:Object.keys(yrs).sort().reverse(),industry:Object.keys(indSet).sort(),
+    opts:{service:Object.keys(svc).sort(),year:Object.keys(yrs).sort().reverse(),tree:tree,
       brand:Object.keys(brandSet).map(function(id){return[id,brandSet[id]];}).sort(function(a,c){return a[1].localeCompare(c[1]);})}};
 }
 
 /* ── filtering ─────────────────────────────────────────────────────── */
-function nFilters(){var f=S.f,n=Object.keys(f.kinds).length;['service','year','industry','brand'].forEach(function(k){if(f[k])n++;});if(f.kept)n++;return n;}
+function nFilters(){var f=S.f,n=Object.keys(f.kinds).length;['service','year','brand'].forEach(function(k){if(f[k])n++;});if(Object.keys(f.inds).length)n++;if(f.kept)n++;return n;}
 function matchDocs(f,q,kind){
-  var D=S.data.docs,ks=Object.keys(f.kinds),qq=(q||'').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  var D=S.data.docs,ks=Object.keys(f.kinds),anyInd=Object.keys(f.inds).length>0,qq=(q||'').trim().toLowerCase().split(/\s+/).filter(Boolean);
   return D.filter(function(d){
     if(kind&&d.kind!==kind)return false;
     if(ks.length&&!f.kinds[d.kind])return false;
     if(f.service&&d.services.indexOf(f.service)<0)return false;
     if(f.year&&String(d.year)!==f.year)return false;
-    if(f.industry&&d.inds.indexOf(f.industry)<0)return false;
+    if(anyInd){var hit=false;for(var j=0;j<d.indIds.length;j++)if(f.inds[d.indIds[j]]){hit=true;break;}if(!hit)return false;}
     if(f.brand&&d.brandId!==f.brand)return false;
     if(f.kept&&!S.kept[d.id])return false;
     for(var i=0;i<qq.length;i++)if(d.hay.indexOf(qq[i])<0)return false;
@@ -400,12 +423,28 @@ function selHtml(key,label,opts){
   return'<div><div class="lb">'+label+'</div><div class="sel"><select data-f="'+key+'"><option value="">Any</option>'+opts.map(function(o){var v=Array.isArray(o)?o[0]:o,t=Array.isArray(o)?o[1]:o;
     return'<option value="'+esc(v)+'"'+(String(S.f[key])===String(v)?' selected':'')+'>'+esc(t)+'</option>';}).join('')+'</select>'+svg(I.dn,18,2)+'</div></div>';
 }
+function indField(){
+  var ids=Object.keys(S.f.inds),t='Any';
+  if(ids.length===1){S.data.opts.tree.forEach(function(g){g.kids.forEach(function(k){if(k.id===ids[0])t=k.label;});});}
+  else if(ids.length>1)t=ids.length+' industries';
+  return'<div><div class="lb">Industry</div><button class="sel pick'+(ids.length?' on':'')+'" data-a="indopen"><span>'+esc(t)+'</span>'+svg(I.dn,18,2)+'</button></div>';
+}
+function indSheetHtml(){
+  var T=S.data.opts.tree,sel=S.f.inds,n=matchDocs(S.f,S.cq,S.ckind).length,h='';
+  T.forEach(function(g){
+    var on=0;g.kids.forEach(function(k){if(sel[k.id])on++;});
+    h+='<button class="ig'+(on===g.kids.length?' on':'')+'" data-a="indgrp" data-v="'+esc(g.id)+'"><span>'+esc(g.label)+'</span><i>'+(on===g.kids.length?'Clear':(on?on+' of '+g.kids.length:'All'))+'</i></button>';
+    g.kids.forEach(function(k){h+='<button class="ir'+(sel[k.id]?' on':'')+'" data-a="indtog" data-v="'+esc(k.id)+'" aria-pressed="'+(sel[k.id]?'true':'false')+'"><span>'+esc(k.label)+'</span><em>'+(k.n?num(k.n):'')+'</em><u>'+(sel[k.id]?svg('<path d="M5 12l5 5l10-10"/>',16,3):'')+'</u></button>';});
+  });
+  return'<div class="scrim" data-a="sheet"></div><div class="sheet"><div><h3>Industry</h3>'+h+
+    '<div class="sb stick"><button class="bt w" data-a="indclear">Clear</button><button class="bt g" data-a="inddone">Show '+num(n)+'</button></div></div></div>';
+}
 function sheetHtml(){
   var O=S.data.opts,n=matchDocs(S.f,S.cq,S.ckind).length;
   return'<div class="scrim" data-a="sheet"></div><div class="sheet"><div><h3>Filter</h3><div class="opt">'+
     ['video','website','case_study','other'].map(function(k){return'<button class="op'+(S.f.kinds[k]?' on':'')+'" data-a="fkind" data-v="'+k+'">'+KIND_LABEL[k]+'</button>';}).join('')+'</div>'+
     '<div class="two">'+selHtml('service','Service',O.service)+selHtml('year','Year',O.year)+'</div>'+
-    '<div class="two">'+selHtml('industry','Industry',O.industry)+selHtml('brand','Brand',O.brand)+'</div>'+
+    '<div class="two">'+indField()+selHtml('brand','Brand',O.brand)+'</div>'+
     '<div class="lb">Kept on phone</div><div class="opt"><button class="op'+(S.f.kept?'':' on')+'" data-a="fkept" data-v="0">All</button><button class="op'+(S.f.kept?' on':'')+'" data-a="fkept" data-v="1">Kept only</button></div>'+
     '<div class="sb"><button class="bt w" data-a="fclear">Clear</button><button class="bt g" data-a="sheet">Show '+num(n)+'</button></div></div></div>';
 }
@@ -415,7 +454,9 @@ function draw(keepScroll){
   var y=window.scrollY,h;
   if(!S.data){$app.innerHTML='<div class="center"><h1>Client Centre</h1><p>Loading…</p></div>';return;}
   h=S.tab==='col'?colPage():S.tab==='cli'?(S.client?clientPage():cliPage()):manPage();
-  $app.innerHTML=h+navHtml()+(S.sheet?sheetHtml():'');
+  var sh=document.querySelector('.sheet>div'),st=sh&&keepScroll?sh.scrollTop:0;
+  $app.innerHTML=h+navHtml()+(S.sheet?(S.indSheet?indSheetHtml():sheetHtml()):'');
+  if(st){sh=document.querySelector('.sheet>div');if(sh)sh.scrollTop=st;}
   if(keepScroll)window.scrollTo(0,y);else window.scrollTo(0,0);
   watchMore();
 }
@@ -512,12 +553,17 @@ document.addEventListener('click',function(ev){
   else if(a==='keep'){keepToggle(v);}
   else if(a==='client'){S.client=v||null;S.ctab='work';S.open=null;S.shown=STEP;draw();}
   else if(a==='ctab'){S.ctab=v;S.open=null;S.shown=STEP;draw(true);}
-  else if(a==='sheet'){S.sheet=!S.sheet;S.shown=STEP;S.open=null;draw(true);}
+  else if(a==='indopen'){S.indSheet=true;draw();}
+  else if(a==='inddone'){S.indSheet=false;draw();}
+  else if(a==='indclear'){S.f.inds={};draw(true);}
+  else if(a==='indtog'){if(S.f.inds[v])delete S.f.inds[v];else S.f.inds[v]=1;draw(true);}
+  else if(a==='indgrp'){S.data.opts.tree.forEach(function(g){if(g.id!==v)return;var all=g.kids.every(function(k){return S.f.inds[k.id];});g.kids.forEach(function(k){if(all)delete S.f.inds[k.id];else S.f.inds[k.id]=1;});});draw(true);}
+  else if(a==='sheet'){S.indSheet=false;S.sheet=!S.sheet;S.shown=STEP;S.open=null;draw(true);}
   else if(a==='fkind'){if(S.f.kinds[v])delete S.f.kinds[v];else S.f.kinds[v]=1;draw(true);}
   else if(a==='fkept'){S.f.kept=v==='1';draw(true);}
-  else if(a==='fclear'){S.f={kinds:{},service:'',year:'',industry:'',brand:'',kept:false};draw(true);}
+  else if(a==='fclear'){S.f={kinds:{},service:'',year:'',inds:{},brand:'',kept:false};draw(true);}
   else if(a==='clearq'){if(v==='cq')S.cq='';else S.clq='';S.shown=STEP;draw(true);}
-  else if(a==='showkept'){S.f={kinds:{},service:'',year:'',industry:'',brand:'',kept:true};S.cq='';S.ckind='';S.tab='col';S.shown=STEP;draw();}
+  else if(a==='showkept'){S.f={kinds:{},service:'',year:'',inds:{},brand:'',kept:true};S.cq='';S.ckind='';S.tab='col';S.shown=STEP;draw();}
   else if(a==='refresh'){refresh(false);}
   else if(a==='signout'){signOut();}
   else if(a==='ms'){sb.auth.signInWithOAuth({provider:'azure',options:{scopes:'email openid profile',redirectTo:location.origin+location.pathname}}).then(function(r){if(r.error)signInScreen(r.error.message||'Microsoft could not be reached');});}
