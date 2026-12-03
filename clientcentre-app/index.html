@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta name="cc-tool-version" content="V2.2 Salzburg"/>
+<meta name="cc-tool-version" content="V2.3 Salzburg"/>
 <title>Client Centre</title>
 <meta name="theme-color" content="#E4E2DD">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -83,6 +83,9 @@
    V2.2, 3 Dec: Chirag on a client's page: the about card shows only on
    People; tiles read Work, Contracts, People; and running contracts sit
    under their own heading, apart from ended ones, which are dimmed.
+   V2.3, 3 Dec: Chirag on the Clients list: with no logo the tile stays
+   empty (no initial); Active is a small green tick after the name, not
+   a pill (his pick A3 from mockup 03).
    PEOPLE AND CONTRACTS ARE DECIDED BY THE DATABASE, not by this file:
    it asks, and the database answers only for roles allowed to read
    them (it refuses the Sales role). No answer, no tab content.
@@ -139,7 +142,7 @@ a{color:inherit;text-decoration:none}
 .row2 .chp{background:var(--soft)}
 .lg{width:60px;height:44px;border-radius:14px;background:var(--soft);flex:none;position:relative;overflow:hidden}
 .lg img{position:absolute;left:7px;top:6px;width:calc(100% - 14px);height:calc(100% - 12px);object-fit:contain;display:block}
-.row2[data-a=client] .av2{margin:0 9px}
+.tx b.nm{display:flex;align-items:center;gap:6px;overflow:visible}.tx b.nm span{font:inherit;color:inherit;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tk{width:15px;height:15px;flex:none}
 .rnd{width:40px;height:40px;border-radius:50%;background:var(--chip);display:grid;place-items:center;flex:none}
 .cnt{min-width:34px;height:30px;border-radius:15px;background:var(--ink);color:#fff;font-size:13px;font-weight:600;display:grid;place-items:center;padding:0 10px;flex:none}.cnt.n{background:var(--chip);color:var(--mut)}
 .hd2{display:flex;align-items:center;gap:10px;padding:2px 2px 4px}
@@ -227,7 +230,7 @@ html.kb .qf{bottom:calc(var(--kb,0px) + 8px)}
 var SB_URL='https://qsxldzqdjdplffxqdokd.supabase.co';
 var SB_KEY='sb_publishable_6ng_3jnvQbJUZifYTxmRrw_0yhCZuY9';
 var SHELF=SB_URL+'/functions/v1/shelf';
-var VERSION='V2.2 Salzburg';
+var VERSION='V2.3 Salzburg';
 var GATE_TOOL='proposal_bank', GATE_KEY='page_phone_app';
 var PAGE=1000, MAX_PAGES=20, STEP=40, FIRST_CARDS=14, FIRST_ROWS=24;
 var sb=window.supabase.createClient(SB_URL,SB_KEY);
@@ -542,13 +545,14 @@ function colPage(){
     '<div id="list">'+listWrap(list)+'</div></div>';
 }
 function listWrap(list){return'<div class="lst">'+listHtml(list)+'</div>';}
+var TICK='<svg class="tk" viewBox="0 0 16 16" role="img" aria-label="Active"><circle cx="8" cy="8" r="8" fill="#8DB37C"/><path d="M4.6 8.3l2.2 2.2 4.6-4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function cliRows(){
   var L=matchClients();
   if(!L.length)return'<div class="empty">Nothing matches</div>';
   var n=Math.min(S.shown,L.length),h='';
   for(var i=0;i<n;i++){var c=L[i],ini=esc((c.name||'?').charAt(0).toUpperCase()),sub=[c.work?num(c.work)+(c.work===1?' collateral':' collaterals'):'No collaterals',c.brands?c.brands+(c.brands===1?' brand':' brands'):''].filter(Boolean).join(' · ');
-    h+='<button class="row2" data-a="client" data-v="'+esc(c.id)+'">'+(S.logo[c.id]?'<span class="lg" data-i="'+ini+'"><img src="'+esc(S.logo[c.id])+'" alt="" loading="lazy" decoding="async"></span>':'<span class="av2">'+ini+'</span>')+
-      '<div class="tx"><b>'+esc(c.name)+'</b><span>'+sub+'</span></div>'+(c.active?'<span class="chp st"><i></i>Active</span>':'')+'</button>';}
+    h+='<button class="row2" data-a="client" data-v="'+esc(c.id)+'"><span class="lg">'+(S.logo[c.id]?'<img src="'+esc(S.logo[c.id])+'" alt="" loading="lazy" decoding="async">':'')+'</span>'+
+      '<div class="tx"><b class="nm"><span>'+esc(c.name)+'</span>'+(c.active?TICK:'')+'</b><span>'+sub+'</span></div></button>';}
   if(n<L.length)h+='<div class="more" id="more">'+num(n)+' of '+num(L.length)+'</div>';
   return h;
 }
@@ -831,7 +835,7 @@ if(window.visualViewport){var vvf=function(){var v=window.visualViewport,k=Math.
   window.visualViewport.addEventListener('resize',vvf);window.visualViewport.addEventListener('scroll',vvf);}
 document.addEventListener('change',function(ev){var g=ev.target.getAttribute,k=g&&ev.target.getAttribute('data-f'),ck=g&&ev.target.getAttribute('data-cf');if(k){S.f[k]=ev.target.value;draw(true);}else if(ck){S.cf[ck]=ev.target.value;S.shown=STEP;draw(true);}});
 /* a logo that will not draw gives way to the initial */
-document.addEventListener('error',function(ev){var t=ev.target,p=t&&t.tagName==='IMG'&&t.parentNode;if(p&&p.className==='lg'){p.className='av2';p.textContent=p.getAttribute('data-i')||'';}},true);
+document.addEventListener('error',function(ev){var t=ev.target,p=t&&t.tagName==='IMG'&&t.parentNode;if(p&&p.className==='lg')p.removeChild(t);},true);
 document.addEventListener('submit',function(ev){
   if(ev.target.id!=='pw')return;ev.preventDefault();
   var em=document.getElementById('em').value.trim(),pw=document.getElementById('pwd').value,er=document.getElementById('err');
