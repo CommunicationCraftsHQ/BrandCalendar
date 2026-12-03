@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.24 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.25 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.24 Cappadocia";
+const TOOL_VERSION="V120.25 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -62677,6 +62677,432 @@ document.addEventListener("click",()=>{ if(view==="numbers"&&NS2.mmenu){ NS2.mme
 .mdb-trow .sbadge{max-height:18px;line-height:18px;overflow:hidden;align-self:center}
 @media (max-width:900px){.ns2aud{grid-template-columns:1fr}.ns2det{grid-template-columns:repeat(2,1fr);padding-left:18px}}
 </style>
+
+<style id="v12025-css">
+/* == V120.25 CAPPADOCIA · COLUMN ORDER AND SAVED VIEWS ==
+   Chirag, 3 Dec 2026 (mockup "01 - Calendar column order and saved views", approved). */
+.bpanel .brk-ioh.sv-h{justify-content:space-between;}
+.bpanel .brk-ioh .sv-rs{font-size:11.5px;font-weight:700;color:var(--acc);letter-spacing:0;text-transform:none;cursor:pointer;}
+.bpanel .brow .sv-grip{color:#B9B4AA;display:inline-flex;align-items:center;font-size:15px;cursor:grab;margin:0 -3px 0 -4px;}
+.bpanel .brow:hover .sv-grip{color:var(--muted);}
+.bpanel .brow.brk-lock .sv-grip{visibility:hidden;}
+.bpanel .brow.sv-drag{opacity:.4;}
+.bpanel .brow.sv-over{box-shadow:inset 0 2px 0 var(--acc);}
+.mdb-trow.bfav.sv-save .bfav-st{color:#B9B4AA;}
+.mdb-trow.bfav.sv-save .nm{color:var(--muted);}
+.mdb-trow.bfav.sv-save:hover .nm{color:var(--text);}
+</style>
+<script>
+/* == V120.25 CAPPADOCIA · COLUMN ORDER AND SAVED VIEWS ==================
+   Chirag, 3 Dec 2026: "wherever there are column selectors, I can change the order of the columns
+   exactly how we have set it up in the other tools ... option to save a view, just like the Client
+   Centre, where you can edit or delete a view and create a view. The name is Saved views."
+
+   COLUMN ORDER. Every Columns list (Tasks, Promotions, Numbers, Ac Mgmt, Trash) gets a handle per
+   line; a line dropped on another takes its place. The order is the person's own (this browser).
+   Where a list draws its cells from a column list, that list is put in the new order. Where the
+   cells are written out by hand (Tasks, Trash, four Ac Mgmt tabs) the cells stay where they are in
+   the page and the grid places them in the new order.
+
+   SAVED VIEWS. One section in the left panel on the same five pages. A view holds the filters, the
+   search, the sort, the columns shown and their order. Tasks keeps task_favourites and Promotions
+   keeps its saved_views rows, so nothing anyone saved is lost; the other three use saved_views too. */
+const SV_LS="cc-colord";
+let SVO=(()=>{ try{ return JSON.parse(localStorage.getItem(SV_LS)||"{}")||{}; }catch(e){ return {}; } })();
+let SV_DRAG=null, SV_NAMING=null;
+const SV_DEF={};
+function svAcArr(){ return {dlv:typeof ACX_DCOLS!=="undefined"?ACX_DCOLS:null,prod:typeof ACX_PRCOLS!=="undefined"?ACX_PRCOLS:null,
+  dlb:typeof ACX_SOCOLS!=="undefined"?ACX_SOCOLS:null,alloc:typeof ACX_ALCOLS!=="undefined"?ACX_ALCOLS:null}; }
+(function(){
+  SV_DEF.tasks=BRK_COLS.map(c=>c[0]);
+  SV_DEF.promotions=PR_COLS.filter(c=>c.label).map(c=>c.k);
+  SV_DEF.numbers=NS2_COLS.map(c=>c.k);
+  SV_DEF.trash=TR_COLS.map(c=>c[0]);
+  const A=svAcArr(); Object.keys(A).forEach(t=>{ if(A[t]) SV_DEF["ac:"+t]=A[t].map(c=>c[0]); });
+})();
+let svAcBase=acColsNow;   /* the tab's columns in the order the page gave them */
+function svKey(page){ return page==="accounts"?"ac:"+AC.tab:page; }
+function svDef(page){ const k=svKey(page); if(SV_DEF[k]) return SV_DEF[k]; if(page==="accounts") return svAcBase().map(c=>c[0]); return []; }
+function svSeq(def,saved){
+  if(!saved||!saved.length) return def.slice();
+  const seq=saved.filter(k=>def.includes(k));
+  def.forEach((k,i)=>{ if(seq.includes(k)) return; const at=i>0?seq.indexOf(def[i-1]):-1; seq.splice(at+1,0,k); });
+  return seq;
+}
+function svOrdNow(page){ return svSeq(svDef(page),SVO[svKey(page)]); }
+function svCustom(page){ return svOrdNow(page).join("|")!==svDef(page).join("|"); }
+function svInPlace(arr,keyOf,seq,keepFirst){
+  const head=keepFirst?arr.filter(keepFirst):[], rest=keepFirst?arr.filter(x=>!keepFirst(x)):arr.slice();
+  const m=new Map(rest.map(x=>[keyOf(x),x]));
+  const out=seq.filter(k=>m.has(k)).map(k=>m.get(k)).concat(rest.filter(x=>!seq.includes(keyOf(x))));
+  arr.splice(0,arr.length,...head.concat(out));
+}
+function svApply(page){
+  if(page==="tasks") svInPlace(BRK_COLS,c=>c[0],svOrdNow("tasks"));
+  else if(page==="promotions") svInPlace(PR_COLS,c=>c.k,svOrdNow("promotions"),c=>!c.label);
+  else if(page==="numbers") svInPlace(NS2_COLS,c=>c.k,svOrdNow("numbers"));
+  else if(page==="trash") svInPlace(TR_COLS,c=>c[0],svOrdNow("trash"));
+  else if(page==="accounts"){ const A=svAcArr(); Object.keys(A).forEach(t=>{ if(A[t]&&SV_DEF["ac:"+t]) svInPlace(A[t],c=>c[0],svSeq(SV_DEF["ac:"+t],SVO["ac:"+t])); }); }
+  svCss();
+}
+/* the cells written out by hand: the grid places them in the new order */
+const SV_TKC={pj:[".h-pj",".brl-pjc"],st:[".h-st",".brl-stw"],ms:[".h-ms",".brl-sg"],dlv:[".h-dlv",".brl-dw"],own:[".c-own",".c-own"],due:[".c-due",".c-due"],lnk:[".c-lnk",".c-lnk"]};
+function svCss(){
+  let css="";
+  if(svCustom("tasks")){
+    svOrdNow("tasks").forEach((k,i)=>{ const c=SV_TKC[k]; if(c) css+=`.brl.svo .brl-hd>${c[0]},.brl.svo .brl-tr>${c[1]}{order:${i+1};}`; });
+    css+=`.brl.svo .brl-hd>span:last-child,.brl.svo .brl-tr>.brl-dots{order:99;}`;
+  }
+  if(svCustom("trash")){
+    const V={brand:"var(--tr-b,170px)",who:"var(--tr-w,170px)",when:"var(--tr-d,130px)"}, C={brand:".c-brand",who:".c-who",when:".c-when"}, o=svOrdNow("trash");
+    css+=`.brl.trl>.brl-hd,.brl.trl>.brl-tr{grid-template-columns:3px 20px minmax(0,1fr) ${o.map(k=>V[k]).join(" ")} 30px;}`;
+    o.forEach((k,i)=>{ css+=`.brl.trl>.brl-hd>${C[k]},.brl.trl>.brl-tr>${C[k]}{order:${i+1};}`; });
+    css+=`.brl.trl>.brl-hd>span:last-child,.brl.trl>.brl-tr>:last-child{order:99;}`;
+  }
+  try{
+    const t=AC.tab, arr=svAcArr()[t], def=SV_DEF["ac:"+t];
+    if(arr&&def&&arr.map(c=>c[0]).join("|")!==def.join("|")){
+      const dom=def.filter(k=>!AC_HIDE.has(k)), cur=arr.map(c=>c[0]).filter(k=>!AC_HIDE.has(k));
+      dom.forEach((k,i)=>{ css+=`#ac-list .acx-list .acx-r>:nth-child(${i+2}){order:${cur.indexOf(k)+1};}`; });
+      css+=`#ac-list .acx-list .acx-r>:nth-child(${dom.length+2}){order:99;}`;
+    }
+  }catch(e){}
+  let el=document.getElementById("sv-order-css");
+  if(!el){ el=document.createElement("style"); el.id="sv-order-css"; document.head.appendChild(el); }
+  el.textContent=css?`@media(min-width:769px){${css}}`:"";
+}
+function svRerender(page){
+  try{
+    if(page==="accounts"){ acList(); acColsSync(); }
+    else if(page==="trash"){ trList(); trColsSync(); }
+    else render();
+  }catch(e){}
+}
+function svSetOrder(page,keys){
+  const k=svKey(page);
+  if(!keys||keys.join("|")===svDef(page).join("|")) delete SVO[k]; else SVO[k]=keys.slice();
+  try{ localStorage.setItem(SV_LS,JSON.stringify(SVO)); }catch(e){}
+  svApply(page); svRerender(page); svFill(page); svSide(page);
+}
+/* ── the Columns list, one build for all five pages ────────────────── */
+function svCols(page){
+  if(page==="tasks") return {panel:"brk-cols-panel",lock:"Task",list:BRK_COLS.map(([k,l])=>[k,l,!BRK_HIDE.has(k)])};
+  if(page==="promotions"){ const on=prShown(); return {panel:"brk-cols-panel",lock:"Promotion",list:PR_COLS.filter(c=>c.label).map(c=>[c.k,c.label,on.indexOf(c.k)>-1])}; }
+  if(page==="numbers") return {panel:"brk-cols-panel",lock:"Post",list:NS2_COLS.map(c=>[c.k,c.label,!(NS2.hide&&NS2.hide[c.k])])};
+  if(page==="accounts") return {panel:"ac-cols-panel",lock:AC.tab==="alloc"?"Person":"Brand",list:acColsNow().map(([k,l])=>[k,l,!AC_HIDE.has(k)])};
+  return {panel:"tr-cols-panel",lock:"Item",list:TR_COLS.map(([k,l])=>[k,l,!TR_HIDE.has(k)])};
+}
+function svFlip(page,k){
+  if(page==="tasks") brColFlip(k);
+  else if(page==="promotions"){ if(k) prColToggle(null,k); else prColReset(null); svFill(page); }
+  else if(page==="numbers"){ if(k) ns2ColToggle(k); else { NS2.hide={}; render(); } svFill(page); }
+  else if(page==="accounts") acColFlip(k);
+  else trColFlip(k);
+  svSide(page);
+}
+function svReset(page){ svFlip(page,""); svSetOrder(page,null); }
+function svFill(page){
+  const c=svCols(page), el=document.getElementById(c.panel); if(!el) return;
+  el.innerHTML=`<div class="brk-ioh sv-h"><span>Columns</span><span class="sv-rs" data-sv-reset onclick="event.stopPropagation();svReset('${page}')">Reset</span></div>
+    <div class="brow brk-lock"><span class="sv-grip"><i class="ti ti-grip-vertical"></i></span><span class="brk-bx on"><i class="ti ti-lock"></i></span><span class="bnm">${c.lock}</span></div>`+
+    c.list.map(([k,l,on])=>`<div class="brow" data-svk="${k}" draggable="true" onclick="svFlip('${page}','${k}')"
+      ondragstart="svDS(event,'${page}','${k}')" ondragover="svDO(event,'${k}')" ondragleave="this.classList.remove('sv-over')" ondrop="svDP(event,'${page}','${k}')" ondragend="svDE()">
+      <span class="sv-grip" title="Drag to change the order"><i class="ti ti-grip-vertical"></i></span><span class="brk-bx${on?" on":""}">${on?"✓":""}</span><span class="bnm">${escHtml(l)}</span></div>`).join("");
+}
+function svDS(e,page,k){ SV_DRAG={page,k}; try{ e.dataTransfer.effectAllowed="move"; e.dataTransfer.setData("text/plain",k); }catch(x){} const r=e.currentTarget; setTimeout(()=>{ try{ r.classList.add("sv-drag"); }catch(x){} },0); }
+function svDO(e,k){ if(!SV_DRAG) return; e.preventDefault(); if(SV_DRAG.k!==k) e.currentTarget.classList.add("sv-over"); }
+function svDP(e,page,k){
+  e.preventDefault(); e.stopPropagation();
+  const d=SV_DRAG; SV_DRAG=null;
+  if(!d||d.page!==page||d.k===k){ svFill(page); return; }
+  const keys=svOrdNow(page), a=keys.indexOf(d.k), b=keys.indexOf(k);
+  if(a<0||b<0){ svFill(page); return; }
+  keys.splice(a,1); keys.splice(b,0,d.k);
+  svSetOrder(page,keys);
+}
+function svDE(){ SV_DRAG=null; document.querySelectorAll(".bpanel .brow.sv-drag,.bpanel .brow.sv-over").forEach(x=>x.classList.remove("sv-drag","sv-over")); }
+brColsFill=function(){ svFill("tasks"); };
+prColsFill=function(){ svFill("promotions"); };
+ns2ColsFill=function(){ svFill("numbers"); };
+acColsFill=function(){ svFill("accounts"); };
+trColsFill=function(){ svFill("trash"); };
+/* Tasks: the grid is written out even when no column is hidden, once the order is the person's own */
+(function(){
+  const bc=brColsClass; brColsClass=function(){ return bc.apply(this,arguments)+(svCustom("tasks")?" cx svo":""); };
+  const bg=brColsGrid; brColsGrid=function(){
+    const H=brHideNow(); if(H.size||!svCustom("tasks")) return bg.apply(this,arguments);
+    const W1={pj:"150px",st:"140px",ms:"150px",dlv:"150px",own:"104px",due:"112px",lnk:"44px"};
+    const W2={pj:"120px",st:"130px",ms:"120px",dlv:"120px",own:"92px",due:"100px",lnk:"40px"};
+    const g=W=>["3px","20px","minmax(0,1fr)"].concat(BRK_COLS.map(([k])=>k).filter(k=>W[k]).map(k=>W[k])).concat(["30px"]).join(" ");
+    return `--brg1:${g(W1)};--brg2:${g(W2)};`;
+  };
+  /* Ac Mgmt: Team and Health draw from the column list, so the list itself is put in order */
+  const ac=acColsNow; svAcBase=ac;
+  acColsNow=function(){
+    const r=ac.apply(this,arguments), o=SVO["ac:"+AC.tab]; if(!o||!o.length) return r;
+    const seq=svSeq(r.map(c=>c[0]),o), m=new Map(r.map(c=>[c[0],c]));
+    return seq.map(k=>m.get(k));
+  };
+  const al=acList; acList=function(){ const r=al.apply(this,arguments); try{ svCss(); }catch(e){} return r; };
+})();
+["tasks","promotions","numbers","trash","accounts"].forEach(p=>{ try{ svApply(p); }catch(e){} });
+
+/* ── what a view holds about the columns ───────────────────────────── */
+function svColsNow(page){
+  let hide=[];
+  if(page==="tasks") hide=[...BRK_HIDE];
+  else if(page==="promotions"){ const on=prShown(); hide=SV_DEF.promotions.filter(k=>on.indexOf(k)<0); }
+  else if(page==="numbers") hide=SV_DEF.numbers.filter(k=>NS2.hide&&NS2.hide[k]);
+  else if(page==="accounts") hide=svDef("accounts").filter(k=>AC_HIDE.has(k));
+  else hide=[...TR_HIDE];
+  return {hide:hide.slice().sort(),order:svOrdNow(page)};
+}
+function svColsSet(page,c){
+  if(!c) return;
+  const hide=(c.hide||[]).filter(k=>svDef(page).includes(k));
+  if(page==="tasks"){ BRK_HIDE.clear(); hide.forEach(k=>BRK_HIDE.add(k)); try{ localStorage.setItem("cc-br-cols",JSON.stringify([...BRK_HIDE])); }catch(e){} }
+  else if(page==="promotions") PR.cols=SV_DEF.promotions.filter(k=>!hide.includes(k));
+  else if(page==="numbers"){ NS2.hide={}; hide.forEach(k=>{ NS2.hide[k]=true; }); }
+  else if(page==="accounts"){ svDef("accounts").forEach(k=>AC_HIDE.delete(k)); hide.forEach(k=>AC_HIDE.add(k)); try{ localStorage.setItem("cc-ac-cols",JSON.stringify([...AC_HIDE])); }catch(e){} }
+  else { TR_HIDE.clear(); hide.forEach(k=>TR_HIDE.add(k)); try{ localStorage.setItem("cc-tr-cols",JSON.stringify([...TR_HIDE])); }catch(e){} }
+  const k=svKey(page), o=svSeq(svDef(page),c.order||[]);
+  if(o.join("|")===svDef(page).join("|")) delete SVO[k]; else SVO[k]=o;
+  try{ localStorage.setItem(SV_LS,JSON.stringify(SVO)); }catch(e){}
+  svApply(page);
+  try{ const c=svCols(page), el=document.getElementById(c.panel); if(el&&el.classList.contains("open")) svFill(page); }catch(e){}
+}
+function svColsEq(a,b){ const n=c=>JSON.stringify({h:((c&&c.hide)||[]).slice().sort(),o:(c&&c.order)||[]}); return n(a)===n(b); }
+/* a view is the one on screen when everything it holds is what the page shows */
+function svMatch(spec,now){
+  spec=spec||{};
+  if(JSON.stringify(bfavNorm(spec))!==JSON.stringify(bfavNorm(now))) return false;
+  if(spec.cols&&!svColsEq(spec.cols,now.cols)) return false;
+  if(spec.sort!=null&&now.sort!=null&&spec.sort!==now.sort) return false;
+  if(spec.am!=null&&now.am!=null&&spec.am!==now.am) return false;
+  if(spec.kind!=null&&now.kind!=null&&spec.kind!==now.kind) return false;
+  return true;
+}
+function svSide(page){
+  try{
+    if(page==="tasks"){ if(view==="branding") buildBrandingSidebar(); }
+    else if(page==="promotions"){ if(view==="promotions") buildPromotionsSidebar(); }
+    else if(page==="numbers"){ if(view==="numbers") ns2Side(); }
+    else if(page==="accounts"){ if(view==="accounts") buildAccountsSidebar(); }
+    else if(page==="trash"){ if(view==="trash") buildTrashSidebar(); }
+  }catch(e){}
+}
+function svMine(page){
+  if(page==="tasks") return BFAV.mine;
+  if(page==="promotions") return PRFAV.mine;
+  const pk=SVA[page].pk(); return SVX.rows.filter(x=>x.page===pk);
+}
+function svNowOf(page){ return page==="tasks"?bfavNow():page==="promotions"?prfavNow():SVA[page].now(); }
+function svStoreOk(page){ return page==="tasks"?BFAV.ok:page==="promotions"?PRFAV.ok:SVX.ok; }
+function svMaySave(page){
+  if(!(typeof ME==="object"&&ME&&ME.email)||!svStoreOk(page)) return false;
+  const now=svNowOf(page); return !svMine(page).some(x=>svMatch(x.spec,now));
+}
+function svSaveRow(page){
+  if(!svMaySave(page)) return "";
+  if(SV_NAMING===page) return `<div class="mdb-trow menu" onclick="event.stopPropagation()"><input class="mdb-ren" id="sv-name" maxlength="60" placeholder="Name this view"
+      onkeydown="if(event.key==='Enter'){event.preventDefault();svSave('${page}',this.value);}if(event.key==='Escape'){SV_NAMING=null;svSide('${page}');}"
+      onblur="if(!this.value.trim()&&SV_NAMING==='${page}'){SV_NAMING=null;svSide('${page}');}"></div>`;
+  return `<div class="mdb-trow bfav sv-save" data-sv-save onclick="event.stopPropagation();svName('${page}')"><span class="bfav-st">☆</span><span class="nm">Save this view</span></div>`;
+}
+function svName(page){ SV_NAMING=page; svSide(page); const i=document.getElementById("sv-name"); if(i) i.focus(); }
+let SV_BUSY=false;
+async function svSave(page,v){
+  const name=String(v||"").trim().slice(0,60);
+  if(!name){ toast("Give the view a name","err"); return; }
+  const names=svMine(page).map(x=>x.name).concat(page==="tasks"?BFAV_BUILTIN.map(x=>x.name):page==="promotions"?PRFAV_BUILTIN.map(x=>x.name):[]);
+  if(names.some(n=>String(n).toLowerCase()===name.toLowerCase())){ toast(`There is already a view called “${escHtml(name)}”`,"err"); return; }
+  if(SV_BUSY) return; SV_BUSY=true;
+  try{
+    if(page==="tasks"){
+      const me=String(ME.email||"").toLowerCase(); if(!me) return;
+      const row={id:crypto.randomUUID(),user_email:me,name,spec:bfavNow(),sort:BFAV.mine.length,created_at:new Date().toISOString(),deleted_at:null};
+      const r=await sb.from("task_favourites").insert([row]);
+      if(r.error){ toast("Not saved — "+escHtml(r.error.message),"err"); return; }
+      BFAV.mine.push(row);
+    }else{
+      const pk=page==="promotions"?"promotions":SVA[page].pk();
+      const r=await sb.from("saved_views").insert({tool:"calendar",page:pk,name,spec:svNowOf(page),sort:svMine(page).length}).select("id,name,spec,sort,page").single();
+      if(r.error){ toast("Not saved — "+escHtml(r.error.message),"err"); return; }
+      const row=r.data||{}; if(!row.page) row.page=pk;
+      if(page==="promotions") PRFAV.mine.push(row); else SVX.rows.push(row);
+    }
+    SV_NAMING=null; svSide(page); toast(`★ ${escHtml(name)} saved`);
+  }finally{ SV_BUSY=false; }
+}
+/* the two panels that already had favourites: the heading, the menu words and the Save line */
+function svDecor(page){
+  const sm=document.getElementById("sb-months"); if(!sm) return;
+  const h=[...sm.querySelectorAll(".s-lbl span")].find(x=>x.textContent.trim()==="Favourites"); if(h) h.textContent="Saved views";
+  sm.querySelectorAll(".mdb-mi").forEach(m=>{ if(/Update to the current filter/.test(m.textContent)&&m.lastChild) m.lastChild.textContent="Update to the current view"; });
+  if(sm.querySelector("[data-sv-save],#sv-name")) return;
+  const rows=sm.querySelectorAll(".mdb-trow.bfav[data-fav]"), ren=sm.querySelector("#bfav-ren,#prfav-ren");
+  let last=rows[rows.length-1]; const rr=ren&&ren.closest(".mdb-trow");
+  if(rr&&(!last||(last.compareDocumentPosition(rr)&Node.DOCUMENT_POSITION_FOLLOWING))) last=rr;
+  if(last){ last.insertAdjacentHTML("afterend",svSaveRow(page)); if(SV_NAMING===page&&!ren){ const i=document.getElementById("sv-name"); if(i&&document.activeElement!==i) i.focus(); } }
+}
+/* ── Tasks ─────────────────────────────────────────────────────────── */
+(function(){
+  const bn=bfavNow; bfavNow=function(){ const s=bn.apply(this,arguments); s.cols=svColsNow("tasks"); return s; };
+  bfavOnId=function(){
+    const now=bfavNow(), own=BFAV.mine.find(x=>svMatch(x.spec||{f:[]},now)); if(own) return own.id;
+    const n=bfavNorm(now); if(!n.f.length&&!n.q) return null;
+    const h=BFAV_BUILTIN.find(x=>bfavSame(x.spec,now)); return h?h.id:null;
+  };
+  bfavPick=function(id){
+    const x=bfavAll().find(y=>y.id===id); if(!x) return;
+    BFAV.menu=null;
+    if(bfavOnId()===id){ brFilter.f=[]; brFilter.q=""; }
+    else{
+      bfavSet(x.spec);
+      if(x.spec&&x.spec.sort&&BR_SORT[x.spec.sort]&&x.spec.sort!==brSort){ brSort=x.spec.sort; try{ localStorage.setItem(BR_SORT_LS,brSort); }catch(e){} }
+      if(x.spec&&x.spec.cols) svColsSet("tasks",x.spec.cols);
+    }
+    btsRefresh();
+  };
+  bfavSaveHtml=function(){ return ""; };   /* the star on the filter row is gone; Save this view is in the panel */
+  bfavUpdate=async function(id){
+    BFAV.menu=null;
+    const x=BFAV.mine.find(y=>y.id===id); if(!x) return;
+    const spec=bfavNow();
+    const r=await sb.from("task_favourites").update({spec,updated_at:new Date().toISOString()}).eq("id",id);
+    if(r.error){ toast("Not updated — "+escHtml(r.error.message),"err"); return; }
+    x.spec=spec; render(); toast(`★ ${escHtml(x.name)} updated`);
+  };
+  const bs=buildBrandingSidebar; buildBrandingSidebar=function(){ const r=bs.apply(this,arguments); try{ svDecor("tasks"); }catch(e){} return r; };
+})();
+/* ── Promotions ────────────────────────────────────────────────────── */
+(function(){
+  const pn=prfavNow; prfavNow=function(){ const s=pn.apply(this,arguments); s.cols=svColsNow("promotions"); return s; };
+  prfavOnId=function(){
+    const now=prfavNow(), own=PRFAV.mine.find(x=>svMatch(x.spec||{f:[]},now)); if(own) return own.id;
+    const h=PRFAV_BUILTIN.find(x=>prfavSame(x.spec,now)); return h?h.id:null;
+  };
+  prfavPick=function(id,spec){
+    const x=spec?{id,spec}:prfavAll().find(y=>y.id===id); if(!x) return;
+    PRFAV.menu=null;
+    const on=spec?prfavSame(x.spec,prfavNow()):prfavOnId()===id;
+    if(on&&!(x.spec.f||[]).length&&!x.spec.q) return;
+    if(on) prfavSet({f:[],q:""});
+    else{ prfavSet(x.spec); if(x.spec.cols) svColsSet("promotions",x.spec.cols); }
+    render();
+  };
+  prfavStarHtml=function(){ return ""; };
+  prfavUpdate=async function(id){
+    PRFAV.menu=null; const x=PRFAV.mine.find(y=>y.id===id); if(!x) return;
+    const spec=prfavNow();
+    const r=await sb.from("saved_views").update({spec,updated_at:new Date().toISOString()}).eq("id",id);
+    if(r.error){ toast("Not updated — "+escHtml(r.error.message),"err"); return; }
+    x.spec=spec; render(); toast(`★ ${escHtml(x.name)} updated`);
+  };
+  const ps=buildPromotionsSidebar; buildPromotionsSidebar=function(){ const r=ps.apply(this,arguments); try{ svDecor("promotions"); }catch(e){} return r; };
+})();
+/* ── Numbers, Ac Mgmt, Trash: the same section, new on these three ─── */
+const SVX={rows:[],ok:false,tried:false,menu:null,ren:null};
+const svF=fs=>(fs||[]).map(x=>({k:x.k,op:fltOpOf(x),vals:[...(x.vals||[])]}));
+const svFS=spec=>((spec&&spec.f)||[]).map(x=>({k:x.k,op:x.op||"is",vals:new Set(x.vals||[])}));
+const SVA={
+  numbers:{pk:()=>"numbers",view:"numbers",
+    now:()=>({f:svF(NS2.f),q:NS2.q||"",sort:NS2.sort||"date",cols:svColsNow("numbers")}),
+    put:s=>{ NS2.f=svFS(s); NS2.q=String((s&&s.q)||""); if(s&&s.sort) NS2.sort=s.sort; },
+    keep:()=>({f:NS2.f,q:NS2.q,sort:NS2.sort}), back:k=>{ NS2.f=k.f; NS2.q=k.q; NS2.sort=k.sort; },
+    n:()=>ns2Shown().length, re:()=>render()},
+  accounts:{pk:()=>"accounts:"+AC.tab,view:"accounts",
+    now:()=>({f:svF(AC.f),q:AC.q||"",sort:AC.tab==="people"?AC.sortP:AC.sort,am:AC.am||"all",cols:svColsNow("accounts")}),
+    put:s=>{ AC.f=svFS(s); AC.q=String((s&&s.q)||""); if(s&&s.sort){ if(AC.tab==="people") AC.sortP=s.sort; else AC.sort=s.sort; } if(s&&s.am!=null) AC.am=s.am; },
+    keep:()=>({f:AC.f,q:AC.q,sort:AC.sort,sortP:AC.sortP,am:AC.am}), back:k=>{ AC.f=k.f; AC.q=k.q; AC.sort=k.sort; AC.sortP=k.sortP; AC.am=k.am; },
+    n:()=>(AC.tab==="people"||AC.tab==="health")?acVisible().length:null, re:()=>acRefresh()},
+  trash:{pk:()=>"trash",view:"trash",
+    now:()=>({f:svF(TR.f),q:TR.q||"",sort:TR.sort||"newest",kind:TR.kind||"all",cols:svColsNow("trash")}),
+    put:s=>{ TR.f=svFS(s); TR.q=String((s&&s.q)||""); if(s&&s.sort) TR.sort=s.sort; if(s&&s.kind) TR.kind=s.kind; },
+    keep:()=>({f:TR.f,q:TR.q,sort:TR.sort,kind:TR.kind}), back:k=>{ TR.f=k.f; TR.q=k.q; TR.sort=k.sort; TR.kind=k.kind; },
+    n:()=>trVisible().length, re:()=>trRefresh()}
+};
+function svxPage(){ return Object.keys(SVA).find(p=>SVA[p].view===view)||null; }
+async function svxLoad(){
+  if(SVX.tried) return; SVX.tried=true;
+  try{ const r=await sb.from("saved_views").select("id,name,spec,sort,page").eq("tool","calendar").is("deleted_at",null).order("sort").order("created_at");
+       if(!r.error){ SVX.rows=(r.data||[]).filter(x=>x.page!=="promotions"); SVX.ok=true; } }catch(e){}
+  const p=svxPage(); if(p) svSide(p);
+}
+function svxCount(page,spec){
+  const A=SVA[page], k=A.keep(); let n=null;
+  try{ A.put({f:spec.f,q:spec.q,am:spec.am,kind:spec.kind}); n=A.n(); }catch(e){}
+  A.back(k); return n;
+}
+function svxHtml(page){
+  const mine=svMine(page), save=svSaveRow(page);
+  if(!mine.length&&!save) return "";
+  const now=SVA[page].now(), on=(mine.find(x=>svMatch(x.spec,now))||{}).id;
+  const row=x=>{
+    if(SVX.ren===x.id) return `<div class="mdb-trow menu" onclick="event.stopPropagation()"><input class="mdb-ren" id="sv-ren" value="${escAttr(x.name)}"
+        onkeydown="if(event.key==='Enter'){event.preventDefault();svxRename('${page}','${x.id}',this.value);}if(event.key==='Escape'){SVX.ren=null;svSide('${page}');}"
+        onblur="svxRename('${page}','${x.id}',this.value)"></div>`;
+    const m=SVX.menu===x.id, n=svxCount(page,x.spec||{});
+    return `<div class="mdb-trow bfav${on===x.id?" on":""}${m?" menu":""}" data-fav="${escAttr(x.id)}" onclick="svxPick('${page}','${escAttr(x.id)}')">
+      <span class="bfav-st">★</span><span class="nm">${escHtml(x.name)}</span><span class="ct hasm">${n==null?"":n}</span>
+      <button class="mdb-tmb" title="${escAttr(x.name)} options" onclick="svxMenu(event,'${page}','${escAttr(x.id)}')"><i class="ti ti-dots"></i></button>
+      ${m?`<div class="mdb-menu" onclick="event.stopPropagation()">
+        <div class="mdb-mi" onclick="SVX.menu=null;SVX.ren='${escAttr(x.id)}';svSide('${page}')"><i class="ti ti-pencil"></i>Rename</div>
+        <div class="mdb-mi" onclick="svxUpdate('${page}','${escAttr(x.id)}')"><i class="ti ti-refresh"></i>Update to the current view</div>
+        <div class="mdb-msep"></div>
+        <div class="mdb-mi red" onclick="svxRemove('${page}','${escAttr(x.id)}')"><i class="ti ti-x"></i>Remove</div></div>`:""}</div>`;
+  };
+  return `<div class="s-lbl sb-head" data-sv-head><span>Saved views</span></div>`+mine.map(row).join("")+save;
+}
+function svxPick(page,id){
+  const A=SVA[page], x=svMine(page).find(y=>y.id===id); if(!x) return;
+  SVX.menu=null;
+  if(svMatch(x.spec,A.now())) A.put({f:[],q:""});
+  else{ A.put(x.spec||{}); if(x.spec&&x.spec.cols) svColsSet(page,x.spec.cols); }
+  A.re(); if(page==="accounts"){ try{ acColsSync(); }catch(e){} } if(page==="trash"){ try{ trColsSync(); }catch(e){} }
+}
+function svxMenu(e,page,id){ e.stopPropagation(); SVX.menu=SVX.menu===id?null:id; svSide(page); }
+async function svxRename(page,id,v){
+  if(SVX.ren!==id) return; SVX.ren=null;
+  const x=SVX.rows.find(y=>y.id===id), name=String(v||"").trim().slice(0,60);
+  if(!x||!name||name===x.name){ svSide(page); return; }
+  const r=await sb.from("saved_views").update({name,updated_at:new Date().toISOString()}).eq("id",id);
+  if(r.error){ toast("Not renamed — "+escHtml(r.error.message),"err"); svSide(page); return; }
+  x.name=name; svSide(page);
+}
+async function svxUpdate(page,id){
+  SVX.menu=null; const x=SVX.rows.find(y=>y.id===id); if(!x) return;
+  const spec=SVA[page].now();
+  const r=await sb.from("saved_views").update({spec,updated_at:new Date().toISOString()}).eq("id",id);
+  if(r.error){ toast("Not updated — "+escHtml(r.error.message),"err"); svSide(page); return; }
+  x.spec=spec; svSide(page); toast(`★ ${escHtml(x.name)} updated`);
+}
+async function svxRemove(page,id){
+  SVX.menu=null; const x=SVX.rows.find(y=>y.id===id); if(!x) return;
+  const r=await sb.from("saved_views").update({deleted_at:new Date().toISOString()}).eq("id",id);
+  if(r.error){ toast("Not removed — "+escHtml(r.error.message),"err"); svSide(page); return; }
+  SVX.rows=SVX.rows.filter(y=>y.id!==id); svSide(page); toast(`${escHtml(x.name)} removed`);
+}
+function svxInto(page,after){
+  const sm=document.getElementById("sb-months"); if(!sm) return;
+  svxLoad();
+  const html=svxHtml(page); if(!html) return;
+  const heads=sm.querySelectorAll(".s-lbl"), at=after?heads[1]:heads[0];
+  if(at){ at.insertAdjacentHTML("beforebegin",html); at.style.marginTop="18px"; if(after){ const h=sm.querySelector("[data-sv-head]"); if(h) h.style.marginTop="18px"; } }
+  else sm.insertAdjacentHTML("beforeend",html);
+  const r=document.getElementById("sv-ren"); if(r){ r.focus(); r.select(); }
+  if(SV_NAMING===page){ const i=document.getElementById("sv-name"); if(i&&document.activeElement!==i) i.focus(); }
+}
+(function(){
+  const ns=ns2Side; ns2Side=function(){ const r=ns.apply(this,arguments); try{ svxInto("numbers",true); }catch(e){} return r; };
+  const ab=buildAccountsSidebar; buildAccountsSidebar=function(){ const r=ab.apply(this,arguments); try{ svxInto("accounts",false); }catch(e){} return r; };
+  const tb=buildTrashSidebar; buildTrashSidebar=function(){ const r=tb.apply(this,arguments); try{ svxInto("trash",false); }catch(e){} return r; };
+})();
+document.addEventListener("click",e=>{
+  const p=svxPage(); if(!p) return;
+  if(SVX.menu&&!(e.target.closest&&e.target.closest(".mdb-menu"))){ SVX.menu=null; svSide(p); }
+});
+</script>
 
 </body>
 </html>
