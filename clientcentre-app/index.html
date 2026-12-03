@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta name="cc-tool-version" content="V2.4 Salzburg"/>
+<meta name="cc-tool-version" content="V2.5 Salzburg"/>
 <title>Client Centre</title>
 <meta name="theme-color" content="#E4E2DD">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -90,6 +90,13 @@
    mobile screen". From 700px wide the page uses the full width, still
    as ONE column (he rejected two and three columns). Phones are untouched. The bar,
    the search field and the sheets keep their phone width, centred.
+   V2.5, 3 Dec: Chirag: a video should open "directly ... in a full
+   screen setup", not on Vimeo's own page. A Vimeo link now plays inside
+   the app in a black full-screen player (Vimeo's embedded player, both
+   link shapes: vimeo.com/ID and vimeo.com/ID/KEY). The player has a
+   close button and an "Open in Vimeo" way out for a video that refuses
+   to be embedded. Anything that is not a plain Vimeo video link opens
+   as before. The phone's back button closes the player.
    PEOPLE AND CONTRACTS ARE DECIDED BY THE DATABASE, not by this file:
    it asks, and the database answers only for roles allowed to read
    them (it refuses the Sales role). No answer, no tab content.
@@ -221,6 +228,10 @@ html.kb .qf{bottom:calc(var(--kb,0px) + 8px)}
 .center h1{font-size:32px;font-weight:600;margin:0;letter-spacing:-.02em}.center p{margin:0;color:var(--mut);font-size:16px}
 .center .bt{flex:none}
 .lnk{color:var(--mut);font-size:14.5px;text-decoration:underline;align-self:flex-start}
+#player{position:fixed;inset:0;z-index:60;background:#000;display:flex}
+#player iframe{flex:1;width:100%;height:100%;border:0;background:#000}
+.pbtn{position:absolute;top:calc(12px + var(--safe-t));height:44px;border-radius:22px;background:rgba(255,255,255,.16);color:#fff;display:flex;align-items:center;justify-content:center;gap:6px;font-size:13.5px;font-weight:500;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.px{left:12px;width:44px}.po{right:12px;padding:0 14px 0 16px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + var(--safe-b));z-index:40;background:var(--ink);color:#fff;border-radius:22px;padding:11px 18px;font-size:14px;max-width:86vw;text-align:center}
 @media (prefers-reduced-motion:no-preference){.dp,.bt,.go2,.rnd,.act{transition:transform .08s ease}}
 </style>
@@ -235,7 +246,7 @@ html.kb .qf{bottom:calc(var(--kb,0px) + 8px)}
 var SB_URL='https://qsxldzqdjdplffxqdokd.supabase.co';
 var SB_KEY='sb_publishable_6ng_3jnvQbJUZifYTxmRrw_0yhCZuY9';
 var SHELF=SB_URL+'/functions/v1/shelf';
-var VERSION='V2.4 Salzburg';
+var VERSION='V2.5 Salzburg';
 var GATE_TOOL='proposal_bank', GATE_KEY='page_phone_app';
 var PAGE=1000, MAX_PAGES=20, STEP=40, FIRST_CARDS=14, FIRST_ROWS=24;
 var sb=window.supabase.createClient(SB_URL,SB_KEY);
@@ -705,8 +716,35 @@ function closedScreen(){
 
 /* ── actions ───────────────────────────────────────────────────────── */
 function docById(id){var D=S.data.docs;for(var i=0;i<D.length;i++)if(D[i].id===id)return D[i];return null;}
+/* ── the in-app video player ───────────────────────────────────────── */
+function vimeoSrc(u){
+  var m=/^https?:\/\/(?:www\.)?vimeo\.com\/(\d+)(?:\/([0-9a-f]+))?\/?(?:[?#].*)?$/i.exec(String(u||''));
+  if(!m)return'';
+  return'https://player.vimeo.com/video/'+m[1]+'?'+(m[2]?'h='+m[2]+'&':'')+'autoplay=1&title=0&byline=0&portrait=0&dnt=1';
+}
+var PLAYER=null;
+function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement||null;}
+function playOpen(src,page){
+  playClose(true);
+  var p=document.createElement('div');p.id='player';p.setAttribute('data-page',page);
+  p.innerHTML='<iframe src="'+esc(src)+'" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="Video"></iframe>'+
+    '<button class="pbtn px" data-a="pclose" aria-label="Close">'+svg(I.x,20,2.2)+'</button>'+
+    '<button class="pbtn po" data-a="pout">Open in Vimeo'+svg(I.arrow,14,2.4)+'</button>';
+  document.body.appendChild(p);PLAYER=p;
+  try{var rq=p.requestFullscreen||p.webkitRequestFullscreen;if(rq){var pr=rq.call(p);if(pr&&pr.catch)pr.catch(function(){});}}catch(e){}
+  try{history.pushState({ccPlayer:1},'');}catch(e){}
+}
+function playClose(silent){
+  var p=PLAYER;if(!p)return;PLAYER=null;
+  try{if(fsEl()){var ex=document.exitFullscreen||document.webkitExitFullscreen;if(ex){var pr=ex.call(document);if(pr&&pr.catch)pr.catch(function(){});}}}catch(e){}
+  p.remove();
+  if(!silent){try{if(history.state&&history.state.ccPlayer)history.back();}catch(e){}}
+}
+window.addEventListener('popstate',function(){if(PLAYER)playClose(true);});
+['fullscreenchange','webkitfullscreenchange'].forEach(function(n){document.addEventListener(n,function(){if(PLAYER&&PLAYER.getAttribute('data-fs')&&!fsEl())playClose();else if(PLAYER&&fsEl())PLAYER.setAttribute('data-fs','1');});});
+document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&PLAYER)playClose();});
 async function goOpen(d){
-  if(d.url&&!d.item){window.open(d.url,'_blank','noopener');return;}
+  if(d.url&&!d.item){var vs=vimeoSrc(d.url);if(vs&&navigator.onLine!==false)playOpen(vs,d.url);else window.open(d.url,'_blank','noopener');return;}
   if(!d.item)return;
   /* a file on SharePoint: the server decides whether this person may
      preview it, and hands back a short-lived address. Never a download. */
@@ -794,6 +832,8 @@ async function signOut(){
 document.addEventListener('click',function(ev){
   var b=ev.target.closest('[data-a]');if(!b||b.disabled)return;
   var a=b.getAttribute('data-a'),v=b.getAttribute('data-v');
+  if(a==='pclose'){playClose();return;}
+  if(a==='pout'){var pg=PLAYER&&PLAYER.getAttribute('data-page');playClose();if(pg)window.open(pg,'_blank','noopener');return;}
   if(a==='qopen'){if(S.qopen){closeQ();}else{S.qopen=true;draw(true);focusQ();}return;}
   if(a!=='clearq'&&!ev.target.closest('.qf'))closeQ();
   if(a==='tab'){if(S.tab===v&&v==='cli'&&S.client){S.client=null;}S.tab=v;S.open=null;S.sheet=false;S.sortSheet=false;enter();}
