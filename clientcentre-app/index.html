@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta name="cc-tool-version" content="V1.9 Salzburg"/>
+<meta name="cc-tool-version" content="V2.0 Salzburg"/>
 <title>Client Centre</title>
 <meta name="theme-color" content="#E4E2DD">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -65,11 +65,19 @@
    tab (and opening or leaving a client) uses the browser's view
    transition: the page cross-fades and the black pill slides to its new
    place. Also fixed: a tall logo spilled out of its tile.
+   V2.0, 3 Dec: Chirag on V1.9: "much smoother now, but ... there are
+   still some jerks in the fluid motion". Cause: every tab change threw
+   the whole bar away and drew a new one, and the browser faked the
+   movement between two pictures of it. Now the bar is built ONCE and
+   never redrawn: all three tabs and their buttons always exist, and a
+   tab change only flips classes, so the pill, its label and its
+   buttons grow and shrink as real elements. The page draws fewer cards
+   at first so the bar is not held up, and fades in.
    PEOPLE AND CONTRACTS ARE DECIDED BY THE DATABASE, not by this file:
    it asks, and the database answers only for roles allowed to read
    them (it refuses the Sales role). No answer, no tab content.
    ═══════════════════════════════════════════════════════════════════ */
-:root{--ink:#141414;--mut:#77756F;--bg:#E4E2DD;--chip:#EFEDE8;--soft:#F1EFEA;--line:#DAD7D0;--rust:#C4573A;--ok:#8DB37C;
+:root{--ez:cubic-bezier(.22,.8,.24,1);--ink:#141414;--mut:#77756F;--bg:#E4E2DD;--chip:#EFEDE8;--soft:#F1EFEA;--line:#DAD7D0;--rust:#C4573A;--ok:#8DB37C;
   --glow:radial-gradient(120% 120% at 20% 10%,#F6C9C0 0%,#F3D98A 55%,#EFE7F6 100%);
   --safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -134,21 +142,29 @@ a{color:inherit;text-decoration:none}
 .empty{text-align:center;color:var(--mut);font-size:15px;padding:34px 10px}
 /* the floating bar: the page you are on carries its own buttons */
 .nav{position:fixed;left:0;right:0;bottom:calc(14px + var(--safe-b));z-index:20;display:flex;justify-content:center;padding:0 12px;pointer-events:none}
-.nav>div{pointer-events:auto;width:100%;max-width:496px;background:#fff;border-radius:36px;padding:5px;display:flex;align-items:center;justify-content:space-between;gap:2px;box-shadow:0 10px 30px rgba(40,36,30,.14);view-transition-name:bar}
-/* the selected tab and its own buttons share a grey tray; the other tabs sit outside it */
-.tray{display:flex;align-items:center;border-radius:31px;view-transition-name:tray}
-.tray.w{flex:1 1 auto;min-width:0;background:var(--chip);padding:3px 6px 3px 3px;justify-content:space-between}
-.act{flex:none;height:50px;padding:0 15px 0 13px;border-radius:25px;background:var(--ink);color:#fff;display:flex;align-items:center;gap:8px;font-size:14.5px;font-weight:500}
-.nb{flex:0 0 46px;height:56px;display:grid;place-items:center;position:relative;border-radius:28px}
-.tray .nb{flex:1 1 0;min-width:30px;max-width:52px;height:50px}
+.nav>div{pointer-events:auto;width:100%;max-width:496px;background:#fff;border-radius:36px;padding:5px;display:flex;align-items:center;justify-content:space-between;gap:2px;box-shadow:0 10px 30px rgba(40,36,30,.14)}
+/* The bar is built once. Each tab is a segment holding its button and its own tools;
+   the selected segment grows, turns grey and opens its tools. Nothing is replaced,
+   so every change is a real transition. */
+.seg{display:flex;align-items:center;flex:0 1 auto;min-width:0;border-radius:31px;padding:3px;background-color:rgba(239,237,232,0);transition:flex-grow .42s var(--ez),background-color .3s ease}
+.seg.w{flex-grow:1;background-color:var(--chip)}
+.tb{flex:none;height:50px;padding:0 10px;border-radius:25px;display:flex;align-items:center;color:var(--ink);background-color:rgba(20,20,20,0);font-size:14.5px;font-weight:500;transition:background-color .26s ease,color .26s ease,padding .42s var(--ez)}
+.tb svg{flex:none}
+.seg.on .tb{background-color:var(--ink);color:#fff;padding:0 15px 0 13px}
+.lbl{display:grid;grid-template-columns:0fr;transition:grid-template-columns .42s var(--ez)}
+.lbl i{font-style:normal;overflow:hidden;white-space:nowrap;min-width:0;padding-left:0;opacity:0;transition:padding .42s var(--ez),opacity .25s ease}
+.seg.on .lbl{grid-template-columns:1fr}.seg.on .lbl i{padding-left:8px;opacity:1;transition:padding .42s var(--ez),opacity .3s ease .1s}
+.tools{flex:0 1 0px;min-width:0;overflow:hidden;opacity:0;pointer-events:none;transition:flex-grow .42s var(--ez),opacity .18s ease}
+.seg.w .tools{flex-grow:1;opacity:1;pointer-events:auto;transition:flex-grow .42s var(--ez),opacity .3s ease .12s}
+.ti{display:flex;align-items:center;justify-content:space-around;padding-right:3px}
+.nb{flex:1 1 0;min-width:28px;max-width:52px;height:50px;display:grid;place-items:center;position:relative;border-radius:25px}
 .nb.on::after{content:"";position:absolute;top:9px;left:calc(50% + 6px);width:8px;height:8px;border-radius:50%;background:var(--rust)}
 .nb em{position:absolute;top:5px;left:calc(50% + 3px);min-width:17px;height:17px;border-radius:9px;background:var(--rust);color:#fff;font-style:normal;font-size:11px;font-weight:600;display:grid;place-items:center;padding:0 4px}
-/* smoother page changes, where the browser supports view transitions */
-::view-transition-group(*){animation-duration:.3s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
-::view-transition-old(root){animation:.16s ease both vt-out}
-::view-transition-new(root){animation:.3s cubic-bezier(.2,.8,.2,1) both vt-in}
-@keyframes vt-out{to{opacity:0}}
-@keyframes vt-in{from{opacity:0;transform:translateY(10px)}}
+.nb em[hidden]{display:none}
+#view{flex:1;display:flex;flex-direction:column}
+#view.in{animation:vin .34s var(--ez) both}
+@keyframes vin{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){.seg,.tb,.lbl,.lbl i,.tools{transition:none!important}#view.in{animation:none}}
 .qf{position:fixed;left:0;right:0;bottom:calc(86px + var(--safe-b));z-index:21;display:flex;justify-content:center;padding:0 12px;pointer-events:none}
 html.kb .qf{bottom:calc(var(--kb,0px) + 8px)}
 .q{pointer-events:auto;width:100%;max-width:496px;height:52px;border-radius:26px;background:#fff;display:flex;align-items:center;gap:10px;padding:0 8px 0 18px;box-shadow:0 10px 30px rgba(40,36,30,.18);color:var(--mut)}
@@ -198,10 +214,12 @@ html.kb .qf{bottom:calc(var(--kb,0px) + 8px)}
 var SB_URL='https://qsxldzqdjdplffxqdokd.supabase.co';
 var SB_KEY='sb_publishable_6ng_3jnvQbJUZifYTxmRrw_0yhCZuY9';
 var SHELF=SB_URL+'/functions/v1/shelf';
-var VERSION='V1.9 Salzburg';
+var VERSION='V2.0 Salzburg';
 var GATE_TOOL='proposal_bank', GATE_KEY='page_phone_app';
-var PAGE=1000, MAX_PAGES=20, STEP=40;
+var PAGE=1000, MAX_PAGES=20, STEP=40, FIRST_CARDS=14, FIRST_ROWS=24;
 var sb=window.supabase.createClient(SB_URL,SB_KEY);
+/* one comparer, made once: far quicker than localeCompare on a list of thousands */
+var COLL=new Intl.Collator(undefined,{numeric:true});
 var $app=document.getElementById('app');
 
 function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
@@ -362,7 +380,13 @@ function build(raw){
 
 /* ── filtering ─────────────────────────────────────────────────────── */
 function nFilters(){var f=S.f,n=Object.keys(f.kinds).length;['service','year','brand'].forEach(function(k){if(f[k])n++;});if(Object.keys(f.inds).length)n++;if(f.kept)n++;return n;}
+var MEMO={k:'',d:null,v:null};
 function matchDocs(f,q,kind){
+  var key=f.kept?'':JSON.stringify([f,q,kind]);
+  if(key&&MEMO.d===S.data&&MEMO.k===key)return MEMO.v;
+  var out=matchDocs0(f,q,kind);if(key){MEMO.k=key;MEMO.d=S.data;MEMO.v=out;}return out;
+}
+function matchDocs0(f,q,kind){
   var D=S.data.docs,ks=Object.keys(f.kinds),anyInd=Object.keys(f.inds).length>0,qq=(q||'').trim().toLowerCase().split(/\s+/).filter(Boolean);
   return D.filter(function(d){
     if(kind&&d.kind!==kind)return false;
@@ -387,7 +411,7 @@ function matchClients(){
     if(f.rel&&c.rel!==f.rel)return false; if(f.biz&&c.biz!==f.biz)return false; if(f.scale&&c.scale!==f.scale)return false;
     if(anyInd){var hit=false,I2=c.indIds||[];for(var j=0;j<I2.length;j++)if(f.inds[I2[j]]){hit=true;break;}if(!hit)return false;}
     return!q||c.hay.indexOf(q)>=0;});
-  var nm=function(a,c){return a.name.localeCompare(c.name,undefined,{numeric:true});};
+  var nm=function(a,c){return COLL.compare(a.name,c.name);};
   if(S.csort==='name')L.sort(nm);
   else if(S.csort==='brands')L.sort(function(a,c){return(c.brands-a.brands)||nm(a,c);});
   else if(S.csort==='active')L.sort(function(a,c){return(c.active-a.active)||(c.work-a.work)||nm(a,c);});
@@ -397,18 +421,29 @@ function matchClients(){
 /* the industry sheet serves both lists: which one depends on the page */
 function indCtx(){var cli=S.tab==='cli';return{sel:cli?S.cf.inds:S.f.inds,tree:cli?S.data.opts.ctree:S.data.opts.tree,n:cli?matchClients().length:matchDocs(S.f,S.cq,S.ckind).length};}
 function qKey(){return S.tab==='col'?'cq':(S.tab==='cli'&&!S.client?'clq':'');}
-function navHtml(){var t=[['col','Collaterals','folder'],['cli','Clients','build'],['man','Manage','gear']],lst=S.tab==='col'||(S.tab==='cli'&&!S.client),nf=S.tab==='cli'?nCliFilters():nFilters(),qk=qKey(),qv=qk==='cq'?S.cq:S.clq,h='';
-  t.forEach(function(x){
-    var vt=' style="view-transition-name:tab-'+x[0]+'"';
-    if(S.tab!==x[0]){h+='<button class="nb"'+vt+' data-a="tab" data-v="'+x[0]+'" aria-label="'+x[1]+'">'+svg(I[x[2]],21,1.7)+'</button>';return;}
-    var b=qk?'<button class="nb'+(S.qopen||qv?' on':'')+'" id="qbtn" data-a="qopen" aria-label="Search">'+svg(I.search,20,1.9)+'</button>':'';
-    if(lst)b+='<button class="nb" data-a="sortopen" aria-label="Sort">'+svg(I.sort,20,1.9)+'</button><button class="nb" data-a="sheet" aria-label="Filter">'+svg(I.filter,21,2.1)+(nf?'<em>'+nf+'</em>':'')+'</button>';
-    h+='<span class="tray'+(b?' w':'')+'"><button class="act"'+vt+' data-a="tab" data-v="'+x[0]+'">'+svg(I[x[2]],20,1.9)+x[1]+'</button>'+b+'</span>';
+var TABS=[['col','Collaterals','folder'],['cli','Clients','build'],['man','Manage','gear']];
+/* drawn once and kept: see the note at .seg in the stylesheet */
+function navShell(){
+  return'<nav class="nav" id="nav"><div>'+TABS.map(function(x){
+    var tools=x[0]==='man'?'':'<span class="tools"><span class="ti"><button class="nb qb" data-a="qopen" aria-label="Search">'+svg(I.search,20,1.9)+'</button><button class="nb" data-a="sortopen" aria-label="Sort">'+svg(I.sort,20,1.9)+'</button><button class="nb fb" data-a="sheet" aria-label="Filter">'+svg(I.filter,21,2.1)+'<em hidden></em></button></span></span>';
+    return'<div class="seg" data-t="'+x[0]+'"><button class="tb" data-a="tab" data-v="'+x[0]+'" aria-label="'+x[1]+'">'+svg(I[x[2]],20,1.9)+'<span class="lbl"><i>'+x[1]+'</i></span></button>'+tools+'</div>';}).join('')+'</div></nav>';
+}
+/* bring the bar in line with where we are: classes, the search dot, the filter count */
+function navSync(){
+  var n=document.getElementById('nav');if(!n)return;
+  var lst=S.tab==='col'||(S.tab==='cli'&&!S.client),nf=S.tab==='cli'?nCliFilters():nFilters(),qk=qKey(),qv=qk==='cq'?S.cq:S.clq;
+  Array.prototype.forEach.call(n.querySelectorAll('.seg'),function(sg){
+    var on=sg.getAttribute('data-t')===S.tab,w=on&&lst,qb=sg.querySelector('.qb'),em=sg.querySelector('.fb em');
+    sg.classList.toggle('on',on);sg.classList.toggle('w',w);
+    if(qb)qb.classList.toggle('on',!!(w&&(S.qopen||qv)));
+    if(em){em.hidden=!(w&&nf);em.textContent=w&&nf?nf:'';}
+    Array.prototype.forEach.call(sg.querySelectorAll('.tools button'),function(b){b.tabIndex=w?0:-1;});
   });
-  return'<nav class="nav"><div>'+h+'</div></nav>'+(S.qopen&&qk?'<div class="qf">'+qHtml(qk,qk==='cq'?'Search collaterals':'Search clients',qv,true)+'</div>':'');}
+}
+function qfHtml(){var qk=qKey();return S.qopen&&qk?'<div class="qf">'+qHtml(qk,qk==='cq'?'Search collaterals':'Search clients',qk==='cq'?S.cq:S.clq,true)+'</div>':'';}
 /* hide the search field without redrawing the page (a redraw under a moving finger stops the scroll) */
-function closeQ(){if(!S.qopen)return;S.qopen=false;var f=document.querySelector('.qf'),b=document.getElementById('qbtn'),k=qKey(),v=k==='cq'?S.cq:S.clq;
-  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();if(f)f.remove();if(b)b.className='nb'+(v?' on':'');}
+function closeQ(){if(!S.qopen)return;S.qopen=false;var f=document.querySelector('.qf');
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();if(f)f.remove();navSync();}
 function offHtml(){return S.offline?'<span class="off">'+svg(I.wifi,16,2.2)+'Offline</span>':'';}
 function qHtml(id,ph,v,always){return'<label class="q">'+svg(I.search,19,2)+'<input id="'+id+'" type="search" enterkeyhint="search" autocomplete="off" placeholder="'+esc(ph)+'" value="'+esc(v)+'">'+(v||always?'<button data-a="clearq" data-v="'+id+'" aria-label="Clear">'+svg(I.x,18,2.2)+'</button>':'')+'</label>';}
 function dur(s){if(!s)return'';var m=Math.floor(s/60),x=Math.round(s%60);return m+':'+(x<10?'0':'')+x;}
@@ -455,12 +490,17 @@ function listHtml(list){
 /* the order the list is drawn in. Grouped by brand, the brands follow the
    chosen order too: by their newest (or oldest) work, otherwise A to Z. */
 function cmpDocs(a,c){
-  if(S.sort==='old')return((a.year||9999)-(c.year||9999))||a.name.localeCompare(c.name,undefined,{numeric:true});
-  if(S.sort==='name')return a.name.localeCompare(c.name,undefined,{numeric:true});
-  if(S.sort==='type')return a.sub.localeCompare(c.sub)||(c.year-a.year)||a.name.localeCompare(c.name,undefined,{numeric:true});
-  return(c.year-a.year)||a.name.localeCompare(c.name,undefined,{numeric:true});
+  if(S.sort==='old')return((a.year||9999)-(c.year||9999))||COLL.compare(a.name,c.name);
+  if(S.sort==='name')return COLL.compare(a.name,c.name);
+  if(S.sort==='type')return a.sub.localeCompare(c.sub)||(c.year-a.year)||COLL.compare(a.name,c.name);
+  return(c.year-a.year)||COLL.compare(a.name,c.name);
 }
+var ARR=typeof WeakMap==='function'?new WeakMap():null;
 function arrange(list){
+  var sk=S.group+'|'+S.sort,h=ARR&&ARR.get(list);if(h&&h.k===sk)return h.v;
+  var out=arrange0(list);if(ARR)ARR.set(list,{k:sk,v:out});return out;
+}
+function arrange0(list){
   var L=list.slice();
   if(S.group!=='brand')return L.sort(cmpDocs);
   var key={};L.forEach(function(d){var y=d.year||0,k=key[d.brandId];
@@ -470,7 +510,7 @@ function arrange(list){
       if(!a.brand!==!c.brand)return a.brand?-1:1;
       if(S.sort==='new'&&key[a.brandId]!==key[c.brandId])return key[c.brandId]-key[a.brandId];
       if(S.sort==='old'&&key[a.brandId]!==key[c.brandId])return(key[a.brandId]||9999)-(key[c.brandId]||9999);
-      return a.brand.localeCompare(c.brand)||String(a.brandId).localeCompare(String(c.brandId));}
+      return COLL.compare(a.brand,c.brand)||(String(a.brandId)<String(c.brandId)?-1:1);}
     return cmpDocs(a,c);});
 }
 function sortSheetHtml(){
@@ -597,16 +637,21 @@ function sheetHtml(){
 function draw(keepScroll){
   var y=window.scrollY,h,fk=document.activeElement&&document.activeElement.id;
   if(!S.data){$app.innerHTML='<div class="center"><h1>Client Centre</h1><p>Loading…</p></div>';return;}
+  if(!document.getElementById('view'))$app.innerHTML='<div id="view"></div>'+navShell()+'<div id="over"></div>';
   h=S.tab==='col'?colPage():S.tab==='cli'?(S.client?clientPage():cliPage()):manPage();
   var sh=document.querySelector('.sheet>div'),st=sh&&keepScroll?sh.scrollTop:0;
   var cli=S.tab==='cli';
-  $app.innerHTML=h+navHtml()+(S.sheet?(S.indSheet?indSheetHtml():(cli?cliSheetHtml():sheetHtml())):'')+(S.sortSheet?(cli?cliSortSheetHtml():sortSheetHtml()):'');
+  document.getElementById('view').innerHTML=h;
+  document.getElementById('over').innerHTML=qfHtml()+(S.sheet?(S.indSheet?indSheetHtml():(cli?cliSheetHtml():sheetHtml())):'')+(S.sortSheet?(cli?cliSortSheetHtml():sortSheetHtml()):'');
+  navSync();
   if(st){sh=document.querySelector('.sheet>div');if(sh)sh.scrollTop=st;}
   if(keepScroll)window.scrollTo(0,y);else window.scrollTo(0,0);
   if(S.qopen&&(fk==='cq'||fk==='clq'))focusQ();
   watchMore();
 }
-function smooth(fn){var ok=document.startViewTransition&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);if(!ok){fn();return;}try{document.startViewTransition(fn);}catch(e){fn();}}
+/* a page change: the bar starts moving, the page draws a short first batch (so
+   the bar is not held up) and fades in */
+function enter(){S.shown=S.tab==='cli'&&!S.client?FIRST_ROWS:FIRST_CARDS;draw();var v=document.getElementById('view');if(v){v.classList.remove('in');void v.offsetWidth;v.classList.add('in');}}
 function focusQ(){var i=document.querySelector('.qf input');if(!i)return;i.focus({preventScroll:true});try{i.setSelectionRange(i.value.length,i.value.length);}catch(e){}}
 /* only the list is redrawn while typing, so the keyboard and the caret stay put */
 function drawList(){
@@ -727,14 +772,14 @@ document.addEventListener('click',function(ev){
   var a=b.getAttribute('data-a'),v=b.getAttribute('data-v');
   if(a==='qopen'){if(S.qopen){closeQ();}else{S.qopen=true;draw(true);focusQ();}return;}
   if(a!=='clearq'&&!ev.target.closest('.qf'))closeQ();
-  if(a==='tab'){if(S.tab===v&&v==='cli'&&S.client){S.client=null;}S.tab=v;S.open=null;S.shown=STEP;S.sheet=false;S.sortSheet=false;smooth(function(){draw();});}
+  if(a==='tab'){if(S.tab===v&&v==='cli'&&S.client){S.client=null;}S.tab=v;S.open=null;S.sheet=false;S.sortSheet=false;enter();}
   else if(a==='ckind'){S.ckind=v;S.shown=STEP;S.open=null;draw(true);}
   else if(a==='clf'){S.clf=v;S.shown=STEP;draw(true);}
   else if(a==='open'){S.open=v||null;draw(true);if(v){var el=document.getElementById('opened');if(el&&el.scrollIntoView)el.scrollIntoView({block:'nearest'});}}
   else if(a==='go'){var d=docById(v);if(d)goOpen(d);}
   else if(a==='share'){var d2=docById(v);if(d2)goShare(d2);}
   else if(a==='keep'){keepToggle(v);}
-  else if(a==='client'){S.client=v||null;S.ctab='work';S.open=null;S.shown=STEP;smooth(function(){draw();});}
+  else if(a==='client'){S.client=v||null;S.ctab='work';S.open=null;enter();}
   else if(a==='ctab'){S.ctab=v;S.open=null;S.shown=STEP;draw(true);}
   else if(a==='sortopen'){S.sortSheet=!S.sortSheet;S.sheet=false;S.indSheet=false;draw(true);}
   else if(a==='setsort'){S.sort=v;lsSet('cc-cca-sort',v);S.shown=STEP;S.open=null;draw(true);}
