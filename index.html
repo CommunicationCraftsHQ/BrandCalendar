@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.39 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.40 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.39 Cappadocia";
+const TOOL_VERSION="V120.40 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -64137,6 +64137,54 @@ svxPage=function(){ return Object.keys(SVA).find(p=>SVA[p].view===view&&(!SVA[p]
     }catch(e){}
     return r;
   };
+})();
+</script>
+
+<style id="v12040-css">
+/* == V120.40 CAPPADOCIA · POSTS: THE MONTH TITLE ON THE CALENDAR CARD OPENS THE MONTH PICKER == */
+#mc-pick.mc-athead{position:fixed;z-index:900;margin:0;right:auto;bottom:auto;}
+</style>
+<script>
+/* V120.40 — Chirag, 4 Dec 2026, on Posts: "Why clicking on the month takes me to the plan page? I
+   need to see the navigation right here." The month name on the calendar card was a door to the
+   Plan page. It now opens the same month picker the row of controls has (the twelve months, the
+   year), right under the name. The plan is still one click away on the plan card beside it.
+   A phone keeps the card as it was. */
+(function(){
+  const narrow=()=>window.innerWidth<769||(typeof mfNarrow==="function"&&mfNarrow());
+  let AT=false;
+  function park(){
+    try{
+      const pk=document.getElementById("mc-pick"), nm=document.querySelector("#content-monthcard .mc-name");
+      if(!pk||!nm||!AT) return;
+      const r=nm.getBoundingClientRect();
+      pk.classList.add("mc-athead"); document.body.appendChild(pk);
+      const w=pk.offsetWidth||300, left=Math.max(8,Math.min(r.left-6,window.innerWidth-w-8));
+      pk.style.left=left+"px"; pk.style.top=(r.bottom+8)+"px";
+    }catch(e){}
+  }
+  const d0=mcPickDraw; mcPickDraw=function(){ const r=d0.apply(this,arguments); park(); return r; };
+  const c0=mcPickClose; mcPickClose=function(){ AT=false; return c0.apply(this,arguments); };
+  window.mcHeadPick=function(ev){
+    if(ev){ ev.preventDefault(); ev.stopPropagation(); }
+    const was=MC.pick&&AT;
+    try{ closeAllPops(); }catch(e){}
+    if(MC.pick) mcPickClose();
+    if(was) return;
+    AT=true; MC.pick=true; MC.pickY=mcAnchor(mcActive())[0]; mcPickDraw();
+  };
+  function dress(){
+    try{
+      if(narrow()) return;
+      const nm=document.querySelector("#content-monthcard .mc-name"); if(!nm||nm.dataset.pick) return;
+      nm.dataset.pick="1"; nm.setAttribute("onclick","mcHeadPick(event)"); nm.removeAttribute("data-tip"); nm.title="Change the month";
+      const ic=nm.querySelector(".mc-chev"); if(ic){ ic.classList.remove("ti-chevron-right"); ic.classList.add("ti-chevron-down"); }
+    }catch(e){}
+  }
+  const rs=renderSocial; renderSocial=function(){ const r=rs.apply(this,arguments); dress(); return r; };
+  const rd=render; render=function(){ const r=rd.apply(this,arguments); try{ if(view==="content") dress(); }catch(e){} return r; };
+  document.addEventListener("scroll",()=>{ try{ if(AT&&MC.pick) mcPickClose(); }catch(e){} },true);
+  window.addEventListener("resize",()=>{ try{ if(AT&&MC.pick) mcPickClose(); }catch(e){} });
 })();
 </script>
 
