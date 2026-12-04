@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.34 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.36 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.34 Cappadocia";
+const TOOL_VERSION="V120.36 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -63897,6 +63897,123 @@ svxPage=function(){ return Object.keys(SVA).find(p=>SVA[p].view===view&&(!SVA[p]
       <button class="btn btn-p btn-sm" data-gate="ask-save" onclick="hdRaise()">${HD.busy?"Saving…":"Raise it"}</button></div>
   </div>`;
   };
+})();
+</script>
+
+<script>
+/* == V120.35 CAPPADOCIA · A SUPER ADMIN IS ON EVERY BRAND, LIKE AN ADMIN ==
+   Chirag, 3 Dec 2026: a Super admin without "Always all brands" saw only the brands she had been
+   added to ("She's already admin, shouldn't she get it anyways"). V110.0 gave every brand to the
+   Admin role by name and left Super admin out. The role now counts the same way: in the brand
+   switcher, in a brand's people list, and in Ac Mgmt's brand access. */
+(function(){
+  const sup=p=>!!p&&p.role!=="client"&&p.toolRole==="super_admin";
+  const o=isOnBrand; isOnBrand=function(bid,email){
+    try{ if(ASSIGN_OK&&(PEOPLE||[]).length&&sup(whoIsAsking(email))) return true; }catch(e){}
+    return o.apply(this,arguments);
+  };
+  const m=membersOf; membersOf=function(bid){
+    const list=m.apply(this,arguments);
+    try{ if(!bid) return list;
+      const have=new Set(list.map(x=>x.id));
+      list.forEach(x=>{ const p=(PEOPLE||[]).find(y=>y.id===x.id); if(sup(p)) x.always=true; });
+      (PEOPLE||[]).filter(p=>sup(p)&&!have.has(p.id)).forEach(p=>list.push({id:p.id,email:String(p.email||"").toLowerCase(),name:p.name,always:true,role:p.toolRole||p.role,am:false}));
+    }catch(e){}
+    return list;
+  };
+  if(typeof acAlways==="function"){ const a=acAlways; acAlways=function(p){ return sup(p)||a.apply(this,arguments); }; }
+})();
+</script>
+
+<style id="v12036-css">
+/* == V120.36 CAPPADOCIA · AFTER A PUSH: RELOAD ON ITS OWN, OR A POP-UP THAT CANNOT BE MISSED == */
+#stale-ov{position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:rgba(13,13,13,.30);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);}
+#stale-ov .modal{max-width:420px;text-align:center;background:#fff;margin:0;}
+#stale-ov .modal-body{padding:34px 30px 30px;}
+#stale-ov .so-ic{width:52px;height:52px;border-radius:50%;background:#FDECEC;color:#D62828;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:26px;}
+#stale-ov .modal-title{margin-bottom:6px;}
+#stale-ov .modal-sub{font-size:14px;margin-bottom:22px;}
+#stale-ov .btn{width:100%;height:44px;font-size:15px;justify-content:center;}
+</style>
+<script>
+/* V120.36 — Chirag, 3 Dec 2026 (mockup "01 - Reload after a push", option B): after a push people
+   kept working under the pale strip and found out when a save failed.
+   · The page now looks for a new version every 3 minutes, as well as on coming back to the tab.
+   · When it is behind and the person is NOT typing (no box in use, no form open, no upload running),
+     it reloads on its own; the address keeps the screen they were on.
+   · When they ARE typing it shows a pop-up that blocks the page: one button, Reload now. What was in
+     the box they were typing in goes to the clipboard on that click, and the fresh page says so.
+   · It reloads on its own at most twice for one published version, so a page that comes back still
+     behind (a slow host) shows the pop-up instead of reloading for ever.
+   · If the next look finds the page is not behind after all, the pop-up goes away.
+   This replaces v57.4's rule "it never reloads for you" for the idle case only. Writes from a page
+   that is behind are still refused, exactly as before. */
+(function(){
+  const EVERY=3*60*1000, KEY="cc-stale-auto", CLIP="cc-stale-clip";
+  let lastKey=0, lastBox=null, shown=false;
+  const editable=el=>!!el&&el.nodeType===1&&(el.isContentEditable||el.tagName==="TEXTAREA"||el.tagName==="SELECT"||
+    (el.tagName==="INPUT"&&!/^(button|submit|checkbox|radio|range|file|color|image|reset|hidden)$/i.test(el.type||"text")));
+  const textOf=el=>!el?"":String(el.isContentEditable?el.innerText:(el.value||"")).trim();
+  document.addEventListener("keydown",()=>{ lastKey=Date.now(); },true);
+  document.addEventListener("focusin",e=>{ if(editable(e.target)&&!(e.target.closest&&e.target.closest("#stale-ov"))) lastBox=e.target; },true);
+  function busy(){
+    try{
+      if(Date.now()-lastKey<20000) return true;
+      if(editable(document.activeElement)) return true;
+      if(document.querySelector(".overlay.open")) return true;
+      if([...document.querySelectorAll("textarea,[contenteditable='true']")].some(el=>el.offsetParent!==null&&textOf(el))) return true;
+      if(typeof UPLOADS==="object"&&UPLOADS&&Object.values(UPLOADS).some(u=>u&&u.state==="uploading")) return true;
+    }catch(e){ return true; }
+    return false;
+  }
+  function mayAuto(){
+    try{
+      const r=JSON.parse(sessionStorage.getItem(KEY)||"null"), now=Date.now();
+      if(r&&r.v===STALE.published&&(r.n>=2||now-r.at<60000)) return false;
+      sessionStorage.setItem(KEY,JSON.stringify({v:STALE.published,n:(r&&r.v===STALE.published?r.n:0)+1,at:now}));
+      return true;
+    }catch(e){ return false; }
+  }
+  function hide(){ const o=document.getElementById("stale-ov"); if(o) o.remove(); shown=false; }
+  function show(){
+    if(document.getElementById("stale-ov")) return;
+    shown=true;
+    const d=document.createElement("div"); d.id="stale-ov"; d.setAttribute("role","alertdialog"); d.setAttribute("aria-modal","true");
+    d.innerHTML=`<div class="modal"><div class="modal-body">
+      <div class="so-ic"><i class="ti ti-refresh"></i></div>
+      <div class="modal-title">A new version is live</div>
+      <div class="modal-sub">Reload to keep working. Nothing can be saved from this page.</div>
+      <button class="btn btn-p" id="stale-go">Reload now</button></div></div>`;
+    ["mousedown","click","keydown","keyup","keypress","paste","input"].forEach(ev=>d.addEventListener(ev,e=>e.stopPropagation()));
+    document.body.appendChild(d);
+    const b=document.getElementById("stale-go");
+    b.addEventListener("click",async()=>{
+      b.disabled=true;
+      try{ const t=textOf(lastBox); if(t&&navigator.clipboard){ await navigator.clipboard.writeText(t); sessionStorage.setItem(CLIP,"1"); } }catch(e){}
+      location.reload();
+    });
+    try{ if(document.activeElement&&document.activeElement.blur) document.activeElement.blur(); b.focus(); }catch(e){}
+  }
+  /* keys do not reach the page behind the pop-up */
+  document.addEventListener("keydown",e=>{ if(!shown) return; const inBox=e.target&&e.target.closest&&e.target.closest("#stale-ov");
+    if(!inBox||e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); } },true);
+  function react(){
+    try{
+      if(typeof STALE!=="object"||!STALE) return;
+      if(!STALE.behind){ if(shown) hide(); return; }
+      if(shown) return;
+      if(!busy()&&mayAuto()){ location.reload(); return; }
+      show();
+    }catch(e){}
+  }
+  async function look(){ try{ if(document.hidden) return; await checkVersion(); }catch(e){} react(); }
+  setInterval(look,EVERY);
+  setInterval(()=>{ if(shown&&!document.hidden) look(); },30000);      /* a pop-up that was wrong does not stay */
+  setInterval(()=>{ try{ if(STALE.behind!==shown&&!document.hidden) react(); }catch(e){} },5000);   /* the page's own looks are acted on too */
+  /* the fresh page tells the person their text is on the clipboard */
+  try{ if(sessionStorage.getItem(CLIP)){ sessionStorage.removeItem(CLIP);
+    setTimeout(()=>{ try{ toast("What you were typing is copied. Paste it to carry on."); }catch(e){} },2500); } }catch(e){}
 })();
 </script>
 
