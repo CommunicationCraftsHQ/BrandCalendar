@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.50 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.51 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.50 Cappadocia";
+const TOOL_VERSION="V120.51 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -64721,6 +64721,83 @@ body.cvc #main{box-shadow:none!important}
       return (rows||[]).filter(t=>dlvFor(t.id).some(d=>dlvVers(d.id).length>0));
     }catch(e){ return rows; }
   };
+})();
+</script>
+
+<style id="v12051-css">
+/* V120.51 CAPPADOCIA — Chirag, 5 Dec 2026 (mockup "02 - Client view task open and AM column", approved) */
+/* B · Client view, opened task: the deliveries come first, full width, every card open; any
+       messages below them; the message box at the bottom. The team's own task view is unchanged. */
+@media(min-width:769px){
+  body.cvc .br-in.dlv{grid-template-columns:minmax(0,1fr)!important}
+  body.cvc .br-in.dlv>.br-tabs{grid-row:1}
+  body.cvc .br-in.dlv>.dlv-rail{grid-column:1/-1!important;grid-row:2;position:static!important;max-height:none!important;width:auto!important;
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-items:start;
+    background:#fff!important;border:1px solid #ECE9E3;border-radius:12px;padding:12px 14px;margin:0 0 12px}
+  body.cvc .br-in.dlv>.dlv-rail>.dlv-h,body.cvc .br-in.dlv>.dlv-rail>.dlv-f,body.cvc .br-in.dlv>.dlv-rail>.dlv-empty{grid-column:1/-1}
+  body.cvc .br-in.dlv>.dlv-rail>.dlv-c{margin:0!important}
+  body.cvc .br-in.dlv>.dlv-main{grid-column:1/-1!important;grid-row:3}
+  body.cvc .br-in.dlv .br-empty2{display:none}
+}
+/* C · the Account manager column */
+.brl.h-am .c-am{display:none}
+.brl-tr .c-am{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted,#6B675F)}
+</style>
+<script>
+(function(){
+  /* B · in Client view every delivery card is drawn open */
+  const c0=dlvCardHtml;
+  dlvCardHtml=function(d){
+    if(!(typeof brCV==="function"&&brCV())||!d) return c0.apply(this,arguments);
+    const was=DLV_OPEN; DLV_OPEN=d.id;
+    try{ return c0.apply(this,arguments); } finally{ DLV_OPEN=was; }
+  };
+
+  /* C · Account manager: one more column in the Columns list, off until someone ticks it */
+  BRK_COLS.push(["am","Account manager"]);
+  try{ if(SV_DEF.tasks&&!SV_DEF.tasks.includes("am")) SV_DEF.tasks.push("am"); }catch(e){}
+  try{ SV_TKC.am=[".c-am",".c-am"]; }catch(e){}
+  try{ if(!localStorage.getItem("cc-br-am-seen")){ BRK_HIDE.add("am"); localStorage.setItem("cc-br-cols",JSON.stringify([...BRK_HIDE])); localStorage.setItem("cc-br-am-seen","1"); } }catch(e){ BRK_HIDE.add("am"); }
+  /* the brand's account managers, read once per brand */
+  const AMS={};
+  function amsOf(bid){
+    if(AMS[bid]) return AMS[bid].names;
+    AMS[bid]={names:null};
+    sb.from("user_brands").select("user_id").eq("brand_id",bid).eq("team_role","account_manager").then(r=>{
+      AMS[bid].names=(r&&!r.error?(r.data||[]):[]).map(x=>acxPerson(x.user_id)).filter(n=>n&&n!=="—");
+      if(view==="branding"&&activeBrand===bid&&!brHideNow().has("am")) render();
+    });
+    return null;
+  }
+  const e0=brCells;
+  brCells=function(t){
+    const out=e0.apply(this,arguments);
+    try{ const n=amsOf(t.brand_id||activeBrand); const txt=n===null?"…":(n.length?n.join(" · "):"—");
+      out.push(`<span class="c c-am" title="${escAttr(txt)}">${escHtml(txt)}</span>`); }catch(e){}
+    return out;
+  };
+  const r0=renderBranding;
+  renderBranding=function(){
+    const out=r0.apply(this,arguments);
+    try{ document.querySelectorAll("#main .brl").forEach(l=>{
+      const hd=l.querySelector(":scope>.brl-hd"); if(!hd||hd.querySelector(".c-am")||!l.querySelector(":scope>.brl-tr .c-am")) return;
+      const lnk=hd.querySelector(":scope>.c-lnk"); if(lnk) lnk.insertAdjacentHTML("afterend",`<span class="c c-am">Account manager</span>`);
+    }); }catch(e){}
+    return out;
+  };
+  /* the grid always carries every shown column, Account manager included */
+  const W1={pj:"150px",st:"140px",ms:"150px",dlv:"150px",own:"104px",due:"112px",lnk:"44px",am:"150px"};
+  const W2={pj:"120px",st:"130px",ms:"120px",dlv:"120px",own:"92px",due:"100px",lnk:"40px",am:"120px"};
+  const g0=brColsGrid;
+  brColsGrid=function(){
+    const H=brHideNow();
+    if(H.has("am")&&!(H.size>1)&&!svCustom("tasks")) return g0.apply(this,arguments);
+    const g=W=>["3px","20px","minmax(0,1fr)"].concat(BRK_COLS.map(([k])=>k).filter(k=>W[k]&&!H.has(k)).map(k=>W[k])).concat(["30px"]).join(" ");
+    return `--brg1:${g(W1)};--brg2:${g(W2)};`;
+  };
+  const k0=brColsClass;
+  brColsClass=function(){ let c=k0.apply(this,arguments); if(!/\bcx\b/.test(c)) c+=" cx"; return c; };
+  try{ svApply("tasks"); }catch(e){}
 })();
 </script>
 
