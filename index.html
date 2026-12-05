@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.45 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.46 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.45 Cappadocia";
+const TOOL_VERSION="V120.46 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -64541,6 +64541,88 @@ document.addEventListener("click",function(e){
     try{ if(((history.state&&history.state.n)||0)>n0) pushed=true; }catch(e){}
     return out;
   };
+})();
+</script>
+
+<script>
+/* V120.46 CAPPADOCIA — Chirag, 5 Dec 2026, five asks in one release. */
+(function(){
+  /* 1 · A mention opens AT the message. The bell and the Dashboard's Mentions open the task; the
+     message you were tagged in was never passed along, so the task opened at its top. The comment's
+     own id now rides with the click, and once the task's conversation is on screen the page goes to
+     that message and flashes it (the same landing a delivery's "Go to the message" uses). */
+  const r0=notifRowHtml;
+  notifRowHtml=function(it){
+    let h=r0.apply(this,arguments);
+    try{ if(it&&it.kind==="task"&&it.c&&it.c.id){ const cid=escAttr(String(it.c.id));
+      h=h.replace(/notifOpen\('([^']*)','task','([^']*)'\)/g,(m,a,b)=>`notifOpen('${a}','task','${b}','${cid}')`); } }catch(e){}
+    return h;
+  };
+  const o0=notifOpen;
+  notifOpen=async function(bid,kind,id,mid){
+    const out=await o0.apply(this,arguments);
+    if(kind==="task"&&mid){
+      for(let i=0;i<40;i++){
+        try{ if(BR_OPEN===id&&((TASK.msgs||[]).some(x=>x.id===mid)||document.querySelector(`.br-open .th-m[data-mid="${CSS.escape(mid)}"]`))) break; }catch(e){}
+        await new Promise(r=>setTimeout(r,150));
+      }
+      try{ if(BR_OPEN===id) dlvJump(mid); }catch(e){}
+    }
+    return out;
+  };
+
+  /* 2 · Review is now the Dashboard, and it is the first tab. 3 · The tool's name opens it. */
+  try{ PAGE_NAME.review="Dashboard"; }catch(e){}
+  const t0=renderBnTabs;
+  renderBnTabs=function(){
+    const out=t0.apply(this,arguments);
+    try{
+      const el=document.getElementById("bn-tabs"), t=el&&el.querySelector('[data-ac="rvw"]');
+      if(t){
+        const n=t.querySelector(".rv-n"), want=`<i class="ti ti-layout-dashboard"></i> Dashboard${n?n.outerHTML:""}`;
+        if(t.innerHTML!==want) t.innerHTML=want;
+        if(el.firstElementChild!==t) el.insertBefore(t,el.firstElementChild);
+      }
+    }catch(e){}
+    return out;
+  };
+  const c0=rvdCustHtml;
+  rvdCustHtml=function(){ return String(c0.apply(this,arguments)).replace("Customise Review","Customise Dashboard"); };
+  window.ccTitleGo=function(){ try{ if(acxRvMay()){ rvGo(); return; } }catch(e){} goHome(); };
+  const nb=document.getElementById("nav-brand-txt");
+  if(nb){ nb.setAttribute("onclick","ccTitleGo()"); nb.setAttribute("title","Dashboard"); }
+
+  /* 4 · The time filter is the last thing in the top row, after Sort (Ac Mgmt › Deliveries). */
+  const b0=acBar;
+  acBar=function(){
+    const out=b0.apply(this,arguments);
+    try{ const bar=document.getElementById("ac-bar"), end=bar&&bar.querySelector(".fb-end"), w=end&&end.querySelector(".acx-win");
+      if(w&&w!==end.lastElementChild) end.appendChild(w); }catch(e){}
+    return out;
+  };
+
+  /* 7 · An Admin (or Super admin) can be a brand's account manager too. Account managers were
+     limited to people whose Calendar role is Account manager, so Suhani — an Admin — could not be
+     named on a new brand. The brand team is what makes someone the account manager; an Admin
+     already has every right an account manager has. */
+  let AMX=0;
+  const isAdm=r=>r==="admin"||r==="super_admin";
+  const p0=acPerson;
+  acPerson=function(){ const p=p0.apply(this,arguments); return AMX&&p&&isAdm(p.toolRole)?Object.assign({},p,{toolRole:"account_manager"}):p; };
+  const m0=acMenuPeople;
+  acMenuPeople=function(){ const xs=m0.apply(this,arguments); return AMX&&Array.isArray(xs)?xs.map(p=>p&&isAdm(p.tr)?Object.assign({},p,{tr:"account_manager"}):p):xs; };
+  const sync=f=>function(){ AMX++; try{ return f.apply(this,arguments); }finally{ AMX--; } };
+  acSetRole=sync(acSetRole); acMenuPick=sync(acMenuPick); acMenuDraw=sync(acMenuDraw); acPxInner=sync(acPxInner); acxPmOpen=sync(acxPmOpen);
+  /* …and the account card says so: "Admin · AM" */
+  let amN=null;
+  (async()=>{ for(let i=0;i<60&&!(ME&&ME.id);i++) await new Promise(r=>setTimeout(r,500));
+    try{ if(!ME||!ME.id||!(ME.role==="admin"||isAdm(ME.toolRole))) return;
+      const r=await sb.from("user_brands").select("brand_id",{count:"exact",head:true}).eq("user_id",ME.id).eq("team_role","account_manager");
+      amN=r&&!r.error?(r.count||0):0; dress(); }catch(e){} })();
+  const dress=()=>{ try{ const e=document.getElementById("acct-role"); if(!e||!amN) return;
+      const base=String(e.textContent||"").split(" · ")[0]||"Admin", want=base+" · AM";
+      if(e.textContent!==want){ e.textContent=want; e.title=`Account manager on ${amN} brand${amN===1?"":"s"}`; } }catch(e){} };
+  const rr=render; render=function(){ const out=rr.apply(this,arguments); dress(); return out; };
 })();
 </script>
 
