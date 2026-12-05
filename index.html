@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.41 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.45 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.41 Cappadocia";
+const TOOL_VERSION="V120.45 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -64422,6 +64422,124 @@ svxPage=function(){ return Object.keys(SVA).find(p=>SVA[p].view===view&&(!SVA[p]
     const pick=ks=>ks.map(k=>rows.find(s=>s.k===k)).filter(Boolean);
     const row=(s,fx)=>`<div class="sr${fx?" fx":""}"${fx?"":` draggable="true"`} data-k="${s.k}">${fx?`<i class="g"></i>`:`<i class="ti ti-grip-vertical g"></i>`}<span class="nm">${E(NAME[s.k]||L[s.k])}</span><span class="tg${s.on?" on":""}" onclick="rvdToggle('${s.k}')"></span></div>`;
     return `<div class="cph">Customise Review<span onclick="rvdCustClose()">Done</span></div>`+pick(["tk","me","dl"]).map(s=>row(s,true)).join("")+rows.filter(s=>!TOP[s.k]&&!BTM[s.k]).map(s=>row(s,false)).join("")+pick(["pay","rn"]).map(s=>row(s,true)).join("");
+  };
+})();
+</script>
+
+<script>
+/* V120.42 CAPPADOCIA — Chirag, 4 Dec 2026, on an opened creative in Promotions: "Why clicking the
+   image is not enlarging it?" The opened creative swallows every click so that a click inside does
+   not close it, and the one listener that opens a picture large sits outside it — so the artwork,
+   its "Review" word and the files in the creative's conversation never reached it. They are
+   answered here, before the click is swallowed. Only inside an opened creative; everywhere else is
+   as it was. */
+document.addEventListener("click",function(e){
+  try{
+    const t=e.target; if(!t||!t.closest||!t.closest(".pr-cpanel")) return;
+    const dt=t.closest("[data-doctab]"); if(dt){ openDocTab(dt.getAttribute("data-doctab")); return; }
+    const rv=t.closest("[data-review]"); if(rv){ openReview(rv.getAttribute("data-review")); return; }
+    const pv=t.closest("[data-play]"); if(pv){ playInline(pv.getAttribute("data-play")); return; }
+    const o=t.closest("[data-open]"); if(!o) return;
+    const id=o.getAttribute("data-open");
+    for(const k of Object.keys(ASSETS)){ if((ASSETS[k]||[]).some(a=>a.id===id)){ openLightbox(id,ASSETS[k]); return; } }
+  }catch(x){}
+},true);
+</script>
+
+<script>
+/* V120.43 CAPPADOCIA — Chirag, 4 Dec 2026: "I have already cleared the notification. Why are they
+   still showing?" The ones left were @mentions he had kept earlier (Read all with "Keep @mentions
+   unread" on). A kept mention only went when its conversation was opened; Read all with the switch
+   OFF did not count them, so the button said "Nothing to mark" and could not be pressed. Now, with
+   the switch off, Read all counts the kept mentions and lets them go too. With the switch on,
+   nothing changes. */
+(function(){
+  const held=()=>{ try{ return (NOTIF_HELD||[]).length; }catch(e){ return 0; } };
+  const c0=nraCount;
+  nraCount=function(keep){
+    const n=c0.apply(this,arguments);
+    try{ if(!keep&&typeof NRA_N.a==="number") return n+held(); }catch(e){}   /* the database's number leaves the kept ones out */
+    return n;
+  };
+  const m0=notifMarkAllBut;
+  notifMarkAllBut=async function(keepMen){
+    if(!keepMen&&held()){
+      const ids=NOTIF_HELD.map(r=>r.comment_id).filter(Boolean);
+      try{ for(let i=0;i<ids.length;i+=100) await sb.from("mention_holds").delete().eq("user_email",ME.email||"").in("comment_id",ids.slice(i,i+100)); }catch(e){}
+      try{ NOTIF=(NOTIF||[]).filter(r=>!r._held); NOTIF_HELD=[]; }catch(e){}
+    }
+    const out=await m0.apply(this,arguments);
+    try{ syncBell(); if(view==="review") rvdPaint(); renderBnTabs(); }catch(e){}
+    return out;
+  };
+})();
+</script>
+
+<script>
+/* V120.44 CAPPADOCIA — Chirag, 4 Dec 2026, on Review: "in this page, I need an option to mark all
+   notifications read." A "Mark all read" link sits in the Mentions box's header. It does what the
+   bell's Read all does with the keep-mentions switch off: everything in the bell is marked read,
+   kept @mentions included. It asks once more before it does it, in place, with no pop-up. */
+(function(){
+  const s0=rvdSec;
+  rvdSec=function(k){
+    let h=s0.apply(this,arguments);
+    try{ if(k==="me"&&notifItems().length) h=h.replace('<span class="sp"></span>','<span class="sp"></span><a id="rvx-ra" onclick="rvxReadAll(this)">Mark all read</a>'); }catch(e){}
+    return h;
+  };
+  let busy=false;
+  window.rvxReadAll=async function(el){
+    if(busy||!el) return;
+    if(!el.dataset.sure){ el.dataset.sure="1"; el.textContent="Mark everything read? Click again";
+      setTimeout(()=>{ try{ if(el.isConnected&&!busy){ delete el.dataset.sure; el.textContent="Mark all read"; } }catch(e){} },5000); return; }
+    busy=true; el.textContent="Marking…";
+    try{ await notifMarkAllBut(false); toast("Everything is marked read"); }catch(e){ try{ toast("Could not mark them read","err"); }catch(x){} }
+    busy=false;
+    try{ if(view==="review") rvdPaint(); }catch(e){}
+  };
+  /* Read all, from here or from the bell, must leave the Review page standing */
+  const m0=notifMarkAllBut;
+  notifMarkAllBut=async function(){
+    const out=await m0.apply(this,arguments);
+    try{ if(view==="review"&&!document.getElementById("rvd-grid")) render(); }catch(e){}
+    return out;
+  };
+})();
+</script>
+
+<script>
+/* V120.45 CAPPADOCIA — Chirag, 4 Dec 2026: a mention opened from Review, then the browser's Back,
+   landed on that brand's Plan instead of Review. Back goes to Review's address, which names no
+   brand — but the brand the mention opened was still picked, and Review with a brand picked turns
+   into Plan. Review belongs to All brands, so going back to it puts the brand down first, the same
+   way Ac Mgmt has done since V119.1. */
+(function(){
+  const u0=urlApply;
+  urlApply=async function(q,viaHistory){
+    let mine=false;
+    try{ mine=(q.get("p")||"")==="review"&&!q.get("b")&&typeof rvGo==="function"&&acxRvMay(); }catch(e){}
+    if(!mine) return u0.apply(this,arguments);
+    URL_HOLD=true;
+    try{
+      if(viaHistory){ try{ BR_OPEN=null; }catch(e){} try{ if(PR){ PR.open=null; PR.creative=null; } }catch(e){} }
+      rvGo();
+    }finally{ URL_HOLD=false; const was=URL_SETTLING; URL_SETTLING=true; try{ urlSync(); }finally{ URL_SETTLING=was; } }
+  };
+  /* The other half: opening an item from Review (or Ac Mgmt) first picks its brand, which lands on
+     that brand's Plan for a moment, and that moment was being kept as a stop of its own — so the
+     first Back went to Plan, not to where you came from. The stops made while one item is opening
+     are now one stop. It ends at your next click. */
+  let T=0, pushed=false;
+  const pb=pickBrand;
+  pickBrand=function(){ try{ if(view==="review"||view==="accounts"){ T=Date.now(); pushed=false; } }catch(e){} return pb.apply(this,arguments); };
+  document.addEventListener("pointerdown",()=>{ T=0; },true);
+  const s0=urlSync;
+  urlSync=function(){
+    if(!T||Date.now()-T>6000) return s0.apply(this,arguments);
+    if(pushed){ const was=URL_SETTLING; URL_SETTLING=true; try{ return s0.apply(this,arguments); }finally{ URL_SETTLING=was; } }
+    const n0=(history.state&&history.state.n)||0, out=s0.apply(this,arguments);
+    try{ if(((history.state&&history.state.n)||0)>n0) pushed=true; }catch(e){}
+    return out;
   };
 })();
 </script>
