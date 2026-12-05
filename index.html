@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.55 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.56 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.55 Cappadocia";
+const TOOL_VERSION="V120.56 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -65294,6 +65294,117 @@ body.cvc .d-vers .more{display:none!important}
       return `<div class="acx-r acx-click${open?" isopen":""}" onclick="acxSoFlip('${A(b)}')"><span class="acx-c acx-b">${bnm(b)}</span>${X("so_am",`<span class="rvx-ams${mm?" may":""}"${mm?` onclick="event.stopPropagation();acMenuOpen(event,'${A(b)}','ams')"`:""}>${amH}</span>`)}<span class="rvx-tm${mm?" may":""}"${mm?` onclick="event.stopPropagation();acMenuOpen(event,'${A(b)}','team')"`:""}>${team}</span>${cells}<span class="rvx-see" title="Who can see this brand" onclick="rvxSee(event,'${A(b)}')">${see}</span><span class="acx-car">›</span></div>${det}`;
     }).join("");
     return `<div class="acx-list acx-so rvx-bs" style="--acx-cols:${cols}">${hd}${body}</div>`;
+  };
+})();
+</script>
+
+<style id="v12056-css">
+/* V120.56 CAPPADOCIA — summary on top with one card per section, the row under it, Brand setup widths */
+#rvd-dash .fin-stats.rvx-sum{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))!important}
+#rv-bar.rvd-bar{margin:14px 0 0!important}
+#rvd-grid.rvd-page{margin-top:0}
+#rvd-dash:empty+#rv-bar.rvd-bar{margin-top:0!important}
+.acx-list.rvx-bs .acx-chips{min-width:0}
+.acx-list.rvx-bs .acx-sdc{min-width:0;overflow-wrap:anywhere}
+</style>
+<script>
+/* V120.56 CAPPADOCIA — Chirag, 5 Dec 2026, on V120.55:
+   · the summary sits above the row, as on every other page, so the cards start where they start on the other tabs
+   · the summary has one card per section, always there whether the section is on or off; only what the person may see
+   · the Brands picker lists only brands with Social media or Performance marketing running
+   · Brand setup gives the room to the services, not to the account managers */
+(function(){
+  const live=b=>!!brands[b];
+  const prodOk=()=>{ try{ return acMay()&&acxMay(); }catch(e){ return false; } };
+  /* every section's numbers are read, on or off, so the summary always has them */
+  const l0=rvdLoad; let depth=0;
+  rvdLoad=async function(force){
+    if(!depth){ try{ await rvdPrefsLoad(); }catch(e){} RVD.__was={}; ((RVD.p&&RVD.p.sections)||[]).forEach(s=>{ RVD.__was[s.k]=!!s.on; s.on=true; }); }
+    depth++;
+    try{ return await l0.apply(this,arguments); }
+    finally{ depth--; if(!depth&&RVD.__was){ const W=RVD.__was; RVD.__was=null; ((RVD.p&&RVD.p.sections)||[]).forEach(s=>{ if(s.k in W) s.on=W[s.k]; }); try{ if(view==="review") rvdPaint(); }catch(e){} } }
+  };
+  /* while the numbers load, the page and Customise still follow the person's own choice */
+  const shw=rvdShown;
+  rvdShown=function(){ const r=shw.apply(this,arguments); return RVD.__was?r.filter(s=>RVD.__was[s.k]!==false):r; };
+  const chw=rvdCustHtml;
+  rvdCustHtml=function(){ if(!RVD.__was) return chw.apply(this,arguments); const S=RVD.p.sections, now=S.map(s=>s.on); S.forEach(s=>{ if(s.k in RVD.__was) s.on=RVD.__was[s.k]; }); try{ return chw.apply(this,arguments); } finally{ S.forEach((s,i)=>{ s.on=now[i]; }); } };
+  const tgw=rvdToggle;
+  rvdToggle=function(k){ if(RVD.__was&&k in RVD.__was){ RVD.__was[k]=!RVD.__was[k]; const m=document.getElementById("rvd-cust"); if(m) m.innerHTML=rvdCustHtml(); return; } return tgw.apply(this,arguments); };
+  /* brands with Social media or Performance marketing running */
+  window.rvxSmBrands=function(){
+    try{ if(!(ACX.so&&ACX.so.ok)) return null; const s=new Set();
+      (ACX.so.rows||[]).forEach(r=>{ if(!live(r.brand_id)) return; let g=""; try{ g=acxSoGroup(r); }catch(e){}
+        if((g==="so_smm"||g==="so_ads")&&acxSoState(r)==="on"&&r.running!==false) s.add(r.brand_id); });
+      return s; }catch(e){ return null; }
+  };
+  (async()=>{ try{ if(typeof acxSoLoad==="function"&&!ACX.so.ok) await acxSoLoad(); }catch(e){} })();
+  const okB=b=>{ const s=rvxSmBrands(); return !s||s.has(b); };
+  const kb=Object.keys;
+  /* the picker and the card keep to those brands */
+  const fh=rvdSec;
+  rvdSec=function(k){
+    if(k!=="fo") return fh.apply(this,arguments);
+    const s=rvxSmBrands(); if(!s) return fh.apply(this,arguments);
+    const keep=RVD.p.fol; try{ RVD.p.fol=(keep?keep:(RVD.p.brands||[])).filter(b=>s.has(b)); return fh.apply(this,arguments); } finally{ RVD.p.fol=keep; }
+  };
+  function bpTrim(){
+    const m=document.getElementById("rvx-bp"), s=rvxSmBrands(); if(!m||!s) return;
+    m.querySelectorAll(".brow").forEach(r=>{ const b=((r.getAttribute("onclick")||"").match(/rvxBpFlip\('([^']+)'\)/)||[])[1]; if(b&&!s.has(b)) r.remove(); });
+    const on=m.querySelectorAll(".brow:not(.off)").length, n=m.querySelectorAll(".brow").length, h=m.querySelector(".brk-ioh .rvw-wh"); if(h) h.textContent=on+" of "+s.size;
+  }
+  ["rvxBpOpen","rvxBpQ","rvxBpFlip","rvxBpReset"].forEach(f=>{ const o=window[f]; if(typeof o!=="function") return; window[f]=function(){ const r=o.apply(this,arguments); try{ bpTrim(); }catch(e){} return r; }; });
+  /* ── the summary: one card per section ── */
+  const NAME={tk:"Task tracker",me:"Mentions",dl:"Deliveries",fo:"Brands",pd:"Productions",mt:"Meetings",br:"Brands I track",pay:"Pending payments",rn:"Renewals"};
+  function renewDue(){
+    try{ if(!(ACX.so&&ACX.so.ok)) return null; const AM=new Set(RVD.amB||[]), all=ME&&ME.role==="admin", byB=new Map(), today=new Date(); today.setHours(0,0,0,0);
+      (ACX.so.rows||[]).forEach(r=>{ if(!live(r.brand_id)||!(all||AM.has(r.brand_id))) return; if(!byB.has(r.brand_id)) byB.set(r.brand_id,[]); byB.get(r.brand_id).push(r); });
+      let n=0; byB.forEach(ss=>{ let L=ss; try{ L=acxSoLive(ss); }catch(e){}
+        L.forEach(r=>{ const st=acxSoState(r); if(st==="due"){ n++; return; }
+          if(!r.running||String(r.basis||"")==="Ad Hoc"||r.closed_end||!r.term_end) return;
+          const d=Math.round((new Date(String(r.term_end).slice(0,10)+"T00:00:00")-today)/864e5); if(d>=0&&d<=30) n++; }); });
+      return n; }catch(e){ return null; }
+  }
+  function sumCards(){
+    const D=RVD.d||{}, on=k=>RVD.p.sections.some(s=>s.k===k&&s.on), out=[];
+    const card=(k,n,t,sub,tone,go)=>out.push(`<div class="fin-sc${tone&&n?" "+tone:""}${k&&!on(k)?" off":""}" onclick="${go||""}"><div class="n">${n}</div><div class="k">${t}</div><div class="s">${sub}</div></div>`);
+    const go=k=>`if(RVD.p.sections.some(s=>s.k==='${k}'&&s.on)) rvdGoSec('${k}')`;
+    const tk=D.tk||[], late=tk.filter(t=>t.late).length;
+    card("tk",tk.length,"Task tracker",late?late+" late":"tasks you track","rd",go("tk"));
+    const me=rvdMentions().length; card("me",me,"Mentions",me?"waiting for you":"nobody waiting","rd",go("me"));
+    card("dl",D.dlN||0,"Deliveries","on your brands, last 7 days","bl",go("dl"));
+    const P=(RVD.y&&RVD.y.posts)||{}; let pub=0,plan=0; kb(P).forEach(b=>{ if(okB(b)){ pub+=P[b].pub; plan+=P[b].plan; } });
+    card("fo",`${pub}<small style="font-size:.55em;color:#8A867E;font-weight:700"> / ${plan}</small>`,"Brands","posts published this month","",go("fo"));
+    if(prodOk()&&ACX.pr&&ACX.pr.ok){ let owe=0; [...new Set((ACX.pr.months||[]).map(m=>m.brand_id))].filter(live).forEach(b=>{ const t=ACX.pr.tot[b]||{}; const o=(t.committed_over||0)-(t.shots_done||0); if(o>0) owe+=o; });
+      card("pd",owe,"Productions","owed this year","rd",go("pd")); }
+    card("mt",((RVD.x&&RVD.x.mt)||[]).length,"Meetings","this month","",go("mt"));
+    card("br",(D.br||[]).length,"Brands I track",(D.br||[]).filter(b=>b.late).length?(D.br||[]).filter(b=>b.late).length+" with late tasks":"starred brands","",go("br"));
+    try{ if(window.RVX&&RVX.payOk) card("pay",(RVX.pay||[]).length,"Pending payments","clients owe","rd",go("pay")); }catch(e){}
+    const rn=renewDue(); if(rn!=null&&((RVD.amB||[]).length||(ME&&ME.role==="admin"))) card("rn",rn,"Renewals","due now","rd",go("rn"));
+    card("",D.pjN||0,"Projects","you are part of, on "+(D.pj||[]).length+((D.pj||[]).length===1?" brand":" brands"),"","rvdBox('pj')");
+    if(RVD.escOk) card("",(D.es||[]).length,"Under escalation",ME.role==="admin"?"across all brands":"brands you are part of","rd","rvdBox('es')");
+    return out.join("");
+  }
+  const p0=rvdPaint;
+  rvdPaint=function(){
+    p0.apply(this,arguments);
+    try{
+      const dash=document.getElementById("rvd-dash"), bar=document.getElementById("rv-bar");
+      /* the summary first, then the row — as on the Ac Mgmt tabs */
+      if(dash&&bar&&dash.parentNode===bar.parentNode&&dash.nextElementSibling!==bar) dash.parentNode.insertBefore(dash,bar);
+      if(dash&&RVD_DASH&&RVD.ok&&!RVD.err) dash.innerHTML=`<div class="fin-stats rvx-sum">${sumCards()}</div>`;
+      const sm=rvxSmBrands(), chip=document.querySelector("#rvd-s-fo .rvx-chip .o"); if(sm&&chip) chip.textContent="of "+sm.size+" brands";
+      const bp=document.getElementById("rvx-bp"); if(bp) bpTrim();
+    }catch(e){}
+  };
+  rvPaint=function(){ rvdPaint(); };
+  /* Brand setup: the services get the room */
+  const so=acxSoHtml;
+  acxSoHtml=function(){
+    const h=String(so.apply(this,arguments));
+    return h.replace(/--acx-cols:([^"]*)"/,(m,c)=>{ const parts=c.trim().split(/\s+(?![^(]*\))/);
+      const n=parts.length, out=parts.map((x,i)=>i===0?"minmax(150px,1fr)":(x.indexOf("1.4fr")>-1?"minmax(150px,max-content)":x==="84px"?"minmax(108px,1.2fr)":x));
+      return `--acx-cols:${out.join(" ")}"`; });
   };
 })();
 </script>
