@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.53 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.54 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.53 Cappadocia";
+const TOOL_VERSION="V120.54 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -64916,6 +64916,168 @@ body.cvc .d-vers .more{display:none!important}
       if(a){ m.style.left=Math.max(8,Math.min(a.right-440,window.innerWidth-448))+"px"; m.style.top=(a.bottom+6)+"px"; } } }catch(e){}
     return r;
   };
+})();
+</script>
+
+<style id="v12054-css">
+/* V120.54 CAPPADOCIA — the Ac Mgmt pages move into the Dashboard; new Deliveries, Followers, Posts and Meetings cards (mockup 02, approved 5 Dec) */
+#rv-bar .rvx-tabs{margin-right:auto}
+#ac-bar>.ac-tabs.rvx-front{margin-right:8px}
+#rvd-s-dl .acx-r>:nth-child(2),#rvd-s-dl .acx-r>:nth-child(3),#rvd-s-dl .acx-r>:nth-child(4){display:none!important}
+.rvx-t{display:grid;align-items:center;column-gap:14px;padding:0 16px;min-height:40px;border-top:1px solid #F1EEEA;font-size:13px}
+.rvx-t.hd{min-height:32px;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8A867E;background:#FAF9F7}
+.rvx-sc{overflow-x:auto}.rvx-sc .rvx-t{min-width:max-content}
+.rvx-t.go{cursor:pointer}.rvx-t.go:hover{background:#FAF9F7}
+.rvx-t .b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rvx-t .x{color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rvx-t .m{color:#8A867E;white-space:nowrap}
+.rvx-t .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rvx-t .cur{font-weight:700;color:#0D0D0D}
+.rvx-t .add{display:inline-block;min-width:50px;margin-left:8px;font-size:12px;text-align:right}
+.rvx-t .up{color:#1E6B2E;font-weight:700}.rvx-t .dn{color:#B42318;font-weight:700}.rvx-t .z{color:#B9B4AA}
+</style>
+<script>
+/* V120.54 CAPPADOCIA — Chirag, 5 Dec 2026, mockup "02 - Dashboard with Ac Mgmt tabs" (approved):
+   · the Ac Mgmt pages are tabs of the Dashboard (Overview first); the Ac Mgmt tab leaves the black bar
+     for everyone who has the Dashboard; who may open which tab is unchanged (People & Access)
+   · Tasks I track is called Task tracker
+   · Deliveries: "XX in last 7 days", columns Brand, Task, Delivery, Client status, Action; See all opens the Deliveries tab
+   · Posts (Month): published posts this month, per brand
+   · Followers: per platform, the followers now and the number added this month
+   · Meetings (Month): a new section, this month's meetings on your brands */
+(function(){
+  const E=escHtml, A=escAttr;
+  const MON=()=>new Date().toLocaleDateString("en-GB",{month:"long"});
+  const bnm=b=>E(String((brands[b]||{}).name||""));
+  try{ if(!RVD_SECS.some(s=>s[0]==="mt")) RVD_SECS.push(["mt","Meetings"]); }catch(e){}
+  /* a person who never used Customise gets the approved layout: Followers wide beside Posts, then Meetings */
+  const n1=rvdNorm, ORD0=["tk","me","dl","fo","po","mt","br","pay","rn"], W0={tk:4,me:2,dl:6,fo:4,po:2,mt:2,br:2,pay:2,rn:2};
+  rvdNorm=function(p){
+    const r=n1.apply(this,arguments), src=(p&&Array.isArray(p.sections))?p.sections:[];
+    if(src.some(s=>s&&[6,4,3,2].indexOf(+s.w)>-1)) return r;
+    const pos=k=>{ const i=ORD0.indexOf(k); return i<0?99:i; };
+    r.sections.sort((a,b)=>pos(a.k)-pos(b.k)); r.sections.forEach(s=>{ s.w=W0[s.k]||2; }); return r;
+  };
+  try{ if(RVD.loaded&&RVD.p) RVD.p=rvdNorm(RVD.p); }catch(e){}
+
+  /* ── the tabs: Overview, then the Ac Mgmt pages this person may open ── */
+  function acTabsList(){
+    let T=[]; try{ if(!acMay()) return T;
+      if(acxMay()&&acxSoMay()) T.push(["dlb","Services"]);
+      T.push(["people","Team"]);
+      if(acxMay()) T.push(["prod","Productions"],["dlv","Deliveries"]);
+      if(acxHlMay()) T.push(["health","Health"]);
+      if(acxAlMay()) T.push(["alloc","Allocation"]);
+    }catch(e){ T=[]; } return T; }
+  function dashOk(){ try{ return acxRvMay(); }catch(e){ return false; } }
+  window.rvxTabsHtml=function(){
+    const T=acTabsList(); if(!T.length) return "";
+    return `<div class="brl-lens ac-tabs rvx-tabs"><span class="on">Overview</span>${T.map(([k,l])=>`<span data-tab="${k}" onclick="acTab('${k}');acGo()">${l}</span>`).join("")}</div>`;
+  };
+  /* in the Ac Mgmt page: Overview goes first, and the tabs lead the row */
+  const ab=acBar;
+  acBar=function(){
+    const r=ab.apply(this,arguments);
+    try{ if(!dashOk()) return r; const bar=document.getElementById("ac-bar"), l=bar&&bar.querySelector(".ac-tabs"); if(!l) return r;
+      if(!l.querySelector("[data-ov]")) l.insertAdjacentHTML("afterbegin",`<span data-ov="1" onclick="rvGo()">Overview</span>`);
+      l.classList.add("rvx-front"); if(bar.firstElementChild!==l) bar.insertBefore(l,bar.firstElementChild); }catch(e){}
+    return r;
+  };
+  /* the black bar: no Ac Mgmt tab beside the Dashboard; the Ac Mgmt pages light the Dashboard tab */
+  const bt=renderBnTabs;
+  renderBnTabs=function(){
+    const out=bt.apply(this,arguments);
+    try{ const el=document.getElementById("bn-tabs"), d=el&&el.querySelector('[data-ac="rvw"]'), a=el&&el.querySelector('[data-ac="acc"]');
+      if(d&&a){ a.style.display="none"; if(view==="accounts"){ d.classList.add("on"); d.setAttribute("aria-current","page"); } } }catch(e){}
+    return out;
+  };
+  try{ PAGE_NAME.accounts="Dashboard"; }catch(e){}
+
+  /* ── the extra data: published posts and meetings this month ── */
+  RVD.x={po:[],mt:[],key:""};
+  async function xLoad(){
+    try{
+      const live=b=>!!brands[b], B=[...new Set((RVD.team||[]).concat(RVD.p.brands||[]))].filter(live);
+      const on=k=>RVD.p.sections.some(s=>s.k===k&&s.on), now=new Date(), y=now.getFullYear(), m=now.getMonth()+1;
+      const pad=n=>String(n).padStart(2,"0"), from=`${y}-${pad(m)}-01`, to=m===12?`${y+1}-01-01`:`${y}-${pad(m+1)}-01`, none={data:[]};
+      if(!B.length){ RVD.x={po:[],mt:[],key:"0"}; return; }
+      const [po,mt]=await Promise.all([
+        on("po")?sb.from("social_posts").select("brand_id").in("brand_id",B).eq("year",y).eq("month",m).eq("status","posted").is("deleted_at",null).is("archived_at",null).limit(3000):none,
+        on("mt")?sb.from("brand_meetings").select("id,brand_id,held_on,topic").in("brand_id",B).gte("held_on",from).lt("held_on",to).is("deleted_at",null).order("held_on",{ascending:true}).limit(300):none]);
+      const n={}; (po.data||[]).forEach(r=>{ if(live(r.brand_id)) n[r.brand_id]=(n[r.brand_id]||0)+1; });
+      RVD.x={po:Object.entries(n).map(([bid,c])=>({bid,n:c})).sort((a,b)=>b.n-a.n||String((brands[a.bid]||{}).name).localeCompare(String((brands[b.bid]||{}).name))),
+        mt:(mt.data||[]).filter(r=>live(r.brand_id)),key:String(Date.now())};
+    }catch(e){}
+  }
+  const l0=rvdLoad;
+  let xAt=0;
+  rvdLoad=async function(force){ const r=await l0.apply(this,arguments); try{ if(!force&&Date.now()-xAt<120000) return r; xAt=Date.now(); await xLoad(); if(view==="review") rvdPaint(); }catch(e){} return r; };
+
+  /* ── the sections ── */
+  const head=(t,n,mo,right)=>`<div class="rvd-h"><b>${t}</b>${n!=null?`<span class="rvd-n">${n}</span>`:""}${mo?`<span class="mo">${mo}</span>`:""}<span class="sp"></span>${right||""}</div>`;
+  const row=(cols,cells,cls,go)=>`<div class="rvx-t${cls?" "+cls:""}" style="grid-template-columns:${cols}"${go?` onclick="${go}"`:""}>${cells.join("")}</div>`;
+  const more=(k,n,cap)=>n>cap?`<a onclick="rvdMore('${k}')">${RVD.more[k]?"Show less":"See all"}</a>`:"";
+  function poHtml(){
+    const xs=RVD.x.po||[], tot=xs.reduce((s,x)=>s+x.n,0), cap=8, open=!!RVD.more.po, C="minmax(0,1fr) 90px";
+    return head(`Posts (${MON()})`,tot,"published",more("po",xs.length,cap))
+      +(xs.length?row(C,["<span>Brand</span>",'<span class="r">Published</span>'],"hd")
+        +(open?xs:xs.slice(0,cap)).map(x=>row(C,[`<span class="b">${bnm(x.bid)}</span>`,`<span class="r"><b>${x.n}</b></span>`],"go",`pickBrand('${A(x.bid)}');setView('content')`)).join("")
+      :`<div class="rvd-e">Nothing published yet this month.</div>`);
+  }
+  function mtHtml(){
+    const xs=RVD.x.mt||[], cap=8, open=!!RVD.more.mt, C="56px minmax(90px,.9fr) minmax(0,1.4fr) 12px";
+    const day=s=>{ const a=String(s).slice(0,10).split("-").map(Number); return new Date(a[0],a[1]-1,a[2]).toLocaleDateString("en-GB",{day:"numeric",month:"short"}); };
+    return head(`Meetings (${MON()})`,xs.length,"",more("mt",xs.length,cap))
+      +(xs.length?(open?xs:xs.slice(0,cap)).map(x=>row(C,[`<span class="m">${E(day(x.held_on))}</span>`,`<span class="b">${bnm(x.brand_id)}</span>`,`<span class="x">${E(x.topic||"Meeting")}</span>`,'<span class="m">›</span>'],"go",`pickBrand('${A(x.brand_id)}');ML.want='${A(x.id)}';setView('meets')`)).join("")
+      :`<div class="rvd-e">No meetings this month.</div>`);
+  }
+  function foHtml(){
+    const xs=((RVD.d||{}).fo)||[], cap=6, open=!!RVD.more.fo, ORD=["instagram","facebook","linkedin","youtube"];
+    const LB={instagram:"Instagram",facebook:"Facebook",linkedin:"LinkedIn",youtube:"YouTube",x:"X",twitter:"X"};
+    const ps=[...new Set(xs.flatMap(f=>f.ps.map(p=>p.p)))].sort((a,b)=>((ORD.indexOf(a)+1)||9)-((ORD.indexOf(b)+1)||9));
+    const add=`<span class="rvd-add" onclick="rvdFolOpen(event)" title="Add a brand" aria-label="Add a brand">+</span>`;
+    const C=`minmax(110px,1fr)${ps.map(()=>" minmax(110px,1fr)").join("")}`;
+    const cell=v=>!v?'<span class="r z">—</span>':`<span class="r"><b class="cur">${Number(v.n).toLocaleString("en-IN")}</b><span class="add ${v.g==null?"z":v.g>0?"up":v.g<0?"dn":"z"}">${v.g==null?"":v.g>0?"+"+v.g.toLocaleString("en-IN"):v.g<0?"−"+Math.abs(v.g).toLocaleString("en-IN"):"+0"}</span></span>`;
+    return head("Followers",null,`now and added in ${MON()}`,more("fo",xs.length,cap)+add)
+      +(xs.length?`<div class="rvx-sc">`+row(C,["<span>Brand</span>"].concat(ps.map(p=>`<span class="r">${E(LB[p]||p)}</span>`)),"hd")
+        +(open?xs.slice(0,60):xs.slice(0,cap)).map(f=>row(C,[`<span class="b">${bnm(f.bid)}</span>`].concat(ps.map(p=>cell(f.ps.find(x=>x.p===p)))),"go",`pickBrand('${A(f.bid)}')`)).join("")+`</div>`
+      :`<div class="rvd-e">Add a brand with + to see its followers.</div>`);
+  }
+  const s0=rvdSec;
+  rvdSec=function(k){
+    try{ if(k==="po") return poHtml(); if(k==="mt") return mtHtml(); if(k==="fo") return foHtml(); }catch(e){}
+    return s0.apply(this,arguments);
+  };
+
+  /* ── after each paint: the tabs, the names, and the Deliveries card ── */
+  const p0=rvdPaint;
+  rvdPaint=function(){
+    p0.apply(this,arguments);
+    try{
+      const bar=document.getElementById("rv-bar");
+      if(bar&&!bar.querySelector(".rvx-tabs")){ const h=rvxTabsHtml(); if(h) bar.insertAdjacentHTML("afterbegin",h); }
+      const tk=document.querySelector("#rvd-s-tk .rvd-h b"); if(tk&&/Tasks I track/.test(tk.textContent)) tk.textContent="Task tracker";
+      document.querySelectorAll("#rvd-grid .rvd-h a").forEach(a=>{ if(/Open in Ac Mgmt/.test(a.textContent)) a.textContent="See all"; });
+      const dl=document.getElementById("rvd-s-dl");
+      if(dl){
+        const h=dl.querySelector(".rvd-h"), b=h&&h.querySelector("b"), n=h&&h.querySelector(".rvd-n"), mo=h&&h.querySelector(".mo");
+        if(b) b.textContent="Deliveries"; if(n) n.textContent=`${(RVD.d||{}).dlN||0} in last 7 days`; if(mo) mo.remove();
+        const L=dl.querySelector(".acx-list"), hd=L&&L.querySelector(".acx-r.hd");
+        if(L&&hd){ const c=[...hd.children], acts=c.length>=9;
+          c.forEach(s=>{ if(/^Client says$/.test(s.textContent.trim())) s.textContent="Client status"; });
+          if(acts&&c[7]&&!c[7].textContent.trim()) c[7].textContent="Action";
+          L.style.setProperty("--acx-cols",`minmax(110px,1fr) minmax(130px,1.2fr) minmax(200px,1.6fr) 140px${acts?" 176px":""} 14px`); }
+      }
+    }catch(e){}
+  };
+  rvPaint=function(){ rvdPaint(); };
+  /* the left panel and Customise use the new names */
+  const NEWN=[["Tasks I track","Task tracker"],["Posts this week","Posts"],["Deliveries on your brands","Deliveries"]];
+  const fixN=s=>{ NEWN.forEach(([a,b])=>{ s=s.split(">"+a+"<").join(">"+b+"<"); }); return s.split('<span class="nm">mt</span>').join('<span class="nm">Meetings</span>'); };
+  const c0=rvdCustHtml; rvdCustHtml=function(){ return fixN(String(c0.apply(this,arguments))); };
+  const sb0=rvSidebar;
+  rvSidebar=function(){ sb0.apply(this,arguments);
+    try{ document.querySelectorAll("#sb-months .mdb-trow .nm").forEach(n=>{ const m=NEWN.find(x=>x[0]===n.textContent); if(m) n.textContent=m[1]; }); }catch(e){} };
 })();
 </script>
 
