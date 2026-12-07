@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.57 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.59 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.57 Cappadocia";
+const TOOL_VERSION="V120.59 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -65494,6 +65494,130 @@ body.cvc .d-vers .more{display:none!important}
     try{ const dash=document.getElementById("rvd-dash"); if(dash&&RVD_DASH&&RVD.ok&&!RVD.err) dash.innerHTML=sumHtml(); }catch(e){}
   };
   rvPaint=function(){ rvdPaint(); };
+})();
+</script>
+
+<script>
+/* V120.58 CAPPADOCIA — Chirag, 7 Dec 2026:
+   · Meetings (Month): an Admin or Super admin sees every meeting; everyone else, the meetings on every brand they can open
+   · a PDF opens in a new browser tab, full size, in the browser's own viewer (option B)
+   · the Dashboard's left panel is cleared and holds Saved views, as on every other page: save the layout, keep many */
+(function(){
+  const live=b=>!!brands[b];
+  const adm=()=>{ try{ return !!ME&&(ME.role==="admin"||ME.role==="super_admin"||(typeof isSuperAdmin==="function"&&isSuperAdmin())); }catch(e){ return false; } };
+  /* ── meetings ── */
+  async function mtLoad(){
+    try{
+      const now=new Date(), y=now.getFullYear(), m=now.getMonth()+1, pad=n=>String(n).padStart(2,"0");
+      const from=`${y}-${pad(m)}-01`, to=m===12?`${y+1}-01-01`:`${y}-${pad(m+1)}-01`;
+      let q=sb.from("brand_meetings").select("id,brand_id,held_on,topic").gte("held_on",from).lt("held_on",to).is("deleted_at",null).order("held_on",{ascending:true}).limit(500);
+      if(!adm()){ const B=Object.keys(brands).filter(live); if(!B.length){ RVD.x=Object.assign(RVD.x||{},{mt:[]}); return; } q=q.in("brand_id",B); }
+      const r=await q; if(r.error) return;
+      RVD.x=Object.assign(RVD.x||{},{mt:(r.data||[]).filter(x=>live(x.brand_id))});
+    }catch(e){}
+  }
+  const l0=rvdLoad;
+  rvdLoad=async function(force){ const r=await l0.apply(this,arguments); try{ await mtLoad(); if(view==="review") rvdPaint(); }catch(e){} return r; };
+
+  /* ── a PDF opens in a new tab ── */
+  try{ const ol=openLightbox;
+    openLightbox=function(assetId,list){
+      try{ const a=(list||[]).find(x=>x&&x.id===assetId);
+        if(a&&typeof isPdf==="function"&&isPdf(a)&&a.storage_path){
+          const w=window.open("","_blank"); if(w){ try{ w.opener=null; }catch(e){} }
+          originalUrl(a).then(u=>{ if(!u){ if(w) w.close(); toast("That file is not available","err"); return; } if(w) w.location.href=u; else window.open(u,"_blank"); })
+            .catch(()=>{ if(w) w.close(); toast("That file could not be opened","err"); });
+          return; } }catch(e){}
+      return ol.apply(this,arguments);
+    }; }catch(e){}
+
+  /* ── Saved views on the Dashboard ── */
+  const lay=()=>({sections:(RVD.p.sections||[]).map(s=>({k:s.k,on:!!s.on,w:s.w||2})),fol:RVD.p.fol?RVD.p.fol.slice():null});
+  try{
+    SVA.review={pk:()=>"dashboard",view:"review",
+      now:()=>({f:[],q:"",dash:lay()}),
+      put:s=>{ if(!s||!s.dash||!Array.isArray(s.dash.sections)) return;
+        const have=new Map(RVD.p.sections.map(x=>[x.k,x])), out=[];
+        s.dash.sections.forEach(x=>{ const c=have.get(x.k); if(c){ out.push({k:x.k,on:!!x.on,w:x.w||c.w||2}); have.delete(x.k); } });
+        have.forEach(c=>out.push(c)); RVD.p.sections=out; RVD.p.fol=Array.isArray(s.dash.fol)?s.dash.fol.slice():null; rvdPrefsSave(); },
+      keep:()=>JSON.stringify(lay()), back:k=>{ try{ const L=JSON.parse(k); RVD.p.sections=L.sections; RVD.p.fol=L.fol; }catch(e){} },
+      n:()=>null, re:()=>{ RVD.at=0; try{ rvdLoad(true); }catch(e){} rvdPaint(); }};
+    const m0=svMatch;
+    svMatch=function(spec,now){ if(spec&&spec.dash){ return !!(now&&now.dash)&&JSON.stringify(spec.dash)===JSON.stringify(now.dash); } if(now&&now.dash) return false; return m0.apply(this,arguments); };
+    const sd=svSide;
+    svSide=function(page){ if(page==="review"){ try{ if(view==="review") rvSidebar(); }catch(e){} return; } return sd.apply(this,arguments); };
+  }catch(e){}
+  /* the left panel: only Saved views */
+  rvSidebar=function(){
+    const st=document.getElementById("sb-stats"); if(st) st.innerHTML="";
+    const sm=document.getElementById("sb-months"); if(!sm) return;
+    sm.innerHTML="";
+    try{ svxInto("review",false); }catch(e){}
+  };
+  /* a change to the layout refreshes the Save this view line */
+  ["rvdToggle","rvdSetW","rvdLayReset","rvxBpFlip","rvxBpReset"].forEach(f=>{ const o=window[f]; if(typeof o!=="function") return;
+    window[f]=function(){ const r=o.apply(this,arguments); try{ if(view==="review") rvSidebar(); }catch(e){} return r; }; });
+})();
+</script>
+
+<style id="v12059-css">
+/* V120.59 CAPPADOCIA — the "Viewing as" strip no longer covers the menus that drop from the black bar */
+#sa-strip{z-index:1!important}
+</style>
+<script>
+/* V120.59 CAPPADOCIA — Chirag, 7 Dec 2026:
+   · Deliveries on the Dashboard: an Admin or Super admin sees every brand; everyone else, every brand they can open
+   · Chirag's own Dashboard layout is the starting layout for Admins and Super admins who never used Customise,
+     and their Brands card starts with every brand that has Social media or Performance marketing
+   · the "Viewing as" strip sits under the black bar's menus, so the brand list can be searched */
+(function(){
+  const live=b=>!!brands[b];
+  const adm=()=>{ try{ return !!ME&&(ME.role==="admin"||ME.role==="super_admin"||(typeof isSuperAdmin==="function"&&isSuperAdmin())); }catch(e){ return false; } };
+  /* ── the starting layout for Admins ── */
+  const ADM=[["me",3,1],["tk",3,1],["mt",6,1],["dl",6,1],["fo",4,1],["pd",2,1],["po",2,1],["pay",3,1],["rn",3,1],["br",2,0]];
+  const n0=rvdNorm;
+  rvdNorm=function(p){
+    const r=n0.apply(this,arguments), src=(p&&Array.isArray(p.sections))?p.sections:[];
+    /* a layout that is still one of the earlier starting layouts counts as never customised */
+    const sig=src.map(s=>s&&s.k+(s.w||"")).join(","), OLD=["tk4,me2,dl6,br2,po2,fo2,pay3,rn3,mt2,pd2","tk4,me2,dl6,fo4,pd2,mt2,br2,pay2,rn2,po2","tk4,me2,dl6,br2,po2,fo2,pay3,rn3,mt2","tk4,me2,dl6,br2,po2,fo2,pay3,rn3"];
+    if(!adm()||(src.some(s=>s&&[6,4,3,2].indexOf(+s.w)>-1)&&OLD.indexOf(sig)<0)) return r;
+    const have=new Map(r.sections.map(s=>[s.k,s])), out=[];
+    ADM.forEach(([k,w,on])=>{ if(have.has(k)){ out.push({k,on:!!on,w}); have.delete(k); } });
+    have.forEach(s=>out.push(s)); r.sections=out; if(!(p&&(Array.isArray(p.fol)||Array.isArray(p.followers)))) r.fol=null; r.admStart=true; return r;
+  };
+  /* ── Deliveries: the brands in scope ── */
+  async function dlLoad(){
+    try{
+      const D=RVD.d||(RVD.d={}), since=new Date(Date.now()-7*864e5).toISOString(), none={data:[]};
+      let q=sb.from("deliverable_versions").select("id,deliverable_id,task_id,brand_id,version,status,created_at,created_by").is("deleted_at",null).gte("created_at",since).order("created_at",{ascending:false}).limit(800);
+      if(!adm()){ const B=Object.keys(brands).filter(live); if(!B.length) return; q=q.in("brand_id",B); }
+      const dv=await q; if(dv.error) return;
+      const rows=(dv.data||[]).filter(x=>live(x.brand_id));
+      const dids=[...new Set(rows.map(x=>x.deliverable_id).filter(Boolean))].slice(0,400), tids=[...new Set(rows.map(x=>x.task_id).filter(Boolean))].slice(0,400), dB=[...new Set(rows.map(x=>x.brand_id))];
+      const [allv,dn,tt,am]=await Promise.all([
+        dids.length?sb.from("deliverable_versions").select("id,deliverable_id,task_id,brand_id,version,status,created_at,created_by,message_id,filed_at").in("deliverable_id",dids).is("deleted_at",null).limit(3000):none,
+        dids.length?sb.from("task_deliverables").select("id,name").in("id",dids):none,
+        tids.length?sb.from("branding_tasks").select("id,title").in("id",tids).limit(400):none,
+        dB.length?sb.from("user_brands").select("user_id,brand_id,team_role").eq("team_role","account_manager").in("brand_id",dB).limit(2000):none]);
+      const NM=Object.fromEntries((dn.data||[]).map(x=>[x.id,x.name])), byD=new Map();
+      (allv.data||[]).forEach(v=>{ let g=byD.get(v.deliverable_id); if(!g){ g={did:v.deliverable_id,bid:v.brand_id,tid:v.task_id,name:NM[v.deliverable_id]||"Delivery",vs:[],last:""}; byD.set(v.deliverable_id,g); } g.vs.push(v); if(v.created_at>g.last) g.last=v.created_at; });
+      const byB=new Map();
+      [...byD.values()].filter(g=>live(g.bid)).sort((a,b)=>a.last<b.last?1:-1).forEach(g=>{ g.vs.sort((a,b)=>a.version-b.version); if(!byB.has(g.bid)) byB.set(g.bid,[]); byB.get(g.bid).push(g); });
+      D.dl=[...byB.entries()].map(([bid,ds])=>({bid,ds})); D.dlN=byD.size;
+      D.dlAll=[...byD.values()].filter(g=>live(g.bid)).sort((a,b)=>a.last<b.last?1:-1);
+      D.dlRows=rows; D.dlVers=allv.data||[];
+      D.tkT=Object.assign({},D.tkT||{},Object.fromEntries((tt.data||[]).map(x=>[x.id,x.title||""])));
+      D.amOf={}; (am.data||[]).forEach(x=>{ (D.amOf[x.brand_id]=D.amOf[x.brand_id]||[]).push(x.user_id); });
+    }catch(e){}
+  }
+  const l0=rvdLoad;
+  rvdLoad=async function(force){
+    /* an Admin who never chose brands for the Brands card starts with all of them; the card keeps to Social media and Performance marketing */
+    try{ if(adm()&&RVD.p&&RVD.p.admStart&&RVD.p.fol==null){ RVD.p.fol=Object.keys(brands).filter(live).slice(0,60); } }catch(e){}
+    const r=await l0.apply(this,arguments);
+    try{ await dlLoad(); if(view==="review") rvdPaint(); }catch(e){}
+    return r;
+  };
 })();
 </script>
 
