@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.59 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.64 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.59 Cappadocia";
+const TOOL_VERSION="V120.64 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -65618,6 +65618,140 @@ body.cvc .d-vers .more{display:none!important}
     try{ await dlLoad(); if(view==="review") rvdPaint(); }catch(e){}
     return r;
   };
+})();
+</script>
+
+<style id="v12060-css">
+/* V120.60 CAPPADOCIA — Customise widths: the row as it really splits, square columns, the chosen one in red (options 04, pick 2) */
+#rvd-cust.rvw2 .rvw-wd span{width:36px;height:28px;background:none!important;color:#C9C4BA}
+#rvd-cust.rvw2 .rvw-wd span:hover{color:#8A867E}
+#rvd-cust.rvw2 .rvw-wd span.on{color:var(--acc,#D23B2B);background:none!important}
+</style>
+<script>
+/* V120.60 CAPPADOCIA — Chirag, 7 Dec 2026: Full is one block, half is two, thirds are three; square corners; the chosen width is red, no box. */
+(function(){
+  const W={"Full width":6,"Two thirds":4,"Half":3,"One third":2};
+  const ico=w=>{ const P={6:[1],4:[1,1,0],3:[1,0],2:[1,0,0]}[w], n=P.length, gap=2.5, cw=(26-gap*(n-1))/n; let o="";
+    P.forEach((f,k)=>{ const x=1+k*(cw+gap); o+=`<rect x="${x.toFixed(2)}" y="1" width="${cw.toFixed(2)}" height="14" fill="${f?"currentColor":"none"}" stroke="currentColor" stroke-width="1.3"/>`; });
+    return `<svg width="28" height="16" viewBox="0 0 28 16" aria-hidden="true">${o}</svg>`; };
+  const c0=rvdCustHtml;
+  rvdCustHtml=function(){
+    const h=String(c0.apply(this,arguments));
+    try{ const d=document.createElement("div"); d.innerHTML=h;
+      d.querySelectorAll(".rvw-wd > span").forEach(s=>{ const w=W[s.getAttribute("title")]; if(w) s.innerHTML=ico(w); });
+      return d.innerHTML; }catch(e){ return h; }
+  };
+})();
+</script>
+
+<style id="v12061-css">
+/* V120.61 CAPPADOCIA — a meeting with no topic: the topic line says so in red */
+#mom-topic.rvx-need{border-bottom:2px solid var(--acc,#D23B2B)!important}
+#mom-topic.rvx-need::placeholder{color:var(--acc,#D23B2B)}
+</style>
+<script>
+/* V120.61 CAPPADOCIA — Chirag, 7 Dec 2026: "clicking send is not working on the meetings page".
+   A new meeting with no topic could not be saved, so the minutes went nowhere and only a small grey line said why.
+   Now the first line of the agenda becomes the topic; with no agenda either, the topic line turns red and asks. */
+(function(){
+  const s0=momSave;
+  momSave=async function(){
+    try{
+      const d=MOM&&MOM.draft;
+      if(d&&!String(d.topic||"").trim()){
+        const t=document.getElementById("mom-topic"); if(t&&t.value.trim()) d.topic=t.value.trim();
+        if(!String(d.topic||"").trim()){
+          const first=String(d.agenda||"").split(/\n/).map(x=>x.replace(/^[\s•\-*·\d.)]+/,"").trim()).find(Boolean);
+          if(first){ d.topic=first.slice(0,140); if(t){ t.value=d.topic; t.classList.remove("rvx-need"); } }
+        }
+        if(!String(d.topic||"").trim()){
+          if(t){ t.classList.add("rvx-need"); t.placeholder="Give the meeting a topic to save these minutes"; t.focus(); }
+          toast("Give the meeting a topic to save these minutes","err");
+        }
+      }
+    }catch(e){}
+    return s0.apply(this,arguments);
+  };
+  document.addEventListener("input",e=>{ const t=e.target; if(t&&t.id==="mom-topic"&&t.value.trim()) t.classList.remove("rvx-need"); });
+})();
+</script>
+
+<script>
+/* V120.62 CAPPADOCIA — Chirag, 7 Dec 2026:
+   · the Dashboard opens on the last saved view picked, every time; a saved view shows as picked when the page matches it
+   · while the numbers load (every section is read for the summary) nothing is saved with every section switched on
+   · the Brands card is called Digital Marketing */
+(function(){
+  const KEY=()=>"cc-rvd-view-"+((typeof ME==="object"&&ME&&ME.id)||"");
+  const norm=d=>{ if(!d) return ""; const S=(d.sections||[]).map(s=>[String(s.k),!!s.on,+s.w||2]); const F=Array.isArray(d.fol)?d.fol.slice().map(String).sort():null; return JSON.stringify([S,F]); };
+  /* a saved view matches whatever order the keys come back in */
+  try{ const m0=svMatch;
+    svMatch=function(spec,now){ if(spec&&spec.dash){ if(!(now&&now.dash)) return false; const ks=new Set((spec.dash.sections||[]).map(x=>x.k));
+      const cut={sections:(now.dash.sections||[]).filter(x=>ks.has(x.k)),fol:now.dash.fol}; return norm(spec.dash)===norm(cut); } return m0.apply(this,arguments); }; }catch(e){}
+  /* remember the view picked */
+  try{ const p0=svxPick;
+    svxPick=function(page,id){ const r=p0.apply(this,arguments);
+      if(page==="review"){ try{ const x=svMine("review").find(y=>y.id===id); if(!x) return r; if(svMatch(x.spec,SVA.review.now())) localStorage.setItem(KEY(),id); else localStorage.removeItem(KEY()); }catch(e){} }
+      return r; }; }catch(e){}
+  /* never save the "every section on" state used while loading */
+  try{ const s0=rvdPrefsSave;
+    rvdPrefsSave=function(){ const W=RVD.__was; if(!W) return s0.apply(this,arguments);
+      const S=RVD.p.sections, now=S.map(s=>s.on); S.forEach(s=>{ if(s.k in W) s.on=W[s.k]; }); try{ return s0.apply(this,arguments); } finally{ S.forEach((s,i)=>{ s.on=now[i]; }); } }; }catch(e){}
+  /* opening the Dashboard: put the last picked view back if the page drifted from it */
+  let applied=false;
+  async function back(){
+    if(applied) return; let id=null; try{ id=localStorage.getItem(KEY()); }catch(e){} if(!id) return;
+    try{ await svxLoad(); }catch(e){}
+    if(!SVX.ok||RVD.__was) return;
+    const x=svMine("review").find(y=>y.id===id); applied=true; if(!x){ try{ localStorage.removeItem(KEY()); }catch(e){} return; }
+    if(!svMatch(x.spec,SVA.review.now())){ SVA.review.put(x.spec); SVA.review.re(); }
+    try{ rvSidebar(); }catch(e){}
+  }
+  const l0=rvdLoad;
+  rvdLoad=async function(){ const r=await l0.apply(this,arguments); try{ await back(); }catch(e){} return r; };
+  const v0=setView;
+  setView=function(v){ if(v==="review") applied=false; return v0.apply(this,arguments); };
+  /* Brands → Digital Marketing */
+  const ren=s=>String(s).replace(/Brands \(([A-Z][a-z]+)\)/g,"Digital Marketing ($1)").replace(/Brands · ([A-Z][a-z]+)/g,"Digital Marketing · $1").replace(/<span class="bnm">Brands<\/span>/g,'<span class="bnm">Digital Marketing</span>');
+  const sc=rvdSec; rvdSec=function(k){ const h=sc.apply(this,arguments); return k==="fo"?ren(h):h; };
+  const ch=rvdCustHtml; rvdCustHtml=function(){ return ren(ch.apply(this,arguments)); };
+  const pp=rvdPaint; rvdPaint=function(){ pp.apply(this,arguments); try{ const d=document.getElementById("rvd-dash"); if(d){ d.querySelectorAll(".ttl").forEach(t=>{ if(/^Brands · /.test(t.textContent)) t.textContent=t.textContent.replace(/^Brands/,"Digital Marketing"); }); } }catch(e){} };
+  rvPaint=function(){ rvdPaint(); };
+})();
+</script>
+
+<script>
+/* V120.63 CAPPADOCIA — Chirag, 7 Dec 2026: his "Default" Dashboard view is copied to every team member (SQL file 169).
+   The first time someone opens the Dashboard after that, the copy is put on for them once.
+   After that the page remembers whatever they pick; they may change or delete the copy. */
+(function(){
+  const SEED=()=>"cc-rvd-seed-"+((typeof ME==="object"&&ME&&ME.id)||"");
+  const VIEW=()=>"cc-rvd-view-"+((typeof ME==="object"&&ME&&ME.id)||"");
+  let busy=false;
+  async function seed(){
+    if(busy) return; busy=true;
+    try{
+      let done=null; try{ done=localStorage.getItem(SEED()); }catch(e){} if(done) return;
+      await svxLoad(); if(!SVX.ok||RVD.__was) return;
+      const x=svMine("review").find(y=>y.spec&&y.spec.seed&&y.name==="Default");
+      try{ localStorage.setItem(SEED(),"1"); }catch(e){}
+      if(!x) return;
+      let had=null; try{ had=localStorage.getItem(VIEW()); }catch(e){} if(had) return;
+      if(!svMatch(x.spec,SVA.review.now())) svxPick("review",x.id);
+      else{ try{ localStorage.setItem(VIEW(),x.id); }catch(e){} try{ rvSidebar(); }catch(e){} }
+    }catch(e){} finally{ busy=false; }
+  }
+  const l0=rvdLoad;
+  rvdLoad=async function(){ const r=await l0.apply(this,arguments); try{ if(view==="review") await seed(); }catch(e){} return r; };
+})();
+</script>
+
+<script>
+/* V120.64 CAPPADOCIA — Chirag, 7 Dec 2026: Brand setup columns did not line up from row to row.
+   The Account managers column took each row's own width; now every row shares the same widths. */
+(function(){
+  const so=acxSoHtml;
+  acxSoHtml=function(){ return String(so.apply(this,arguments)).replace(/minmax\(150px,max-content\)/g,"minmax(220px,1.7fr)"); };
 })();
 </script>
 
