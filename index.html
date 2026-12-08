@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.71 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.72 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.71 Cappadocia";
+const TOOL_VERSION="V120.72 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -66575,6 +66575,146 @@ async function bf2Remove(){
       return sc.apply(this,[page,css].concat([...arguments].slice(2)));
     };
   }catch(e){}
+})();
+</script>
+
+<style id="oc-72">
+/* V120.72 — Dashboard › Overview › Outcomes: add outcomes here, unassigned or for people and groups (Chirag, 8 Dec, mockup 05) */
+.oc72-add{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 11px;border-radius:8px;background:var(--acc,#D62828);color:#fff!important;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:none!important;margin-right:8px}
+.oc72-add:hover{filter:brightness(.95)}
+.oc72-new{background:#FFFAF2}
+.oc72-in{width:100%;height:32px;border:1px solid #D9D7D1;border-radius:8px;padding:0 10px;font:inherit;font-size:13px;background:#fff}
+.oc72-in:focus{outline:none;border-color:var(--text,#1D1D1B)}
+.oc72-dt{height:32px;border:1px solid #D9D7D1;border-radius:8px;padding:0 8px;font:inherit;font-size:12.5px;background:#fff;max-width:130px}
+.oc72-sv{display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:8px 20px 10px;background:#FFFAF2;border-top:1px dashed #EADFCC}
+.oc72-sv button{height:30px;border-radius:8px;border:0;padding:0 13px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.oc72-sv .ok{background:#1D1D1B;color:#fff}.oc72-sv .no{background:none;color:var(--muted,#6B675F)}
+.oc72-un{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;border:1px dashed #CFCBC3;color:var(--muted,#8A8780);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.oc72-un:hover{border-color:var(--text,#1D1D1B);color:var(--text,#1D1D1B)}
+.oc72-tm{cursor:pointer;border-radius:6px}
+.oc72-tm:hover{background:#F4F3EF}
+.oc72-more{color:var(--muted,#8A8780);font-weight:600}
+.oc72-st{cursor:pointer}
+.oc72p .gh{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--subtle,#A8A49B);font-weight:700;padding:8px 10px 3px}
+.oc72p .t .n2{margin-left:auto;color:var(--subtle,#A8A49B);font-size:12px;padding-left:10px}
+.oc72p .t .gi{display:inline-flex;width:22px;height:22px;border-radius:50%;background:#F1F0EC;align-items:center;justify-content:center;font-size:13px;margin-right:2px}
+.oc72p .clr{color:var(--muted,#8A8780);font-size:12.5px}
+</style>
+<script id="oc-72-js">
+/* V120.72 Cappadocia — Outcomes are added right on Dashboard › Overview (Chirag, 8 Dec 2026, mockup 05):
+   "＋ Add outcome" opens a blank row (title, people, due date). Save with no one picked and the outcome is
+   Unassigned; click Unassigned or the people to change them; click the status to set it. The picker is the
+   People & Access one: type a name or a group; a group adds all its people at once. Admins and above
+   (Admin-HR is a Calendar Admin). Needs SQL 191; before it runs, saving says so. Removing an outcome stays
+   in People & Access. */
+const OC72={draft:null,groups:null,busy:false};
+const OC72_RES=["On track","Met","Partly","Missed"];
+function oc72May(){ try{ return acxHlMay(); }catch(e){ return false; } }
+function oc72Month(){ const n=new Date(); return n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-01"; }
+function oc72Staff(){ return (PEOPLE||[]).filter(p=>p&&p.role!=="client"&&p.tool_role!=="none"&&p.tool_role!=="client_reviewer")
+  .sort((a,b)=>String(a.name||a.email).localeCompare(String(b.name||b.email))); }
+async function oc72Groups(){
+  if(OC72.groups) return OC72.groups;
+  try{ const r=await sb.rpc("outcome_groups"); OC72.groups=r.error?[]:(r.data||[]).map(g=>({key:g.key,label:g.label,ids:(g.ids||[]).filter(id=>personById(id))})).filter(g=>g.ids.length); }
+  catch(e){ OC72.groups=[]; }
+  return OC72.groups;
+}
+function oc72Team(ids,clickable,oid){
+  const E=escHtml, on=clickable?` class="oc70-team oc72-tm" onclick="oc72Pick(event,'${oid}')" title="Change who is on it"`:` class="oc70-team"`;
+  if(!ids.length) return clickable?`<span class="oc72-un" onclick="oc72Pick(event,'${oid}')">${oid==="draft"?"＋ Assign people":"Unassigned"}</span>`:`<span class="oc72-un">Unassigned</span>`;
+  const shown=ids.slice(0,4).map(id=>{ const p=acPerson(id); return `<span><span>${acEmoji(p)}</span>${E(p?p.name:"Someone")}</span>`; }).join("");
+  return `<span${on}>${shown}${ids.length>4?`<span class="oc72-more">+${ids.length-4}</span>`:""}</span>`;
+}
+function oc72IdsOf(o){ return Array.isArray(o.people)&&o.people.length?o.people:(o.user_id?[o.user_id]:[]); }
+function oc72Html(){
+  const E=escHtml, O=RVD.oc||{}, xs=O.rows||[], cap=8, open=!!RVD.more.oc, C="minmax(220px,1.6fr) minmax(200px,1.2fr) 110px 130px", may=oc72May();
+  const MON=new Date().toLocaleDateString("en-GB",{month:"long"}), PA="https://communicationcraftshq.github.io/BrandCalendar/app.html#utilisation";
+  const ST={"Met":"g","On track":"b","Partly":"a","Missed":"r"};
+  const met=xs.filter(o=>o.result==="Met").length;
+  const head=`<div class="rvd-h"><b>Outcomes (${E(MON)})</b>${xs.length?`<span class="rvd-n">${met} of ${xs.length} met</span>`:""}<span class="sp"></span>${xs.length>cap?`<a onclick="rvdMore('oc')">${open?"Show less":"See all"}</a>`:""}${may&&O.ok&&!OC72.draft?`<a class="oc72-add" onclick="oc72New()"><i class="ti ti-plus"></i>Add outcome</a>`:""}<a href="${PA}" target="_blank" rel="noopener">People &amp; Access ↗</a></div>`;
+  if(!O.ok) return `<div class="oc70">`+head+`<div class="rvd-e">${O.err?(/permission|policy/i.test(O.err)?"Needs the database update of 8 Dec (file 173).":"Could not load outcomes — "+E(O.err)):"Loading…"}</div></div>`;
+  const row=(cells,cls,go)=>`<div class="rvx-t${cls?" "+cls:""}" style="grid-template-columns:${C}"${go?` onclick="${go}"`:""}>${cells.join("")}</div>`;
+  const day=s=>{ if(!s) return "—"; const a=String(s).split("-").map(Number); return new Date(a[0],a[1]-1,a[2]).toLocaleDateString("en-GB",{day:"numeric",month:"short"}); };
+  const pill=o=>{ const p=ST[o.result]?`<span class="hx-pl ${ST[o.result]}"><i></i>${E(o.result)}</span>`:`<span class="oc70-ns">Not set</span>`;
+    return may?`<span class="oc72-st" onclick="oc72Status(event,'${o.id}')" title="Set the status">${p}</span>`:p; };
+  let h=`<div class="oc70">`+head+row(["<span>Outcome</span>","<span>Team</span>","<span>Due</span>","<span>Status</span>"],"hd");
+  const D=OC72.draft;
+  if(D){
+    h+=row([`<span><input class="oc72-in" id="oc72-t" placeholder="What should be achieved" value="${escAttr(D.title)}" oninput="OC72.draft.title=this.value" onkeydown="if(event.key==='Enter')oc72Save();if(event.key==='Escape')oc72Cancel();"></span>`,
+      oc72Team(D.people,true,"draft"),
+      `<span><input type="date" class="oc72-dt" value="${escAttr(D.due||"")}" onchange="OC72.draft.due=this.value"></span>`,
+      `<span class="oc70-ns">Not set</span>`],"oc72-new");
+    h+=`<div class="oc72-sv"><button class="no" onclick="oc72Cancel()">Cancel</button><button class="ok" onclick="oc72Save()">${OC72.busy?"Saving…":"Save"}</button></div>`;
+  }
+  if(!xs.length&&!D) return h+`<div class="rvd-e">No outcomes set for ${E(MON)}.</div></div>`;
+  h+=(open?xs:xs.slice(0,cap)).map(o=>row([`<span class="b">${E(o.title||"Untitled outcome")}</span>`,
+     `<span onclick="event.stopPropagation()">${oc72Team(oc72IdsOf(o),may,o.id)}</span>`,`<span class="x" style="font-weight:600">${day(o.due)}</span>`,`<span onclick="event.stopPropagation()">${pill(o)}</span>`],
+     "go",`window.open('${PA}','_blank','noopener')`)).join("");
+  return h+`</div>`;
+}
+function oc72Paint(){ try{ if(view==="review") rvdPaint(); }catch(e){} }
+function oc72New(){ OC72.draft={title:"",people:[],due:""}; oc72Paint(); setTimeout(()=>{ const i=document.getElementById("oc72-t"); if(i) i.focus(); },30); }
+function oc72Cancel(){ OC72.draft=null; oc72Paint(); }
+async function oc72Save(){
+  const D=OC72.draft; if(!D||OC72.busy) return;
+  const t=String(D.title||"").trim(); if(!t){ toast("Write what should be achieved","err"); const i=document.getElementById("oc72-t"); if(i) i.focus(); return; }
+  OC72.busy=true; oc72Paint();
+  const rows=(RVD.oc&&RVD.oc.rows)||[];
+  const rec={month:oc72Month(),title:t,people:D.people,user_id:D.people[0]||null,due:D.due||null,sort:rows.length};
+  const r=await sb.from("person_outcomes").insert([rec]).select("id,user_id,people,title,due,result,sort");
+  OC72.busy=false;
+  if(r.error){ toast(/null value|permission|policy|row-level/i.test(r.error.message)?"Not saved — the database update of 8 Dec (file 191) is needed first":"Not saved — "+escHtml(r.error.message),"err"); oc72Paint(); return; }
+  rows.push((r.data||[])[0]||rec); OC72.draft=null; toast(D.people.length?"Outcome added":"Outcome added — unassigned for now"); oc72Paint();
+}
+async function oc72Status(ev,id){
+  ev.stopPropagation();
+  const o=((RVD.oc&&RVD.oc.rows)||[]).find(x=>x.id===id); if(!o) return;
+  bfPop(ev,`<div class="bf-menu" style="min-width:170px">${OC72_RES.map(s=>`<div class="bf-mi" onclick="oc72SetStatus('${id}','${s}')"><span>${s}</span>${o.result===s?'<i class="ti ti-check" style="margin-left:auto"></i>':""}</div>`).join("")}<div class="bf-msep"></div><div class="bf-mi" onclick="oc72SetStatus('${id}','')"><span style="color:var(--muted)">Not set</span></div></div>`);
+}
+async function oc72SetStatus(id,s){
+  bfPopClose();
+  const o=((RVD.oc&&RVD.oc.rows)||[]).find(x=>x.id===id); if(!o) return;
+  const was=o.result; o.result=s||null; oc72Paint();
+  const r=await sb.from("person_outcomes").update({result:s||null,updated_at:new Date().toISOString()}).eq("id",id).select("id");
+  if(r.error||!(r.data||[]).length){ o.result=was; oc72Paint(); toast("Not saved — the database update of 8 Dec (file 191) is needed first","err"); }
+}
+/* the picker: groups first, then people */
+function oc72Cur(oid){ if(oid==="draft") return OC72.draft?OC72.draft.people:[]; const o=((RVD.oc&&RVD.oc.rows)||[]).find(x=>x.id===oid); return o?oc72IdsOf(o):[]; }
+async function oc72Pick(ev,oid){
+  ev.stopPropagation(); const anchor=ev;
+  await oc72Groups();
+  OC72.pick=oid;
+  const box=bfPop(anchor,`<div class="bf-pick oc72p" style="min-width:290px"><input class="q" placeholder="Type a name or a group…" oninput="oc72PickQ(this.value)"><div id="oc72-pl">${oc72PickRows("")}</div></div>`);
+  const i=box&&box.querySelector("input"); if(i) i.focus();
+}
+function oc72PickRows(q){
+  const oid=OC72.pick, cur=new Set(oc72Cur(oid)), qq=String(q||"").trim().toLowerCase(), E=escHtml;
+  const gs=(OC72.groups||[]).filter(g=>!qq||g.label.toLowerCase().includes(qq)).map(g=>({...g,add:g.ids.filter(id=>!cur.has(id))})).filter(g=>g.add.length);
+  const ps=oc72Staff().filter(p=>!qq||String(p.name||"").toLowerCase().includes(qq)||String(p.email||"").toLowerCase().includes(qq));
+  let h="";
+  if(gs.length) h+=`<div class="gh">Groups</div>`+gs.map(g=>`<div class="t" onclick="oc72AddGroup('${escAttr(g.key)}')"><span class="gi"><i class="ti ti-users-group"></i></span><span class="nm">${E(g.label)}</span><span class="n2">+${g.add.length}</span></div>`).join("");
+  if(ps.length) h+=`<div class="gh">People</div>`+ps.map(p=>`<div class="t${cur.has(p.id)?" on":""}" onclick="oc72Toggle('${p.id}')"><span class="ck">${cur.has(p.id)?"✓":""}</span><span class="nm">${acEmoji(p)} ${E(p.name||p.email)}</span></div>`).join("");
+  if(cur.size) h+=`<div class="bf-msep"></div><div class="t clr" onclick="oc72Set([])"><span class="nm">Clear: keep it unassigned</span></div>`;
+  return h||`<div class="none">No one matches.</div>`;
+}
+function oc72PickQ(q){ const el=document.getElementById("oc72-pl"); if(el) el.innerHTML=oc72PickRows(q); }
+function oc72Toggle(id){ const cur=oc72Cur(OC72.pick); oc72Set(cur.includes(id)?cur.filter(x=>x!==id):[...cur,id]); }
+function oc72AddGroup(key){ const g=(OC72.groups||[]).find(x=>x.key===key); if(!g) return; const cur=oc72Cur(OC72.pick); oc72Set([...cur,...g.ids.filter(id=>!cur.includes(id))]); }
+async function oc72Set(ids){
+  const oid=OC72.pick, q=(document.querySelector("#bf-pop .q")||{}).value||"";
+  if(oid==="draft"){ if(OC72.draft) OC72.draft.people=ids; }
+  else{
+    const o=((RVD.oc&&RVD.oc.rows)||[]).find(x=>x.id===oid); if(!o) return;
+    const was={people:o.people,user_id:o.user_id}; o.people=ids; o.user_id=ids[0]||null;
+    const r=await sb.from("person_outcomes").update({people:ids,user_id:ids[0]||null,updated_at:new Date().toISOString()}).eq("id",oid).select("id");
+    if(r.error||!(r.data||[]).length){ Object.assign(o,was); toast("Not saved — the database update of 8 Dec (file 191) is needed first","err"); }
+  }
+  oc72PickQ(q);
+  oc72Paint();   /* the picker sits on the page body, so it stays open while the section redraws */
+}
+(function(){
+  const s0=rvdSec;
+  rvdSec=function(k){ if(k==="oc"){ try{ return oc72Html(); }catch(e){} } return s0.apply(this,arguments); };
 })();
 </script>
 
