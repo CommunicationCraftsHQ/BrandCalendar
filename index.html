@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.65 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.66 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.65 Cappadocia";
+const TOOL_VERSION="V120.66 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -65788,22 +65788,43 @@ body.cvc .d-vers .more{display:none!important}
 .hx-det{display:grid;grid-template-columns:repeat(7,max-content);gap:0 26px;padding:12px 18px 16px 31px;background:#FAF9F7;border-top:1px solid var(--div,#F1EEEA)}
 .hx-det .c b.l{display:block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#8A867E;margin:0 0 6px;font-weight:700}
 .hx-det .c .ac-hc{justify-content:flex-start}
+/* V120.66 — Team in place of Account manager on the Health tab */
+.hx-tm{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;overflow:hidden;min-width:0;cursor:pointer;border-radius:7px;margin-left:-6px;padding:4px 6px}
+.hx-tm:hover,.hx-tm.open{background:rgba(13,13,13,.06)}
+.hx-tm .tm{display:inline-flex;align-items:baseline;gap:3px;color:var(--muted);font-weight:500}
+.hx-tm .tm b{color:var(--text);font-weight:700;font-size:12.5px}
+.hx-tm .tm.z{opacity:.4}
+.hx-tm .tmd{font-style:normal;color:var(--subtle)}
+.hx-tm .brl-sgcar{color:var(--subtle);font-size:10px;font-weight:400}
+.hx-tpop{position:fixed;z-index:950;width:300px;background:#fff;border:1px solid var(--div);border-radius:12px;box-shadow:0 16px 40px rgba(13,13,13,.16);padding:10px 12px;font-size:12.5px;text-align:left;max-height:70vh;overflow:auto}
+.hx-tpop .h{font-weight:700;font-size:12px;color:var(--muted);padding:2px 0 8px;border-bottom:1px solid var(--div)}
+.hx-tpop .g{padding:8px 0;border-bottom:1px solid var(--div);display:flex;flex-wrap:wrap;gap:6px 14px}
+.hx-tpop .r{flex:0 0 100%;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--subtle);font-weight:700}
+.hx-tpop .add{padding:8px 0 2px;color:var(--acc);font-weight:600;cursor:pointer}
 </style>
 <script id="hx-65-js">
 /* V120.65 Cappadocia — Health tab client columns. SQL 170 adds brand_health,
    health_set() and health_money(). Before it runs, the reads fail quietly and
    the new cells show a dash. */
-const HX={rows:{},rOk:false,money:{},mOk:false,open:null,at:0,busy:false,raw:false,edit:null};
-const HX_ST=[["active","Active","g"],["onboarding","Onboarding","b"],["on_hold","On hold","a"],["notice","Notice given","r"],["past","Past","p"]];
+const HX={rows:{},rOk:false,money:{},mOk:false,open:null,at:0,busy:false,raw:false,edit:null,st:{},tpop:null};
+/* V120.66 — Status now comes from the Client Centre (brands.status, file 172 adds
+   status_step). The step under Current is the Super administrator's until released. */
+const HX_ST=[["active","Active","g"],["onboarding","Onboarding","b"],["on_hold","On hold","a"],["notice","Notice given","r"]];
+/* V120.66 — Team in place of Account manager on the Health tab (mockup "01 - Team column on the Dashboard", option A) */
+const HX_TR=[["account_manager","AM","AM","Account manager"],["creator","Creator","Creators","Creators"],["production_manager","Prod","Prod","Production"],["performance_marketer","Perf","Perf","Performance marketer"]];
 const HX_RP=[null,["Vendor","Generic vendor"],["Expert","Dependable expert"],["Collaborator","Trusted collaborator"],["Partner","Strategic growth partner"]];
 const HX_NEW=[["keyac","Key Ac"],["stage","Status"],["pay","Payments"],["age","Ageing"],["renew","Renewal"],["rapport","Client rapport"]];
-const HX_W={keyac:"74px",stage:"124px",pay:"104px",age:"84px",renew:"140px",rapport:"164px",adopt:"minmax(160px,1fr)"};
+const HX_W={keyac:"74px",stage:"172px",pay:"104px",age:"84px",renew:"140px",rapport:"164px",adopt:"minmax(160px,1fr)"};
 function hxAdmin(){ return typeof acxHlMay==="function"&&acxHlMay(); }
 async function hxLoad(force){
   if(HX.busy) return; if(!force&&HX.at&&Date.now()-HX.at<60000) return;
   HX.busy=true;
   try{
     const r=await sb.from("brand_health").select("brand_id,stage,rapport,adoption");
+    /* V120.66 — the client status, from the Client Centre. status_step arrives with file 172. */
+    let q=await sb.from("brands").select("id,status,status_step").is("deleted_at",null);
+    if(q.error) q=await sb.from("brands").select("id,status").is("deleted_at",null);
+    if(!q.error){ HX.st={}; (q.data||[]).forEach(x=>{ HX.st[x.id]=x; }); }
     if(!r.error){ HX.rows={}; (r.data||[]).forEach(x=>{ HX.rows[x.brand_id]=x; }); HX.rOk=true; }
     if(hxAdmin()){ const m=await sb.rpc("health_money",{}); if(!m.error&&Array.isArray(m.data)){ HX.money={}; m.data.forEach(x=>{ HX.money[x.brand_id]=x; }); HX.mOk=true; } }
     HX.at=Date.now();
@@ -65825,14 +65846,14 @@ acAdoption=function(bid){ const x=HX.rows[bid]; return x&&x.adoption!=null?x.ado
   const bc=acColsNow; acColsNow=function(){
     const r=bc.apply(this,arguments);
     if(AC.tab!=="health"||HX.raw) return r;
-    const out=[]; r.forEach(c=>{ if(c[0]==="ams"){ out.push(c); HX_NEW.forEach(n=>out.push(n)); } });
+    const out=[]; r.forEach(c=>{ if(c[0]==="ams"){ out.push(["ams","Team"]); HX_NEW.forEach(n=>out.push(n)); } });
     if(!out.length) HX_NEW.forEach(n=>out.push(n));
     out.push(["adopt","Calendar adoption"]);
     return out;
   };
   const bv=acColsVar; acColsVar=function(){
     if(AC.tab!=="health") return bv.apply(this,arguments);
-    return ["3px",(acxBW()+13)+"px"].concat(acColsNow().filter(([k])=>!AC_HIDE.has(k)).map(([k])=>k==="ams"?"156px":(HX_W[k]||"96px"))).concat(["18px"]).join(" ");
+    return ["3px",(acxBW()+13)+"px"].concat(acColsNow().filter(([k])=>!AC_HIDE.has(k)).map(([k])=>k==="ams"?"236px":(HX_W[k]||"96px"))).concat(["18px"]).join(" ");
   };
   const br=acRowHtml; acRowHtml=function(bid){
     if(AC.tab!=="health"||HX.raw) return br.apply(this,arguments);
@@ -65849,7 +65870,7 @@ acAdoption=function(bid){ const x=HX.rows[bid]; return x&&x.adoption!=null?x.ado
   };
 })();
 function hxToggle(e,bid){
-  if(e&&e.target&&e.target.closest("select,input,button,a,.may,.ac-bn,.hx-may,.ac-hp")) return;
+  if(e&&e.target&&e.target.closest("select,input,button,a,.may,.ac-bn,.hx-may,.ac-hp,.hx-tm")) return;
   HX.open=HX.open===bid?null:bid; acList();
 }
 function hxDetail(bid){
@@ -65858,7 +65879,7 @@ function hxDetail(bid){
     const cols=acColsNow().filter(([k])=>!AC_HIDE.has(k));
     const t=document.createElement("template"); t.innerHTML=acRowHtml(bid).trim();
     const kids=[...(t.content.firstElementChild||{children:[]}).children];
-    const want=[["team","Team"],["clients","Clients"],["strategy","Strategy"],["plan","Plan"],["posts","Posts"],["tasks","Tasks"],["promos","Promotions"]];
+    const want=[["clients","Clients"],["strategy","Strategy"],["plan","Plan"],["posts","Posts"],["tasks","Tasks"],["promos","Promotions"]];
     html=want.map(([k,l])=>{ const i=cols.findIndex(c=>c[0]===k); if(i<0||!kids[i+2]) return ""; return `<div class="c"><b class="l">${l}</b>${kids[i+2].outerHTML}</div>`; }).join("");
   }catch(e){}
   HX.raw=false;
@@ -65871,9 +65892,11 @@ function hxCell(bid,k){
   const x=HX.rows[bid]||{}, m=HX.money[bid], adm=hxAdmin();
   if(k==="keyac"){ if(!HX.mOk||!m) return `<span><span class="hx-z">—</span></span>`;
     const L={hipo:"HiPo",key:"Key",no:"No"}; return `<span><span class="hx-kac ${m.key_ac}">${L[m.key_ac]||"No"}</span></span>`; }
-  if(k==="stage"){ const s=HX_ST.find(z=>z[0]===x.stage);
-    const inner=s?`<i></i>${s[1]}`:"Set";
-    return `<span><span class="hx-pl ${s?s[2]:"e"}${adm?" hx-may":""}">${inner}${adm?`<b class="car">▾</b>`+hxSel(bid,"stage",HX_ST.map(z=>[z[0],z[1]]),x.stage||""):""}</span></span>`; }
+  if(k==="ams") return hxTeamCell(bid);
+  if(k==="stage"){ const b=HX.st[bid]; if(!b) return `<span><span class="hx-z">—</span></span>`;
+    if(b.status!=="active") return `<span><span class="hx-pl p" title="Set in the Client Centre"><i></i>${b.status==="prospect"?"Prospect":"Past"}</span></span>`;
+    const s=isSuperAdmin()?HX_ST.find(z=>z[0]===b.status_step):null;
+    return `<span><span class="hx-pl ${s?s[2]:"g"}" title="Set in the Client Centre"><i></i>Current${s?" · "+s[1]:""}</span></span>`; }
   if(k==="pay"){ if(!HX.mOk||!m) return `<span><span class="hx-z">—</span></span>`;
     if(m.pay_overdue>0) return `<span><span class="hx-pl r"><i></i>${m.pay_overdue} overdue</span></span>`;
     if(m.pay_due>0) return `<span><span class="hx-pl a"><i></i>${m.pay_due} due</span></span>`;
@@ -65898,6 +65921,36 @@ function hxCell(bid,k){
     return `<button class="hx-ad ${c}${adm?" may":""}" ${adm?`onclick="event.stopPropagation();hxAdEdit('${bid}')" title="Type the Calendar adoption %"`:"disabled"}><span class="tr"><span class="fl" style="width:${p||0}%"></span></span><span class="pc">${p==null?(adm?"Set":"—"):p+"%"}</span></button>`; }
   return null;
 }
+/* V120.66 — the Team cell: how many people per role; click shows the team, grouped */
+function hxTeamCell(bid){
+  const t=acTeamOf(bid);
+  const parts=HX_TR.map(([r,one,many])=>{ const n=t.filter(x=>x.team_role===r).length; return `<span class="tm${n?"":" z"}"><b>${n}</b>${n===1?one:many}</span>`; }).join(`<i class="tmd">·</i>`);
+  return `<span class="hx-tm may${HX.tpop===bid?" open":""}" onclick="hxTeamOpen(event,'${bid}')">${parts}<b class="brl-sgcar">▾</b></span>`;
+}
+function hxTeamClose(){ const p=document.getElementById("hx-tpop"); if(p) p.remove(); HX.tpop=null; document.querySelectorAll(".hx-tm.open").forEach(e=>e.classList.remove("open")); }
+function hxTeamOpen(e,bid){
+  if(e){ e.preventDefault(); e.stopPropagation(); }
+  const same=HX.tpop===bid; hxTeamClose(); try{ acMenuClose(); acPopClose(); }catch(_){}
+  if(same) return;
+  const a=e&&e.currentTarget?e.currentTarget:null; if(a) a.classList.add("open");
+  HX.tpop=bid;
+  const t=acTeamOf(bid), b=brands[bid]||{};
+  const groups=HX_TR.map(([r,,,title])=>{ const ps=t.filter(x=>x.team_role===r); if(!ps.length) return "";
+    return `<div class="g"><div class="r">${title}</div>${ps.map(x=>{ const p=acPerson(x.user_id); return `<span class="ac-who"><span class="e">${acEmoji(p)}</span>${escHtml(p?p.name:"Someone")}</span>`; }).join("")}</div>`; }).join("");
+  const mm=AC.migr&&canManagePeople(bid);
+  const p=document.createElement("div"); p.id="hx-tpop"; p.className="hx-tpop";
+  p.innerHTML=`<div class="h">${escHtml(b.name||"")} team · ${t.length}</div>${groups||`<div class="g"><span class="hx-z">Nobody on this brand yet</span></div>`}${mm?`<div class="add" onclick="hxTeamAdd(event,'${bid}')">+ Add to team</div>`:""}`;
+  p.addEventListener("click",ev=>ev.stopPropagation());
+  document.body.appendChild(p);
+  if(a){ const r=a.getBoundingClientRect(); const w=300; let left=Math.min(r.left,window.innerWidth-w-12); p.style.left=Math.max(12,left)+"px";
+    const top=r.bottom+6, h=p.offsetHeight; p.style.top=(top+h>window.innerHeight-8?Math.max(8,r.top-h-6):top)+"px"; }
+  setTimeout(()=>{ const away=ev=>{ if(!document.getElementById("hx-tpop")){ document.removeEventListener("mousedown",away,true); return; }
+      if(!ev.target.closest("#hx-tpop,.hx-tm")){ hxTeamClose(); document.removeEventListener("mousedown",away,true); } };
+    document.addEventListener("mousedown",away,true); },0);
+}
+function hxTeamAdd(e,bid){ const a=document.querySelector(".hx-tm.open"); hxTeamClose();
+  try{ acMenuOpen({preventDefault(){},stopPropagation(){},currentTarget:a||document.body},bid,"team"); }catch(_){} }
+window.addEventListener("scroll",()=>{ if(HX.tpop) hxTeamClose(); },true);
 function hxAdEdit(bid){ HX.edit=bid; acList(); setTimeout(()=>{ const i=document.querySelector(".hx-ad input"); if(i){ i.focus(); i.select(); } },0); }
 function hxAdSave(bid,v){
   if(HX.edit!==bid) return; HX.edit=null;
