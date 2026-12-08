@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.68 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.69 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.68 Cappadocia";
+const TOOL_VERSION="V120.69 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -66131,6 +66131,113 @@ async function bflAddSave(fid,src){
 }
 (function(){ const rf=bfRefresh; bfRefresh=function(){ try{ if(BF&&BF.bid&&BFL.logos[BF.bid]&&!BF.files.some(f=>f._logo)&&BFL.logos[BF.bid].length) bflMerge(); }catch(e){} return rf.apply(this,arguments); }; })();
 try{ if(BF&&BF.bid&&BF.ok){ bflMerge(); bflLogos(BF.bid); } }catch(e){}
+</script>
+
+<style id="bfc-69">
+/* V120.69 — Files: one line per file, a Category column (tags, more than one allowed), the Strategy box as the same list; the logo viewer fix; the brief's "more" at the bottom (Chirag, 8 Dec, mockup 02) */
+.bfl-img{flex:1;min-width:0}
+.bfl-img img{width:min(640px,80%);height:auto;max-height:70vh}
+.bf-row{grid-template-columns:30px minmax(0,1fr) 0 128px 290px 130px 84px 22px 18px;padding:7px 0}
+.bf-row .bf-fold{overflow:hidden}
+.bf-row .dn{display:flex;align-items:baseline;gap:8px;overflow:hidden}
+.bf-row .dn b{display:inline;flex:0 1 auto;min-width:0}
+.bf-row .dn > span{flex:none;white-space:nowrap}
+.bf-row.up .dn{flex-wrap:wrap}
+.bfc{display:flex;gap:5px;align-items:center;overflow:hidden;justify-self:start;max-width:100%}
+.bfc .t{font-size:11px;font-weight:650;border-radius:999px;padding:3px 9px;white-space:nowrap;cursor:pointer}
+.bfc .t.client{background:#F0EFEC;color:#55544F}.bfc .t.final{background:#E6F2E8;color:#1E6B2E}.bfc .t.assets{background:#EEF3FB;color:#2B5FB0}
+.bfc .t.add{color:#B9B4AA;border:1px dashed #D6D2CA;background:none;padding:2px 8px}
+.bfc .t.ro{cursor:default}
+.bfc .cc{font-size:10.5px;font-weight:650;color:#2B5FB0}
+.bfc-menu .bf-mi{justify-content:space-between}
+.bfc-menu .bf-mi .ti-check{color:var(--text)}
+.bf-s6 .bfs-hd{display:flex;justify-content:flex-end;gap:8px;margin:0 0 4px}
+.bf-s6 .bfs-hd button{height:30px;border:1px solid var(--div);border-radius:9px;background:#fff;padding:0 11px;font:inherit;font-size:12.5px;font-weight:650;cursor:pointer}
+/* the brief: the way to read the rest sits under it, where the rest is */
+.br-pin.bb .bfm2{display:flex;align-items:center;justify-content:center;gap:6px;border-top:1px solid #F0EFEC;padding:8px 14px;font-size:12.5px;font-weight:700;color:var(--acc,#D62828);cursor:pointer;background:#FCFBF9;border-radius:0 0 12px 12px}
+.br-pin.bb .bfm2:hover{background:#F7F5F0}
+.br-pin.bb .bx.bf-cl:not(.ov) + .bfm2{display:none}
+.br-pin.bb .bx.bf-cl{margin-bottom:0;padding-bottom:12px}
+.br-pin.bb .bx.bf-cl.ov{-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
+</style>
+<script id="bfc-69-js">
+/* V120.69 ·
+   CATEGORIES. A file carries one or more of: From the client · Final deliveries · Brand assets
+   (brand_files.cats, SQL 190, changed only through bf_set_cats). A file with no cats yet is read
+   from the folder it was uploaded into, so nothing old moves. The folders stay underneath only as
+   where an upload lands; the left panel and the column read the categories. */
+const BFC=[["client","From the client"],["final","Final deliveries"],["assets","Brand assets"]];
+function bfcOfFolder(fid){ const f=bfFolder(fid); if(!f) return null; const n=String(f.name||"").toLowerCase();
+  return n==="from the client"?"client":n==="brand assets"?"assets":bfIsFinalFolder(f)?"final":null; }
+function bfcFolderOf(cat){ return (BF.folders||[]).find(f=>bfcOfFolder(f.id)===cat)||null; }
+function bfcOf(f){ if(f._logo) return ["assets"]; if(Array.isArray(f.cats)) return f.cats; const c=bfcOfFolder(f.folder_id); return c?[c]:[]; }
+function bfcHtml(f){
+  const cs=bfcOf(f), may=bfMay()&&!f._logo;
+  const tags=BFC.filter(([k])=>cs.includes(k)).map(([k,l])=>`<span class="t ${k}${may?"":" ro"}" ${may?`onclick="bfcMenu(event,'${escAttr(f.id)}')"`:""}>${l}</span>`).join("");
+  return `<span class="bfc">${tags}${f._logo?`<span class="cc">Client Centre</span>`:""}${may?`<span class="t add" title="Categories" onclick="bfcMenu(event,'${escAttr(f.id)}')">＋</span>`:""}</span>`;
+}
+function bfcMenu(ev,id){
+  const f=bfFile(id); if(!f) return; const cs=bfcOf(f);
+  bfPop(ev,`<div class="bf-menu bfc-menu" style="min-width:210px">${BFC.map(([k,l])=>`<div class="bf-mi" onclick="bfcToggle('${escAttr(id)}','${k}',event)"><span>${l}</span>${cs.includes(k)?'<i class="ti ti-check"></i>':""}</div>`).join("")}</div>`);
+}
+async function bfcToggle(id,k,ev){
+  const f=bfFile(id); if(!f) return;
+  const cur=bfcOf(f), next=cur.includes(k)?cur.filter(x=>x!==k):BFC.map(c=>c[0]).filter(c=>c===k||cur.includes(c));
+  const r=await sb.rpc("bf_set_cats",{p_id:id,p_cats:next});
+  if(r.error){ toast(escHtml(r.error.message||"Could not save"),"err"); return; }
+  f.cats=Array.isArray(r.data)?r.data:next;
+  bfRefresh(); try{ buildFilesSidebar(); }catch(e){}
+  try{ bfcMenu(ev,id); }catch(e){}
+}
+(function(){
+  /* the list in each category, and "No category" */
+  bfInFolder=function(){
+    if(BF.fold==="all") return BF.files;
+    if(BF.fold==="none") return BF.files.filter(f=>!bfcOf(f).length);
+    const k=bfcOfFolder(BF.fold); if(!k) return BF.files.filter(f=>f.folder_id===BF.fold);
+    return BF.files.filter(f=>bfcOf(f).includes(k));
+  };
+  /* the row: one line, and the category tags where the source label was */
+  const br=bfRowHtml; bfRowHtml=function(f){
+    const h=br.apply(this,arguments);
+    return h.replace(/<span class="bf-src[^"]*">[\s\S]*?<\/span>(\s*<span class="who">)/,(m,w)=>bfcHtml(f)+w);
+  };
+  /* the left panel: categories */
+  const bs=buildFilesSidebar; buildFilesSidebar=function(){
+    bs.apply(this,arguments);
+    const sm=document.getElementById("sb-months"); if(!sm||!BF.ok) return;
+    const lbl=[...sm.querySelectorAll(".s-lbl")].find(x=>/Folders/i.test(x.textContent)); if(lbl) lbl.textContent="Categories";
+    sm.querySelectorAll(".mdb-trow").forEach(r=>{ const m=(r.getAttribute("onclick")||"").match(/bfFold\('([^']+)'\)/); if(!m||m[1]==="all") return;
+      const k=bfcOfFolder(m[1]); const ct=r.querySelector(".ct"); if(k&&ct) ct.textContent=BF.files.filter(f=>bfcOf(f).includes(k)).length; });
+    const n=BF.files.filter(f=>!bfcOf(f).length).length;
+    if(!sm.querySelector('[data-bfc="none"]')){
+      const last=[...sm.querySelectorAll(".mdb-trow")].pop();
+      if(last) last.insertAdjacentHTML("afterend",`<div class="mdb-trow${BF.fold==="none"?" on":""}" data-bfc="none" onclick="bfFold('none')"><span class="nm">No category</span><span class="ct">${n}</span></div>`);
+    }
+  };
+  /* the Strategy page box: the same list, ten newest, the rest inside */
+  const bp=bfPaintStrategy; bfPaintStrategy=function(){
+    bp.apply(this,arguments);
+    const c=document.getElementById("bf-s6card"); if(!c||!BF.ok) return;
+    const all=BF.files.slice().sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
+    const top=all.slice(0,10);
+    c.innerHTML=`${bfMay()?`<div class="bfs-hd"><button onclick="bfAddMenu(event)"><i class="ti ti-plus"></i> Add</button></div>`:""}
+      ${BF.up.map(bfUpRowHtml).join("")}${top.map(f=>bfRowHtml(f,true)).join("")||(BF.up.length?"":`<div class="bd-note" style="margin:6px 0 2px">No files yet.</div>`)}
+      ${all.length>10?`<div class="bf-more" onclick="bfGo('all')">See all ${all.length} files <i class="ti ti-arrow-right"></i></div>`:all.length?`<div class="bf-more" onclick="bfGo('all')">Open the files page <i class="ti ti-arrow-right"></i></div>`:""}`;
+  };
+  /* the brief: "more" and "less" sit at the bottom of the card */
+  const bb=brBriefPin; brBriefPin=function(t){
+    let h=bb.apply(this,arguments); if(!h||!t||t._promo) return h;
+    h=h.replace(/<span onclick="brBriefMore\(event\)">(?:more|less)<\/span>/,"");
+    const bar=BR_BRIEF_OPEN?`<div class="bfm2" onclick="brBriefMore(event)">Show less <i class="ti ti-chevron-up"></i></div>`
+                           :`<div class="bfm2" onclick="brBriefMore(event)"><span class="bfm2-t">Read the full brief</span> <i class="ti ti-chevron-down"></i></div>`;
+    return h.replace(/<\/div><\/div><div class="br-start">/,()=>`</div>${bar}</div><div class="br-start">`);
+  };
+  let q=0;
+  const mark=()=>{ q=0; document.querySelectorAll(".br-pin .bx.bf-cl").forEach(x=>{ const lh=parseFloat(getComputedStyle(x).lineHeight)||21, more=Math.round((x.scrollHeight-x.clientHeight)/lh);
+    const t=x.parentElement&&x.parentElement.querySelector(".bfm2-t"); if(t) t.textContent=more>0?`Read the full brief · ${more} more line${more===1?"":"s"}`:"Read the full brief"; }); };
+  try{ new MutationObserver(()=>{ if(!q) q=requestAnimationFrame(()=>requestAnimationFrame(mark)); }).observe(document.body,{childList:true,subtree:true}); }catch(e){}
+})();
 </script>
 
 </body>
