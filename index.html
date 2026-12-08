@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.66 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.68 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.66 Cappadocia";
+const TOOL_VERSION="V120.68 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -65959,6 +65959,178 @@ function hxAdSave(bid,v){
   hxSet(bid,"adoption",s);
 }
 try{ if(view==="accounts") hxLoad(true); }catch(e){}
+</script>
+
+<style id="bf-67">
+/* V120.67 — the brief keeps its look (Chirag, 8 Dec): bullets sit inside the box, and the closed brief in the conversation shows bold, lists and blank lines as written */
+.rt ul,.rt ol,.th-t ul,.th-t ol,.br-pin .bx ul,.br-pin .bx ol{margin:4px 0;padding-left:22px;}
+.rt li,.th-t li,.br-pin .bx li{margin:2px 0;}
+.br-pin.bb .bx.bf-cl{display:block;-webkit-line-clamp:unset;line-height:1.6;max-height:calc(1.6em * 5);overflow:hidden;padding-bottom:0;margin-bottom:12px;}
+.br-pin.bb .bx.bf-cl.ov{-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent);}
+</style>
+<script id="bf-67-js">
+/* V120.67 — the closed brief used to be drawn as plain words (V118.44), which
+   dropped bold, lists and blank lines. Now it is the same rich text as the
+   open one, cut at five lines with a fade when there is more. */
+(function(){
+  const base=brBriefPin;
+  brBriefPin=function(t){
+    const h=base.apply(this,arguments);
+    if(!h||BR_BRIEF_OPEN||!t||t._promo) return h;
+    const b=(t.brief||"").trim(); if(!b) return h;
+    let rich=""; try{ rich=fbBody(b); }catch(e){ return h; }
+    return h.replace(/<div class="bx v44-cl">[\s\S]*?<\/div><\/div><div class="br-start">/,()=>`<div class="bx bf-cl">${rich}</div></div><div class="br-start">`);
+  };
+  let q=0;
+  const mark=()=>{ q=0; document.querySelectorAll(".br-pin .bx.bf-cl").forEach(x=>x.classList.toggle("ov",x.scrollHeight>x.clientHeight+2)); };
+  try{ new MutationObserver(()=>{ if(!q) q=requestAnimationFrame(mark); }).observe(document.body,{childList:true,subtree:true}); }catch(e){}
+})();
+</script>
+
+<style id="bfl-68">
+/* V120.68 — Files: a link kept like a file, and the Client Centre logos in Brand assets (mockup 01, 8 Dec) */
+.bf-dic.lnk{background:#E8F0FA;color:#185FA5;font-size:15px}
+.bf-dic.lgo{background:#F4F2EE;padding:3px;overflow:hidden}
+.bf-dic.lgo img{width:100%;height:100%;object-fit:contain;display:block}
+.bf-src.cc{background:#EEF3FB;color:#2B5FB0}
+.bf-menu .bf-mh{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--subtle,#8A867E);padding:8px 10px 2px}
+.bfl-ov{position:fixed;inset:0;background:rgba(0,0,0,.28);z-index:9000;display:flex;align-items:flex-start;justify-content:center;padding-top:14vh}
+.bfl-dlg{width:460px;max-width:calc(100vw - 32px);background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.25);padding:18px 20px}
+.bfl-dlg h3{font-size:16px;margin:0 0 6px}
+.bfl-dlg label{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8A867E;font-weight:700;margin:12px 0 5px}
+.bfl-dlg input{width:100%;box-sizing:border-box;height:38px;border:1px solid var(--div,#E4E1DB);border-radius:9px;padding:0 11px;font:inherit;font-size:14px}
+.bfl-dlg input:focus{outline:none;border-color:#0D0D0D}
+.bfl-dlg .ft{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.bfl-dlg .err{color:#C62828;font-size:12.5px;margin-top:8px;min-height:1em}
+.bfl-img{display:flex;align-items:center;justify-content:center;height:100%;padding:24px;background:#F7F6F3}
+.bfl-img img{max-width:100%;max-height:70vh;object-fit:contain}
+</style>
+<script id="bfl-68-js">
+/* V120.68 Cappadocia — Files page.
+   1. "Add a link": under each folder of "Add a file". A link sits in the folder like a file;
+      Open goes to the link. Added, renamed and taken off through SQL 189 (bf_add_link,
+      bf_link_edit, bf_link_remove), never through SharePoint.
+   2. Brand assets shows the brand's logos from Client Centre › Logos (brand_logos), read only,
+      tagged "Client Centre". They are never stored in brand_files. */
+const BFL={logos:{},busy:{}};
+function bflHost(u){ try{ return new URL(String(u)).hostname.replace(/^www\./,""); }catch(e){ return "link"; } }
+function bflAssetsFolder(){ return (BF.folders||[]).find(x=>String(x.name||"").toLowerCase()==="brand assets")||null; }
+function bflSafe(u){ return /^https?:\/\/\S+$/i.test(String(u||"").trim()); }
+/* the logos ride in BF.files as rows of their own kind, so the counts, the search and the sort see them */
+function bflMerge(){
+  if(!BF||!Array.isArray(BF.files)) return;
+  BF.files=BF.files.filter(f=>!f._logo);
+  const fo=bflAssetsFolder(), list=BFL.logos[BF.bid]; if(!fo||!list) return;
+  list.forEach(l=>BF.files.push({id:"lg-"+l.id,_logo:true,art:l.art,brand_id:BF.bid,folder_id:fo.id,file_name:l.name||"Logo",size_bytes:null,src:"us",created_at:"",uploaded_by:null}));
+}
+async function bflLogos(bid,force){
+  if(!bid||(!force&&BFL.logos[bid])||BFL.busy[bid]) return;
+  BFL.busy[bid]=true;
+  try{ const r=await sb.rpc("brand_logos",{p_brand:bid}); if(!r.error&&Array.isArray(r.data)) BFL.logos[bid]=r.data; }catch(e){}
+  BFL.busy[bid]=false;
+  if(BF.bid===bid){ bflMerge(); try{ bfRefresh(); bfSideCount(); }catch(e){} }
+}
+(function(){
+  const bl=bfLoad; bfLoad=async function(bid){ const r=await bl.apply(this,arguments); bflMerge(); bflLogos(bid); return r; };
+  const brow=bfRowHtml; bfRowHtml=function(f,showFold){
+    if(f._logo){
+      const img=String(f.art||"").startsWith("data:image/")?`<span class="bf-dic lgo"><img src="${escAttr(f.art)}" alt=""></span>`:`<span class="bf-dic">LOGO</span>`;
+      return `<div class="bf-row" data-file="${escAttr(f.id)}">${img}
+        <div class="dn"><b title="${escAttr(f.file_name)}">${escHtml(f.file_name)}</b><span>from Client Centre › Logos</span></div>
+        <span class="bf-fold"></span><span class="bf-tk none ro"></span><span class="bf-src cc">Client Centre</span><span class="who"></span>
+        <span class="bf-acts"><span class="bf-open" onclick="bfOpen('${escAttr(f.id)}')">Open</span></span><span></span><span></span></div>`;
+    }
+    let h=brow.apply(this,arguments);
+    if(!f.url) return h;
+    h=h.replace(/<span class="bf-dic[^"]*">[^<]*<\/span>/,`<span class="bf-dic lnk"><i class="ti ti-link"></i></span>`);
+    h=h.replace(/(<div class="dn">[\s\S]*?)<span>[^<]*<\/span><\/div>/,(m,a)=>`${a}<span>${escHtml(bflHost(f.url))}</span></div>`);
+    h=h.replace(/onclick="bfOpen\('/,`title="Opens the link in a new tab" onclick="bfOpen('`).replace(/>Open<\/span>/,`>Open ↗</span>`);
+    return h;
+  };
+  const bo=bfOpen; bfOpen=function(id){
+    const f=bfFile(id)||{};
+    if(f.url){ if(!bflSafe(f.url)){ toast("That link cannot be opened","err"); return; } window.open(f.url,"_blank","noopener,noreferrer"); return; }
+    if(f._logo){
+      try{ bfvClose(); }catch(e){}
+      const ov=document.createElement("div"); ov.id="bfv"; ov.className="bfv";
+      ov.innerHTML=`<div class="bfv-in" role="dialog" aria-label="Logo"><div class="bfv-hd"><b class="bfv-nm">${escHtml(f.file_name)}</b>
+        <a class="bfv-dl" href="${escAttr(f.art||"")}" download="${escAttr(f.file_name)}" title="Download a copy"><i class="ti ti-download"></i> Download</a>
+        <button class="bfv-x" onclick="bfvClose()" title="Close (Esc)"><i class="ti ti-x"></i></button></div>
+        <div class="bfv-bd"><div class="bfl-img">${String(f.art||"").startsWith("data:image/")?`<img src="${escAttr(f.art)}" alt="">`:"No picture for this logo"}</div></div></div>`;
+      ov.addEventListener("click",e=>{ if(e.target===ov) bfvClose(); });
+      document.body.appendChild(ov); return;
+    }
+    return bo.apply(this,arguments);
+  };
+  const bm=bfRowMenu; bfRowMenu=function(ev,id){
+    const f=bfFile(id); if(f&&f._logo) return;
+    if(f&&f.url){
+      bfPop(ev,`<div class="bf-menu"><div class="bf-mi" onclick="bfPopClose();window.open(bfFile('${id}').url,'_blank','noopener,noreferrer')"><i class="ti ti-external-link"></i>Open the link</div>
+        <div class="bf-mi" onclick="bfPopClose();bfStartRename('${id}')"><i class="ti ti-pencil"></i>Rename</div><div class="bf-msep"></div>
+        <div class="bf-mi red" onclick="bfPopClose();bfDetach('${id}')"><i class="ti ti-x"></i>Take it off this brand</div></div>`,true);
+      return;
+    }
+    return bm.apply(this,arguments);
+  };
+  const br=bfRename; bfRename=async function(id,v){
+    const f=bfFile(id);
+    if(!f||!f.url) return br.apply(this,arguments);
+    if(BF.ren!==id) return; BF.ren=null;
+    const typed=String(v||"").trim(); if(!typed||typed===f.file_name){ bfRefresh(); return; }
+    const r=await sb.rpc("bf_link_edit",{p_id:id,p_name:typed});
+    if(r.error) toast(escHtml(r.error.message||"Could not rename"),"err"); else { f.file_name=typed; toast("Renamed"); }
+    bfRefresh(); try{ bfPaintStrategy(); }catch(e){}
+  };
+  const bd=bfDetach; bfDetach=async function(id){
+    const f=bfFile(id); if(f&&f._logo) return;
+    if(!f||!f.url) return bd.apply(this,arguments);
+    if(!confirm(`Take the link “${f.file_name}” off this brand?`)) return;
+    const r=await sb.rpc("bf_link_remove",{p_id:id});
+    if(r.error){ toast(escHtml(r.error.message||"Could not take it off"),"err"); return; }
+    BF.files=BF.files.filter(x=>x.id!==id); BF.ties=BF.ties.filter(x=>x.file_id!==id);
+    toast("Taken off this brand"); bfRefresh(); try{ bfPaintStrategy(); bfSideCount(); }catch(e){}
+  };
+  const bc=bfCopyLink; bfCopyLink=function(id,ev){ const f=bfFile(id); if(f&&f._logo){ if(ev){ ev.stopPropagation(); } return; } return bc.apply(this,arguments); };
+  const tp=bfTaskPick; bfTaskPick=function(ev,fid){ const f=bfFile(fid); if(f&&f._logo){ if(ev) ev.stopPropagation(); return; } return tp.apply(this,arguments); };
+  /* "Add a file": every folder offers Upload files and Add a link */
+  bfAddMenu=function(ev){
+    if(!BF.ok){ toast("The files are still loading","err"); return; }
+    const sec=(f,src)=>f?`<div class="bf-mh">${escHtml(f.name)}</div>
+      <div class="bf-mi" onclick="BF._src='${src}';bfPickFiles('${f.id}')"><i class="ti ti-upload"></i>Upload files</div>
+      <div class="bf-mi" onclick="bfPopClose();bflAddOpen('${f.id}','${src}')"><i class="ti ti-link"></i>Add a link</div>`:"";
+    const fin=BF.folders.find(f=>bfIsFinalFolder(f)), cli=BF.folders.find(f=>f.name.toLowerCase()==="from the client"), ba=bflAssetsFolder();
+    bfPop(ev,`<div class="bf-menu" style="min-width:230px">${sec(fin,"us")}${sec(cli,"client")}${sec(ba,"us")}</div>`,true);
+  };
+})();
+function bflAddOpen(fid,src){
+  const fo=bfFolder(fid); if(!fo) return;
+  bflAddClose();
+  const ov=document.createElement("div"); ov.className="bfl-ov"; ov.id="bfl-ov";
+  ov.innerHTML=`<div class="bfl-dlg" role="dialog" aria-label="Add a link"><h3>Add a link · ${escHtml(fo.name)}</h3>
+    <label>Link</label><input id="bfl-u" placeholder="https://drive.google.com/…" autocomplete="off">
+    <label>Name</label><input id="bfl-n" placeholder="What it is, e.g. December shoot – raw photos" autocomplete="off">
+    <div class="err" id="bfl-e"></div>
+    <div class="ft"><button class="btn btn-s" onclick="bflAddClose()">Cancel</button><button class="btn btn-p" id="bfl-go" onclick="bflAddSave('${fid}','${src}')">Add link</button></div></div>`;
+  ov.addEventListener("click",e=>{ if(e.target===ov) bflAddClose(); });
+  ov.addEventListener("keydown",e=>{ if(e.key==="Escape") bflAddClose(); if(e.key==="Enter"){ e.preventDefault(); bflAddSave(fid,src); } });
+  document.body.appendChild(ov);
+  setTimeout(()=>{ const i=document.getElementById("bfl-u"); if(i) i.focus(); },0);
+}
+function bflAddClose(){ const o=document.getElementById("bfl-ov"); if(o) o.remove(); }
+async function bflAddSave(fid,src){
+  const u=(document.getElementById("bfl-u")||{}).value||"", n=(document.getElementById("bfl-n")||{}).value||"";
+  const e=document.getElementById("bfl-e"), go=document.getElementById("bfl-go");
+  const url=String(u).trim();
+  if(!bflSafe(url)){ if(e) e.textContent="Paste a full web link, starting with https://"; return; }
+  if(go){ go.disabled=true; go.textContent="Adding…"; }
+  const r=await sb.rpc("bf_add_link",{p_brand:BF.bid,p_folder:fid,p_name:String(n).trim()||bflHost(url),p_url:url,p_src:src});
+  if(r.error||!r.data){ if(e) e.textContent=(r.error&&r.error.message)||"Could not add the link"; if(go){ go.disabled=false; go.textContent="Add link"; } return; }
+  BF.files.unshift(r.data); bflAddClose();
+  if(view==="files"&&BF.fold!=="all"&&BF.fold!==fid) BF.fold=fid;
+  toast("Link added"); bfRefresh(); try{ bfPaintStrategy(); bfSideCount(); }catch(x){}
+}
+(function(){ const rf=bfRefresh; bfRefresh=function(){ try{ if(BF&&BF.bid&&BFL.logos[BF.bid]&&!BF.files.some(f=>f._logo)&&BFL.logos[BF.bid].length) bflMerge(); }catch(e){} return rf.apply(this,arguments); }; })();
+try{ if(BF&&BF.bid&&BF.ok){ bflMerge(); bflLogos(BF.bid); } }catch(e){}
 </script>
 
 </body>
