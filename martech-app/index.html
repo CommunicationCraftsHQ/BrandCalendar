@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta name="cc-tool-version" content="V1.2 New Jersey"/>
+<meta name="cc-tool-version" content="V1.3 New Jersey"/>
 <title>MarTech</title>
 <meta name="theme-color" content="#E4E2DD">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16,7 +16,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* ══════════════════════════════════════════════════════════════════
-   MARTECH · THE PHONE APP                V1.2 New Jersey · 7 Dec 2026
+   MARTECH · THE PHONE APP                V1.3 New Jersey · 8 Dec 2026
    Chirag, 7 Dec: "Just like this one [the Client Centre phone app], I
    would want to build a MarTech solution app for my Pixel ... the idea
    is to roll out new surveys or landing pages or link trees quickly."
@@ -31,6 +31,9 @@
    only the settings touched here, so desktop-only settings are kept.
    V1.2: a landing page lead shows what the visitor is buying for (the
    page's optional purpose question, Landing Page V1.8), with its own bars.
+   V1.3 (mockup "hierarchy 01", approved 8 Dec): the same order as desktop
+   MarTech. Home lists the tools; a tool lists its templates, then its
+   campaigns; a campaign opens from its tool and names the tool on top.
    WHAT IT IS NOT: no new templates or designs are made here.
    THE DATABASE DECIDES: every create, save and status change goes
    through the functions MarTech itself uses (survey_create_simple,
@@ -130,6 +133,17 @@ a{color:inherit;text-decoration:none}
 .grp{display:flex;flex-direction:column;gap:4px}.grp .fld+.fld{min-height:42px;font-size:13.5px}.grp .fld+.fld input{height:42px}
 .pic{padding:6px}.pic img{width:100%;max-height:220px;object-fit:cover;border-radius:21px;display:block}
 .c2>.row{padding:0;border-radius:0}
+.tool{background:#fff;border-radius:26px;padding:14px 12px 14px 14px;display:flex;align-items:center;gap:13px;width:100%;text-align:left}
+.ic.big{width:54px;height:54px;border-radius:17px}
+.tool .tx b{font-size:18px;font-weight:600;letter-spacing:-.01em}.tool .tx span{font-size:13px;color:var(--mut)}
+.tool .chips{margin-top:5px;gap:5px}.tool .chips span{padding:4px 9px;font-size:11.5px;color:var(--ink);border-radius:11px}
+.tool>svg{color:var(--mut);flex:none}
+.tps{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tp{background:#fff;border-radius:26px;padding:13px;display:flex;flex-direction:column;gap:3px;align-items:flex-start}
+.tp b{font-size:15.5px;font-weight:600;margin-top:8px}.tp>span:not(.ic){font-size:12.5px;color:var(--mut)}.tp .bt{margin-top:9px;width:100%}
+.row.noic{padding-left:18px}
+.crumb{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.crumb span{font-size:12px;color:var(--mut)}
+.crumb b{font-size:18px;font-weight:600;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + var(--safe-b));z-index:40;background:var(--ink);color:#fff;border-radius:22px;padding:11px 18px;font-size:14px;max-width:86vw;text-align:center}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -143,7 +157,7 @@ a{color:inherit;text-decoration:none}
 'use strict';
 var SB_URL='https://qsxldzqdjdplffxqdokd.supabase.co';
 var SB_KEY='sb_publishable_6ng_3jnvQbJUZifYTxmRrw_0yhCZuY9';
-var VERSION='V1.2 New Jersey';
+var VERSION='V1.3 New Jersey';
 var GATE_TOOL='martech', GATE_KEY='page_phone_app';
 /* the survey addresses, built exactly as MarTech builds them (V4.37) */
 var EVENTS='https://communicationcraftshq.github.io/BrandCalendar/events/';
@@ -169,7 +183,7 @@ var LAST={survey:'Entries',page:'Leads',link:'Taps'};
 var sb=window.supabase.createClient(SB_URL,SB_KEY);
 var $app=document.getElementById('app');
 
-var S={user:null,tab:'camp',filter:'all',data:null,busy:false,err:'',
+var S={user:null,tab:'home',tool:null,filter:'all',data:null,busy:false,err:'',
   open:null,step:0,edit:null,qi:-1,ask:null,form:null,draw:true,prefix:'',saved:'',openEntry:null,cfg:null,base:null,logoId:null,cfgErr:'',rows:null,
   nw:{tool:'survey',tpl:'testdrive',brand:null,bq:'',name:'',date:today()}};
 
@@ -177,7 +191,7 @@ function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function num(n){return Number(n||0).toLocaleString('en-IN');}
 function svg(p,w,sw){return'<svg width="'+(w||20)+'" height="'+(w||20)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(sw||1.9)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';}
-var I={list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',plus:'<path d="M12 5v14M5 12h14"/>',
+var I={home:'<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',plus:'<path d="M12 5v14M5 12h14"/>',
  gear:'<path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 0 0-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 0 0-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 0 0-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 0 0-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 0 0 1.066-2.573c-.94-1.543.826-3.31 2.37-2.37c1 .608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/>',
  back:'<path d="M15 6l-6 6 6 6"/>',arrow:'<path d="M7 17L17 7M9 7h8v8"/>',chev:'<path d="M9 6l6 6-6 6"/>',x:'<path d="M18 6L6 18M6 6l12 12"/>',
  survey:'<path d="M9 5h10M9 12h10M9 19h10"/><path d="M4 5l1 1 2-2M4 12l1 1 2-2M4 19l1 1 2-2"/>',
@@ -238,19 +252,36 @@ function testLink(c){var u=linkOf(c);return u+(u.indexOf('?')>=0?'&':'?')+'test=
 
 /* ── screens ───────────────────────────────────────────────────────── */
 function navHtml(){
-  var T=[['camp','list','Campaigns'],['new','plus','New'],['man','gear','Manage']];
-  return'<nav class="nav"><div>'+T.map(function(t){var on=S.tab===t[0];return'<button class="tb'+(on?' on':'')+'" data-a="tab" data-v="'+t[0]+'" aria-label="'+t[2]+'">'+svg(I[t[1]])+(on?'<i>'+t[2]+'</i>':'')+'</button>';}).join('')+'</div></nav>';
+  var T=[['home','home','Home'],['new','plus','New'],['man','gear','Manage']];
+  return'<nav class="nav"><div>'+T.map(function(t){var on=S.tab===t[0]&&!(t[0]==='home'&&S.tool);return'<button class="tb'+(on?' on':'')+'" data-a="tab" data-v="'+t[0]+'" aria-label="'+t[2]+'">'+svg(I[t[1]])+(on?'<i>'+t[2]+'</i>':'')+'</button>';}).join('')+'</div></nav>';
 }
-function campsPage(){
-  var C=S.data.camps,live=C.filter(function(c){return c.status==='live';}),tot=C.reduce(function(a,c){return a+c.n;},0);
-  var L=S.filter==='live'?live:C;
-  var h='<div class="strip"><button class="tl'+(S.filter==='all'?' on':'')+'" data-a="filter" data-v="all"><span>All</span><b>'+num(C.length)+'</b><span>campaigns</span></button>'+
-    '<button class="tl'+(S.filter==='live'?' on':'')+'" data-a="filter" data-v="live"><span>Live</span><b>'+num(live.length)+'</b><span>now</span></button>'+
-    '<div class="tl"><span>Entries</span><b>'+num(tot)+'</b><span>all</span></div></div>';
-  if(!L.length)h+='<div class="empty">'+(C.length?'Nothing is live':'No campaigns yet')+'</div>';
-  L.forEach(function(c){var t=TOOL[c.tool];
-    h+='<button class="row" data-a="open" data-v="'+esc(c.id)+'"><span class="ic">'+svg(I[t[1]],19)+'</span>'+
-      '<div class="tx"><b>'+esc(c.title)+'</b><span>'+t[0]+(c.brand?' · '+esc(c.brand):'')+'</span></div><div class="rt"><b>'+num(c.n)+'</b>'+pill(c.status)+'</div></button>';});
+/* the same order as desktop MarTech: Home (the tools) → a tool (templates, then campaigns) → a campaign */
+var TAGS={survey:['Customer Feedback','Live Events'],page:['Lead Generation','Social & Digital'],link:['Social & Digital','Retail & POS']};
+var DESK=['Screen Remote','Spin the Wheel','Scratch Card','Event Sign-up','Interactive Map'];
+var UNIT={survey:['survey','surveys','entry','entries'],page:['page','pages','lead','leads'],link:['page','pages','tap','taps']};
+var TPLS={survey:[['simple','Simple survey']],page:LP_TPLS,link:[['simplelist','Simple list']]};
+function pl(n,a,b){return num(n)+' '+(n===1?a:b);}
+function ofTool(t){return S.data.camps.filter(function(c){return c.tool===t;});}
+function tplKey(c){return c.tool==='page'?c.tpl:c.tool==='link'?'simplelist':isSimple(c)?'simple':'other';}
+function tplOf(c){return c.tool==='page'?(c.tpl==='testride'?'Test Ride':'Test Drive'):c.tool==='link'?'Simple list':isSimple(c)?'Simple survey':String((c.template&&(c.template.template||c.template.page))||'');}
+function homePage(){
+  var C=S.data.camps,live=C.filter(function(c){return c.status==='live';}).length,tot=C.reduce(function(a,c){return a+c.n;},0);
+  var h='<h1>MarTech</h1><div class="strip"><div class="tl on"><span>Live</span><b>'+num(live)+'</b><span>now</span></div><div class="tl"><span>Campaigns</span><b>'+num(C.length)+'</b><span>all</span></div><div class="tl"><span>Entries</span><b>'+num(tot)+'</b><span>all</span></div></div>';
+  ['survey','page','link'].forEach(function(t){var L=ofTool(t),u=UNIT[t],lv=L.filter(function(c){return c.status==='live';}).length,n=L.reduce(function(a,c){return a+c.n;},0);
+    h+='<button class="tool" data-a="tooln" data-v="'+t+'"><span class="ic big">'+svg(I[t],24)+'</span><div class="tx"><b>'+TOOL[t][0]+'</b><span>'+pl(L.length,u[0],u[1])+' · '+num(lv)+' live · '+pl(n,u[2],u[3])+'</span>'+
+      '<div class="chips">'+TAGS[t].map(function(x){return'<span>'+x+'</span>';}).join('')+'</div></div>'+svg(I.chev,18)+'</button>';});
+  h+='<span class="lb">On the desktop</span><div class="chips">'+DESK.map(function(x){return'<span>'+x+'</span>';}).join('')+'</div>';
+  return'<div class="pg">'+h+'</div>';
+}
+function toolPage(t){
+  var L=ofTool(t),u=UNIT[t];
+  var h='<div class="hd"><button class="bk" data-a="toolback" aria-label="Back">'+svg(I.back)+'</button><b>'+TOOL[t][0]+'</b></div><span class="lb">Templates</span><div class="tps">'+
+    TPLS[t].map(function(x){var n=L.filter(function(c){return tplKey(c)===x[0];}).length;
+      return'<div class="tp"><span class="ic">'+svg(I[t],19)+'</span><b>'+x[1]+'</b><span>'+pl(n,u[0],u[1])+'</span><button class="bt c sm" data-a="usetpl" data-v="'+x[0]+'">'+svg(I.plus,15,2.2)+'Use</button></div>';}).join('')+
+    '</div><span class="lb">Campaigns</span>';
+  if(!L.length)h+='<div class="empty">No campaigns yet</div>';
+  L.forEach(function(c){var sub=[c.brand,tplOf(c)].filter(Boolean).join(' · ');
+    h+='<button class="row noic" data-a="open" data-v="'+esc(c.id)+'"><div class="tx"><b>'+esc(c.title)+'</b><span>'+esc(sub)+'</span></div><div class="rt"><b>'+num(c.n)+'</b>'+pill(c.status)+'</div></button>';});
   return'<div class="pg">'+h+'</div>';
 }
 function brandMatches(){var q=S.nw.bq.trim().toLowerCase();if(q.length<2)return[];var B=S.data.brands,a=[],b=[];
@@ -501,7 +532,7 @@ function qEdit(){var q=S.form.questions[S.qi],n=S.form.questions.length,pick=q.t
 }
 function campPage(c){
   if(S.edit){var E={look:lookEdit,thanks:thanksEdit,q:qEdit,plook:pLook,pchoices:pChoices,pcontact:pContact,llook:lLook,lmain:lMain,lbtn:lBtn,lsocial:lSocial};return'<div class="pg">'+E[S.edit](c)+'</div>';}
-  return'<div class="pg"><div class="hd"><button class="bk" data-a="close" aria-label="Back">'+svg(I.back)+'</button><b>'+esc(c.title)+'</b>'+pill(c.status)+'</div>'+roadHtml(c)+'<div class="sv" id="sv">'+esc(S.saved)+'</div>'+
+  return'<div class="pg"><div class="hd"><button class="bk" data-a="close" aria-label="Back">'+svg(I.back)+'</button><div class="crumb"><span>'+TOOL[c.tool][0]+'</span><b>'+esc(c.title)+'</b></div>'+pill(c.status)+'</div>'+roadHtml(c)+'<div class="sv" id="sv">'+esc(S.saved)+'</div>'+
     (S.step===0?(c.tool==='survey'?setupHtml(c):cfgSetup(c)):S.step===1?testHtml(c):S.step===2?liveHtml(c):c.tool==='survey'?entriesHtml(c):c.tool==='page'?leadsHtml(c):tapsHtml(c))+'</div>';
 }
 function askHtml(){
@@ -514,7 +545,7 @@ function draw(enter){
   if(!S.user)return;
   if(!S.data){$app.innerHTML='<div class="center"><h1>MarTech</h1><p>'+(S.err?esc(S.err):'Loading')+'</p>'+(S.err?'<button class="bt c" data-a="refresh">Try again</button>':'')+'</div>';return;}
   var c=S.open&&camp(S.open),y=window.scrollY;
-  $app.innerHTML=(c?campPage(c):S.tab==='new'?newPage():S.tab==='man'?manPage():campsPage())+(c?'':navHtml())+askHtml();
+  $app.innerHTML=(c?campPage(c):S.tab==='new'?newPage():S.tab==='man'?manPage():S.tool?toolPage(S.tool):homePage())+(c?'':navHtml())+askHtml();
   if(enter){window.scrollTo(0,0);var p=$app.querySelector('.pg');if(p)p.classList.add('in');}else window.scrollTo(0,y);
   if(c&&S.step===2&&!S.edit)drawQr(c);
 }
@@ -542,7 +573,7 @@ async function doSave(){
 }
 async function flush(){if(S.saved==='Saving…'){clearTimeout(saveT);await doSave();}}
 function openCamp(id){
-  var c=camp(id);if(!c)return;S.open=id;S.edit=null;S.qi=-1;S.saved='';S.openEntry=null;S.cfg=null;S.base=null;S.logoId=null;S.cfgErr='';S.rows=null;
+  var c=camp(id);if(!c)return;S.open=id;S.tool=c.tool;S.tab='home';S.edit=null;S.qi=-1;S.saved='';S.openEntry=null;S.cfg=null;S.base=null;S.logoId=null;S.cfgErr='';S.rows=null;
   S.step=c.status==='draft'?0:c.status==='testing'?1:c.status==='live'?2:3;
   if(isSimple(c)){S.form=JSON.parse(JSON.stringify(c.template.form||{}));if(!Array.isArray(S.form.questions))S.form.questions=[];if(!S.form.fields)S.form.fields={};if(!S.form.thanks)S.form.thanks={};
     S.draw=c.template.draw!==false;S.prefix=c.template.code_prefix||'';}else S.form=null;
@@ -569,7 +600,7 @@ async function create(){
       var row={slug:base+'-'+Math.random().toString(36).slice(2,6),title:N.name.trim(),brand_id:N.brand.id,status:'draft',template:pg?N.tpl:'simplelist',logo_id:!lg.error&&lg.data&&lg.data[0]?lg.data[0].id:null,
         config:pg?Object.assign(JSON.parse(JSON.stringify(LP_DEF)),LP_TPL[N.tpl]||{},{brand_name:bn,ref_prefix:pre}):Object.assign(JSON.parse(JSON.stringify(LD_DEF)),{brand_name:bn})};
       var ins=await sb.from(TBL[N.tool]).insert(row).select('id').single();if(ins.error)throw ins.error;
-      var nid=ins.data&&ins.data.id;await load();S.busy=false;S.nw={tool:N.tool,tpl:N.tpl,brand:null,bq:'',name:'',date:today()};S.tab='camp';
+      var nid=ins.data&&ins.data.id;await load();S.busy=false;S.nw={tool:N.tool,tpl:N.tpl,brand:null,bq:'',name:'',date:today()};S.tab='home';
       if(nid&&camp(nid))openCamp(nid);else draw(true);
     }catch(e){S.busy=false;if(b)b.disabled=false;if(er)er.textContent=why(e);}
     return;}
@@ -581,7 +612,7 @@ async function create(){
     if(c&&isSimple(c)){try{var L=await sb.from('pf_logos').select('art').eq('brand_id',N.brand.id).is('deleted_at',null).order('updated_at',{ascending:false}).limit(1);
       var art=L.data&&L.data[0]&&L.data[0].art;if(art&&/^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(art)&&art.length<90000){var f=JSON.parse(JSON.stringify(c.template.form));f.logo=art;
         var sv=await sb.rpc('survey_save_form',{p_id:id,p_form:f,p_draw:true,p_prefix:c.template.code_prefix||''});if(!sv.error)c.template.form=f;}}catch(e){}}
-    S.busy=false;S.nw={tool:'survey',tpl:N.tpl,brand:null,bq:'',name:'',date:today()};S.tab='camp';
+    S.busy=false;S.nw={tool:'survey',tpl:N.tpl,brand:null,bq:'',name:'',date:today()};S.tab='home';
     if(c)openCamp(id);else draw(true);
   }catch(e){S.busy=false;if(b)b.disabled=false;if(er)er.textContent=why(e);}
 }
@@ -591,10 +622,13 @@ document.addEventListener('click',async function(ev){
   var b=ev.target.closest('[data-a]');if(!b||b.disabled)return;
   var a=b.getAttribute('data-a'),v=b.getAttribute('data-v'),c=S.open&&camp(S.open),F=S.form,G=S.cfg,q=F&&S.qi>=0?F.questions[S.qi]:null;
   if(a==='askno'){if(ev.target.closest('.sheet>div')&&b.classList.contains('sheet'))return;S.ask=null;draw();}
-  else if(a==='tab'){S.tab=v;draw(true);}
+  else if(a==='tab'){if(v==='new'&&S.tab==='home'&&S.tool)S.nw.tool=S.tool;if(v==='home')S.tool=null;S.tab=v;draw(true);}
+  else if(a==='tooln'){S.tool=v;draw(true);}
+  else if(a==='toolback'){S.tool=null;draw(true);}
+  else if(a==='usetpl'){S.nw.tool=S.tool;if(S.tool==='page')S.nw.tpl=v;S.tab='new';draw(true);}
   else if(a==='filter'){S.filter=v;draw();}
   else if(a==='open'){openCamp(v);}
-  else if(a==='close'){await flush();S.open=null;S.form=null;draw(true);}
+  else if(a==='close'){await flush();S.open=null;S.form=null;S.tab='home';draw(true);}
   else if(a==='step'){await flush();S.step=+v;S.openEntry=null;draw(true);if(+v===3)refresh(true);}
   else if(a==='refresh'){if(!S.data)S.err='';refresh(false);}
   else if(a==='signout'){try{await sb.auth.signOut();}catch(e){}S.user=null;S.data=null;S.open=null;signInScreen('');}
