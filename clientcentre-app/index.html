@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta name="cc-tool-version" content="V2.6 Salzburg"/>
+<meta name="cc-tool-version" content="V2.7 Salzburg"/>
 <title>Client Centre</title>
 <meta name="theme-color" content="#E4E2DD">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -292,7 +292,7 @@ html.kb .qf{bottom:calc(var(--kb,0px) + 8px)}
 var SB_URL='https://qsxldzqdjdplffxqdokd.supabase.co';
 var SB_KEY='sb_publishable_6ng_3jnvQbJUZifYTxmRrw_0yhCZuY9';
 var SHELF=SB_URL+'/functions/v1/shelf';
-var VERSION='V2.6 Salzburg';
+var VERSION='V2.7 Salzburg';
 var GATE_TOOL='proposal_bank', GATE_KEY='page_phone_app';
 var PAGE=1000, MAX_PAGES=20, STEP=40, FIRST_CARDS=14, FIRST_ROWS=24;
 var sb=window.supabase.createClient(SB_URL,SB_KEY);
@@ -536,19 +536,46 @@ function dashMonth(R,month,today){
   sales.pct=proj.total?Math.round(sales.total/proj.total*100):null;
   function signDay(c){return dayOf(c.signed_on||c.start_date);}
   function endDay(c){return dayOf(c.actual_end_date||c.renewal_end||c.end_date)||'9999-12-31';}
-  var sign={total:0,n:0,newV:0,renewV:0,upV:0,newClients:0,noInr:0,list:[]},signBy=zero();
+  /* V2.7 · six months at a time (desktop V11.146, Chirag 9 Dec 2026): a plan of 6 billing
+     months or fewer counts whole; a longer one counts its first 6 months when signed, then
+     each next 6 months every 6 months after as Internal renewal, while the contract runs. */
+  function addM(m,k){var y=+m.slice(0,4),mm=+m.slice(5,7)-1+k;y+=Math.floor(mm/12);mm=((mm%12)+12)%12;return y+'-'+('0'+(mm+1)).slice(-2);}
+  function blocksOf(c){
+    var rate=rateOf(c),plan=(invOf[c.id]||[]).filter(function(i){return ymOf(i.due_date||i.raised_on);});
+    if(plan.length){
+      var byM={};
+      plan.forEach(function(i){var r=rupees(i,c);if(r==null&&rate!=null)r=nOf(i.amount)*rate;var m=ymOf(i.due_date||i.raised_on);
+        if(!(m in byM))byM[m]=r;else byM[m]=(byM[m]==null||r==null)?null:byM[m]+r;});
+      var ms=Object.keys(byM).sort(),out=[];
+      for(var k=0;k<ms.length;k+=6){var part=ms.slice(k,k+6);
+        var v=part.some(function(m){return byM[m]==null;})?null:part.reduce(function(t,m){return t+byM[m];},0);
+        out.push({v:v,n:part.length});}
+      return out;
+    }
+    var whole=valueInr(c),lines=linesOf[c.id]||[];
+    var monthly=c.value_basis==='per_month'||lines.some(function(l){return l.value_basis==='per_month';});
+    var term=monthsBetween(c.start_date,c.end_date)||12;
+    if(!monthly||term<=6||whole==null)return[{v:whole,n:monthly?term:null}];
+    var o2=[];for(var q=0;q<term;q+=6){var n=Math.min(6,term-q);o2.push({v:whole*n/term,n:n});}return o2;
+  }
+  var sign={total:0,n:0,newV:0,renewV:0,upV:0,intV:0,newClients:0,noInr:0,list:[]},signBy=zero();
   cons.forEach(function(c){
-    var d=signDay(c);if(!d)return;var v=valueInr(c);
-    if(ymOf(d) in signBy&&v!=null)signBy[ymOf(d)]+=v;
-    if(ymOf(d)!==month)return;
-    if(v==null){sign.noInr++;return;}
-    var others=cons.filter(function(o){return o.id!==c.id&&o.brand_id===c.brand_id;});
-    var running=others.some(function(o){return signDay(o)&&signDay(o)<d&&endDay(o)>=d;});
-    var before=others.some(function(o){return signDay(o)&&signDay(o)<d;});
-    var kind=running?'Upsell':before?'Renewal':'New';
-    if(kind==='New'){sign.newV+=v;sign.newClients++;}else if(kind==='Renewal')sign.renewV+=v;else sign.upV+=v;
-    sign.total+=v;sign.n++;
-    sign.list.push({client:nameOf(c.brand_id),what:c.name||'Contract',amount:v,due:d,kind:kind,by:c.closed_by_name||''});
+    var d=signDay(c);if(!d)return;var blocks=blocksOf(c);
+    blocks.forEach(function(b,k){
+      var at=addM(ymOf(d),6*k);
+      if(k>0&&endDay(c)<at+'-01')return;
+      if(at in signBy&&b.v!=null)signBy[at]+=b.v;
+      if(at!==month)return;
+      if(b.v==null){sign.noInr++;return;}
+      var kind='Internal renewal';
+      if(k===0){var others=cons.filter(function(o){return o.id!==c.id&&o.brand_id===c.brand_id;});
+        var running=others.some(function(o){return signDay(o)&&signDay(o)<d&&endDay(o)>=d;});
+        var before=others.some(function(o){return signDay(o)&&signDay(o)<d;});
+        kind=running?'Upsell':before?'Renewal':'New';}
+      if(kind==='New'){sign.newV+=b.v;sign.newClients++;}else if(kind==='Renewal')sign.renewV+=b.v;else if(kind==='Upsell')sign.upV+=b.v;else sign.intV+=b.v;
+      sign.total+=b.v;sign.n++;
+      sign.list.push({client:nameOf(c.brand_id),what:c.name||'Contract',amount:b.v,due:k===0?d:at+'-01',kind:kind,by:c.closed_by_name||'',part:blocks.length>1?(k+1)+' of '+blocks.length:''});
+    });
   });
   sign.list.sort(function(a,b){return b.amount-a.amount;});
   var bleed={total:0,billed:0,never:0,n:0,lost:0,noInr:0,list:[]},bleedBy=zero();
@@ -648,8 +675,8 @@ function tilePage(D){
     lists='<div class="lb">Not billed yet · '+D.sales.waiting.length+'</div>'+listCard(D.sales.waiting.map(function(x){return rowHtml(x,x.what+' · due '+dshort(x.due),rs(x.amount)+(x.late?'<small class="rd">'+x.late+' day'+(x.late===1?'':'s')+' late</small>':'<small>not due yet</small>'));}))+
       '<div class="lb">Billed this month · '+D.sales.list.length+'</div>'+listCard(D.sales.list.map(function(x){return rowHtml(x,x.what+' · billed '+dshort(x.due),rs(x.amount));}));
   }else if(k==='sign'){
-    hero=['Contracts signed this month, at full value',D.sign.total,splitHtml([[D.sign.newV,'New','ok'],[D.sign.renewV,'Renewal'],[D.sign.upV,'Upsell']])];
-    lists='<div class="lb">Signed this month · '+D.sign.list.length+'</div>'+listCard(D.sign.list.map(function(x){return rowHtml(x,x.what+' · '+dshort(x.due)+(x.by?' · '+x.by:''),rs(x.amount),'<span class="dc '+(x.kind==='New'?'ok':x.kind==='Upsell'?'bl':'')+'">'+x.kind+'</span>');}))+noInrNote(D.sign.noInr);
+    hero=['Signed this month, counted 6 months at a time',D.sign.total,splitHtml([[D.sign.newV,'New','ok'],[D.sign.renewV,'Renewal'],[D.sign.upV,'Upsell'],[D.sign.intV,'Internal']])];
+    lists='<div class="lb">Signed this month · '+D.sign.list.length+'</div>'+listCard(D.sign.list.map(function(x){return rowHtml(x,x.what+' · '+(x.kind==='Internal renewal'?'from ':'')+dshort(x.due)+(x.part?' · part '+x.part:'')+(x.by?' · '+x.by:''),rs(x.amount),'<span class="dc '+(x.kind==='New'?'ok':x.kind==='Internal renewal'?'bl':'')+'">'+x.kind+'</span>');}))+noInrNote(D.sign.noInr);
   }else{
     hero=['Lost to cancellation · whole contract value',D.bleed.total,splitHtml([[D.bleed.billed,'Already billed'],[D.bleed.never,'Never billed','rd']])];
     lists='<div class="lb">Cancelled this month · '+D.bleed.list.length+'</div>'+listCard(D.bleed.list.map(function(x){return rowHtml(x,x.what+' · ended '+dshort(x.due)+', agreed till '+dshort(x.agreed),rs(x.amount),'<span class="dc '+(x.lost?'rd':'am')+'">'+(x.lost?'Client lost':'Part cancelled')+'</span>');}))+noInrNote(D.bleed.noInr);
