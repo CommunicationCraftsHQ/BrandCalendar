@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.73 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.78 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -54,7 +54,7 @@
      byte for byte — they were extracted FROM this file in the first place.
      Loaded ABOVE the block below on purpose, so the calendar's own rules
      still win where they legitimately extend a shared one. -->
-<link rel="stylesheet" href="https://communicationcraftshq.github.io/BrandCalendar/cc-suite.css?v=V70.9"/>
+<link rel="stylesheet" href="https://communicationcraftshq.github.io/BrandCalendar/cc-suite.css?v=V70.20"/>
 <style>
 
 
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.73 Cappadocia";
+const TOOL_VERSION="V120.78 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -26530,7 +26530,11 @@ const DISCIPLINES=[
    applied on the way IN and again on the way OUT. Anything not named
    here is unwrapped to its text; nothing is silently dropped, because
    losing somebody's paragraph is its own kind of bug. */
-const W_OK_TAGS = {B:1, STRONG:1, I:1, EM:1, U:1, UL:1, OL:1, LI:1, BR:1, A:1, P:1, DIV:1};
+/* 10 Dec 2026 — TABLES (Chirag: "copy and move such tables from notion"). The table tags carry no
+   attributes, like every other tag here, so a pasted table keeps its rows and nothing else. Only a
+   Writer given `tables` takes a pasted table; everywhere else a paste is still plain words. */
+const W_OK_TAGS = {B:1, STRONG:1, I:1, EM:1, U:1, UL:1, OL:1, LI:1, BR:1, A:1, P:1, DIV:1,
+                   TABLE:1, THEAD:1, TBODY:1, TR:1, TH:1, TD:1};
 const W_SAFE_HREF = /^(https?:|mailto:)/i;
 
 function wEsc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -26821,7 +26825,8 @@ function wMentionHtml(url,kind,title,own){
 function wRender(v){
   const raw=String(v==null?"":v);
   if(!wIsRich(raw)) return wLinkify(wEsc(raw).replace(/\n/g,"<br>"));
-  return wLinkify(wClean(raw));
+  /* V3.46 — a stored table is drawn with the kit's table look in every reader */
+  return wLinkify(wClean(raw)).replace(/<table>/g,'<table class="ccw-tbl">');
 }
 
 /* stored value -> plain words. The deck, the Word file, a notification
@@ -26834,6 +26839,8 @@ function wPlain(v){
     const d=new DOMParser().parseFromString("<div id=r>"+wClean(raw)+"</div>","text/html");
     const el=d.getElementById("r");
     el.querySelectorAll("br").forEach(b=>b.replaceWith("\n"));
+    /* V3.46 — a table reads as one line per row, cells split by " | " */
+    el.querySelectorAll("tr").forEach(tr=>tr.replaceWith([...tr.children].map(c=>String(c.textContent||"").replace(/\s+/g," ").trim()).join(" | ")+"\n"));
     el.querySelectorAll("li").forEach(li=>li.prepend("• "));
     el.querySelectorAll("p,div,ul,ol,li").forEach(b=>b.append("\n"));
     return (el.textContent||"").replace(/\n{3,}/g,"\n\n").trim();
@@ -27874,11 +27881,9 @@ function wLinkEl(){
   el=document.createElement("div"); el.id="mp-link"; el.className="mplink";
   el.innerHTML='<input class="mpl-t" type="text" placeholder="What it is">'
     +'<input class="mpl-u" type="url" placeholder="https://">'
-    +'<button class="mpl-go" type="button">Add</button>'
-    +'<button class="mpl-x" type="button" title="Close" aria-label="Close">✕</button>';   /* V118.96 */
+    +'<button class="mpl-go" type="button">Add</button>';
   document.body.appendChild(el);
   el.querySelector(".mpl-go").addEventListener("mousedown",e=>{ e.preventDefault(); wLinkApply(); });
-  el.querySelector(".mpl-x").addEventListener("mousedown",e=>{ e.preventDefault(); wLinkClose(); });
   el.addEventListener("keydown",e=>{
     if(e.key==="Enter"){ e.preventDefault(); wLinkApply(); }
     if(e.key==="Escape"){ e.preventDefault(); wLinkClose(); }
@@ -27980,15 +27985,16 @@ function wBarShow(el){
   /* the clip is only offered where an attachment is allowed */
   const clip=bar.querySelector('[title^="Attach"]');
   if(clip) clip.style.display=(el.dataset.mpvF==="key_theme"||el.dataset.mpvAtt||el.dataset.att)?"":"none";
+  wTblShow();
 }
 /* the box grows, the panel scrolls, the window changes: the bar follows */
 document.addEventListener("scroll",()=>{ if(WBAR_FOR) wBarShow(WBAR_FOR); },true);
 window.addEventListener("resize",()=>{ if(WBAR_FOR) wBarShow(WBAR_FOR); });
 function wBarHide(){
   const b=document.getElementById("mp-bar"); if(b) b.classList.remove("open");
-  if(typeof wLinkOpen==="function"&&wLinkOpen()) setTimeout(()=>{ const a=document.activeElement; if(wLinkOpen()&&!(a&&a.closest&&a.closest("#mp-link"))) wLinkClose(); },0);   /* V118.96 — after focus has settled */
   if(WBAR_FOR&&WBAR_FOR.classList){ WBAR_FOR.classList.remove("w-dock"); WBAR_FOR.style.paddingBottom=""; }
   WBAR_FOR=null;
+  wTblShow();
 }
 /* ══ V113.7 — THE BAR GOES WHEN THE CARET GOES ═══════════════════════
    Chirag, 8 Oct: "even after you stop writing and are off the text
@@ -28008,30 +28014,9 @@ function wBarCheck(){
   if(!document.body.contains(WBAR_FOR)){ wBarHide(); return; }   /* redrawn away */
   const a=document.activeElement;
   if(a===WBAR_FOR||(WBAR_FOR.contains&&WBAR_FOR.contains(a))) return;
-  if(a&&a.closest&&a.closest("#mp-bar,#mp-link")) return;        /* pressing B or I, or typing the link */
+  if(a&&a.closest&&a.closest("#mp-bar")) return;                 /* pressing B or I */
   wBarHide();
 }
-/* ══ V118.96 — THE LINK BOX GOES THE SAME WAY ════════════════════════
-   The team, 23 Oct: "this box once it appears doesn't go away till you
-   refresh the whole tool." It only ever closed on Add, Enter or Escape;
-   a click anywhere else, a redraw, or the bar hiding left it parked on
-   the screen. The same one rule as the bar now: whenever focus or a
-   press lands outside the link box and outside its writing box, or the
-   writing box is gone, the link box goes. And it has a ✕. */
-function wLinkOpen(){ const el=document.getElementById("mp-link"); return !!(el&&el.classList.contains("open")); }
-function wLinkCheck(ev){
-  if(!wLinkOpen()) return;
-  const t=ev&&ev.target;
-  if(t&&t.closest&&t.closest("#mp-link,#mp-bar")) return;
-  if(WLINK_BOX&&!document.body.contains(WLINK_BOX)){ wLinkClose(); return; }
-  if(ev&&ev.type==="mousedown"){ wLinkClose(); return; }
-  const a=document.activeElement;
-  if(a&&a.closest&&a.closest("#mp-link,#mp-bar")) return;
-  if(WLINK_BOX&&(a===WLINK_BOX||(WLINK_BOX.contains&&WLINK_BOX.contains(a)))) return;
-  wLinkClose();
-}
-document.addEventListener("mousedown",wLinkCheck,true);
-document.addEventListener("focusin",wLinkCheck,true);
 document.addEventListener("focusin",wBarCheck,true);
 document.addEventListener("focusout",()=>setTimeout(wBarCheck,0),true);
 /* A redraw does not move focus, so focus alone cannot catch a box that
@@ -28360,6 +28345,100 @@ document.addEventListener("keydown",e=>{
   e.preventDefault(); e.stopPropagation();
   if(!WBAR_FOR) WBAR_FOR=t0;
   wLink(null);
+},true);
+
+/* ══ V3.46 · TABLES, IN EVERY BOX IN EVERY TOOL ══════════════════════
+   Chirag, 10 Dec: "I want all text boxes across the CC suite always to
+   behave the same … only if I ask specifically to change only at one
+   place should the drift happen."
+
+   So tables live HERE, in the shared bar, not in one tool's box. Any
+   rich box that gets the black bar also keeps a table pasted from
+   Notion, a sheet or a page, and gets + Row / + Column / Remove row /
+   Remove column beside the black bar while the caret is in it.
+   A box opts out ONLY by a listed exception (cc-suite/exceptions.json)
+   which sets data-wx-off="tables" on it. */
+function wTblOff(el){ return !el||wBarNone(el)||/(^|\s)tables(\s|$)/.test((el.dataset&&el.dataset.wxOff)||""); }
+let WTBL_CELL=null;
+function wTblEl(){
+  let el=document.getElementById("ccw-tbar"); if(el) return el;
+  el=document.createElement("div"); el.id="ccw-tbar"; el.className="ccw-tbar"; el.setAttribute("data-gate","ccw-tbar");
+  el.innerHTML='<span class="tb" data-t="row">+ Row</span><span class="tb" data-t="col">+ Column</span>'
+             +'<span class="tb r" data-t="delrow">Remove row</span><span class="tb r" data-t="delcol">Remove column</span>';
+  el.addEventListener("mousedown",e=>{
+    const b=e.target.closest&&e.target.closest("[data-t]");
+    e.preventDefault();                      /* the caret stays in the box */
+    if(b) wTblDo(b.dataset.t);
+  });
+  document.body.appendChild(el); return el;
+}
+function wTblOf(box){
+  const c=WTBL_CELL; if(c&&box.contains(c)) return c.closest("table");
+  const all=box.querySelectorAll("table"); return all.length?all[all.length-1]:null;
+}
+function wTblDo(what){
+  const box=WBAR_FOR; if(!box||wTblOff(box)) return;
+  const t=wTblOf(box); if(!t) return;
+  const rs=[...t.querySelectorAll("tr")]; if(!rs.length) return;
+  const c=(WTBL_CELL&&t.contains(WTBL_CELL))?WTBL_CELL:null;
+  if(what==="row"){
+    const last=rs[rs.length-1], tr=document.createElement("tr");
+    [...last.children].forEach(()=>{ const td=document.createElement("td"); td.innerHTML="<br>"; tr.appendChild(td); });
+    (last.parentNode&&last.parentNode.tagName==="THEAD"?(t.querySelector("tbody")||t):last.parentNode).appendChild(tr);
+  } else if(what==="col"){
+    rs.forEach((tr,i)=>{ const head=(tr.parentNode&&tr.parentNode.tagName==="THEAD")||(i===0&&tr.querySelector("th"));
+      const x=document.createElement(head?"th":"td"); x.innerHTML="<br>"; tr.appendChild(x); });
+  } else if(what==="delrow"){
+    const tr=c?c.closest("tr"):rs[rs.length-1];
+    if(rs.length<=1) t.remove(); else if(tr) tr.remove();
+    WTBL_CELL=null;
+  } else if(what==="delcol"){
+    const w=Math.max(0,...rs.map(r=>r.children.length));
+    const i=c?[...c.parentNode.children].indexOf(c):w-1;
+    if(w<=1) t.remove(); else rs.forEach(r=>{ if(r.children[i]) r.children[i].remove(); });
+    WTBL_CELL=null;
+  }
+  try{ box.dispatchEvent(new Event("input",{bubbles:true})); }catch(e){}
+  wTblShow();
+}
+/* Beside the black bar when the box has room for both; under the box when not. */
+function wTblShow(){
+  const box=WBAR_FOR;
+  const on=box&&document.body.contains(box)&&!wTblOff(box)&&box.querySelector&&box.querySelector("table");
+  if(!on){ const el=document.getElementById("ccw-tbar"); if(el) el.classList.remove("open"); return; }
+  const t=wTblEl(); t.classList.add("open");
+  const r=box.getBoundingClientRect();
+  const bar=document.getElementById("mp-bar");
+  const br=(bar&&bar.classList.contains("open"))?bar.getBoundingClientRect():null;
+  const tw=t.offsetWidth||400, th=t.offsetHeight||26;
+  let left, top;
+  if(br&&br.right+8+tw<=r.right-8){ left=br.right+8; top=br.top+(br.height-th)/2; }
+  else { left=r.left; top=(br&&br.top>=r.bottom-2?br.bottom:r.bottom)+6; }
+  t.style.left=Math.round(Math.max(8,left)+window.scrollX)+"px";
+  t.style.top =Math.round(Math.max(8,top)+window.scrollY)+"px";
+}
+/* the table the caret was last in, so + Row and Remove act on that one */
+document.addEventListener("selectionchange",()=>{
+  if(!WBAR_FOR) return;
+  try{
+    const s=getSelection(), n=s&&s.anchorNode, el=n&&(n.nodeType===1?n:n.parentElement);
+    const c=el&&el.closest&&el.closest("td,th");
+    if(c&&WBAR_FOR.contains(c)) WTBL_CELL=c;
+  }catch(e){}
+});
+/* A pasted table is kept, cleaned by the same allow-list as everything
+   else. Capture, so no tool's own paste flattens it first. */
+document.addEventListener("paste",e=>{
+  const t0=e.target;
+  const el=(t0&&t0.closest)?t0.closest('[contenteditable="true"]'):null;
+  if(!el||!el.isContentEditable||wTblOff(el)) return;
+  const dt=e.clipboardData; if(!dt||(dt.files&&dt.files.length)) return;
+  const h=String(dt.getData("text/html")||"");
+  if(!/<table[\s>]/i.test(h)) return;
+  e.preventDefault(); e.stopPropagation();
+  try{ document.execCommand("insertHTML",false,wClean(h)); }catch(err){}
+  try{ el.dispatchEvent(new Event("input",{bubbles:true})); }catch(err){}
+  wTblShow();
 },true);
 
 /* The bar's buttons are inline handlers on an element in document.body,
@@ -66726,6 +66805,359 @@ async function oc72Set(ids){
 .oc70 .oc72-un,.oc70 .oc70-ns,.oc70 .oc72-st,.oc70 .oc70-team{justify-self:start;width:auto;max-width:100%}
 .oc72-new{align-items:center}
 </style>
+
+<style id="bf6-74">
+/* V120.74 — Strategy › Files box: "＋ Add" sits in the section title row, not on a row of its own; the Category column takes the room its tags need (Chirag, 9 Dec: "Why this container is off?") */
+.bf-s6 .bfs-hd{display:none!important}
+@media(min-width:769px){#bf-s6card .bf-row.bf2{grid-template-columns:30px minmax(0,1fr) 64px 310px 80px 100px 64px 56px 24px}}
+#bf-s6card .bf-hd2{padding-top:0}
+.bf6-add{margin-right:14px}
+</style>
+<script id="bf6-74-js">
+/* V120.74 Cappadocia · the Add button of the Strategy page's Files box moves up beside "Open all files" */
+(function(){
+  const put=()=>{ try{
+    const h=document.getElementById("bd-s6"); if(!h) return;
+    const may=typeof bfMay==="function"&&bfMay(), had=h.querySelector(".bf6-add");
+    if(!may){ if(had) had.remove(); return; }
+    if(had) return;
+    const lk=h.querySelector(".mk-lk"), html=`<span class="mk-lk bf6-add" onclick="bfAddMenu(event)"><i class="ti ti-plus"></i> Add</span>`;
+    if(lk) lk.insertAdjacentHTML("beforebegin",html); else h.insertAdjacentHTML("beforeend",html);
+  }catch(e){} };
+  const bp=bfPaintStrategy; bfPaintStrategy=function(){ const r=bp.apply(this,arguments); put(); setTimeout(put,0); return r; };
+})();
+</script>
+
+<style id="tf-75">
+/* V120.75 — file tiles and replies use the suite's icons (Chirag, 9 Dec, mockup "01 - File tile icons", approved with one change):
+   Review/Open = eye · Download = the Export button's download icon · Reply (to a file or a message) = the ↵ arrow everywhere */
+.tf-ov>i{font-size:0!important;line-height:1}
+.tf-ov>i::before{font-family:"tabler-icons"!important;font-size:17px;font-style:normal;font-weight:normal;-webkit-font-smoothing:antialiased}
+.tf-ov>i[title="Review"]::before,.tf-ov>i[title="Open"]::before{content:"\ea9a"}
+.tf-ov>i[title="Download"]::before{content:"\ea96"}
+.tf-ov>i[title="Reply to this file"]::before{content:"\ea7c"}
+.tfw-b .ti-corner-up-left::before,.rep .ti-corner-up-left::before,[title^="Reply to this"] .ti-corner-up-left::before{content:"\ea7c"}
+</style>
+
+<style id="du-76">
+/* V120.76 — Dashboard › Overview › Daily updates (Chirag, 9 Dec, mockup "01 - Dashboard Daily updates", approved: A = Admins and above) */
+.du76-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid #ECEBE7;border-bottom:1px solid #ECEBE7}
+.du76-t{padding:12px 20px;border-right:1px solid #ECEBE7;min-width:0}.du76-t:last-child{border-right:0}
+.du76-t .k{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--subtle,#A8A49B);font-weight:700}
+.du76-t .v{font-size:24px;font-weight:800;line-height:1.2;margin-top:2px}.du76-t .s{color:var(--muted,#6B675F);font-size:12px}
+.du76-gh{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--subtle,#A8A49B);font-weight:700;padding:12px 20px 4px}
+.du76-none{color:var(--subtle,#A8A49B);font-size:12.5px;padding:2px 20px 6px}
+.du76-nav{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:650}
+.du76-nav span{border:1px solid var(--div,#E4E1DB);border-radius:7px;padding:2px 8px;cursor:pointer;color:var(--muted,#6B675F);background:#fff}
+.du76-nav span.off{opacity:.35;cursor:default}
+.du76-pl{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:700;justify-self:start}
+.du76-pl.g{background:#E6F2E8;color:#1E6B2E}.du76-pl.a{background:#FDF1E3;color:#B35C00}.du76-pl.b{background:#EEF3FB;color:#2B5FB0}
+@media(max-width:768px){.du76-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.du76-t:nth-child(2){border-right:0}}
+</style>
+<script id="du-76-js">
+/* V120.76 Cappadocia — Daily updates on the Dashboard Overview. Chirag, 9 Dec 2026: "a new section called
+   Daily Updates with the key updates from yesterday — meetings that happened, payments that came through,
+   contracts signed, deliveries done and across how many brands". Admins and above. Data from
+   daily_updates() (SQL 195), which never returns an amount. Monday's "Yesterday" is Saturday + Sunday. */
+(function(){
+  const E=escHtml, A=s=>escAttr(String(s||""));
+  const may=()=>{ try{ return acxHlMay(); }catch(e){ return false; } };
+  const FIN="https://communicationcraftshq.github.io/BrandCalendar/portfolio/#finance";
+  const CLI="https://communicationcraftshq.github.io/BrandCalendar/portfolio/#clients";
+  const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  const DU={back:0,data:null,ok:false,err:"",key:""};
+  window.DU76=DU;
+  /* the day (or weekend) the section looks at: back=0 is "yesterday" */
+  function span(){
+    const t=new Date(); t.setHours(12,0,0,0);
+    let to=new Date(t); to.setDate(to.getDate()-1);
+    if(DU.back===0&&t.getDay()===1){ const from=new Date(t); from.setDate(from.getDate()-2); return {from,to,label:"Weekend · "+from.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})+" – "+to.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})}; }
+    to.setDate(to.getDate()-DU.back);
+    const lbl=(DU.back===0?"Yesterday · ":"")+to.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
+    return {from:to,to,label:lbl};
+  }
+  try{ if(!RVD_SECS.some(s=>s[0]==="du")) RVD_SECS.push(["du","Daily updates"]); }catch(e){}
+  /* a new section: full width, straight after Deliveries, until the person moves it */
+  const n0=rvdNorm;
+  rvdNorm=function(p){
+    const r=n0.apply(this,arguments), had=p&&Array.isArray(p.sections)&&p.sections.some(s=>s&&s.k==="du");
+    if(!had){ const S=r.sections, i=S.findIndex(s=>s.k==="du"); if(i>-1){ const it=S.splice(i,1)[0]; it.on=true; it.w=6; const d=S.findIndex(s=>s.k==="dl"); S.splice(d>-1?d+1:S.length,0,it); } }
+    return r;
+  };
+  try{ if(RVD.loaded&&RVD.p) RVD.p=rvdNorm(RVD.p); }catch(e){}
+  const sh=rvdShown;
+  rvdShown=function(){ return sh.apply(this,arguments).filter(s=>s.k!=="du"||may()); };
+  const ico=w=>{ let o=""; const n=w/2; for(let k=0;k<3;k++){ const x=0.6+k*7.4, part=Math.max(0,Math.min(1,n-k));
+      o+=`<rect x="${x}" y="0.6" width="5.6" height="12.8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.2"/>`;
+      if(part>0) o+=`<rect x="${x}" y="0.6" width="${(5.6*part).toFixed(1)}" height="12.8" rx="${part<1?0.6:1.6}" fill="currentColor"/>`; }
+    return `<svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true">${o}</svg>`; };
+  const TT={6:"Full width",4:"Two thirds",3:"Half",2:"One third"};
+  const c0=rvdCustHtml;
+  rvdCustHtml=function(){
+    let h=String(c0.apply(this,arguments));
+    if(!may()||h.indexOf('data-k="du"')>-1) return h;
+    const s=RVD.p.sections.find(x=>x.k==="du"); if(!s) return h;
+    const w=[6,4,3,2].indexOf(+s.w)>-1?+s.w:6;
+    const row=`<div class="brow sr${s.on?"":" off"}" draggable="true" data-k="du" onclick="rvdToggle('du')"><span class="sv-grip" title="Drag to change the order"><i class="ti ti-grip-vertical"></i></span><span class="brk-bx${s.on?" on":""}">${s.on?"✓":""}</span><span class="bnm">Daily updates</span><span class="rvw-wd">${[6,4,3,2].map(x=>`<span class="${x===w?"on":""}" title="${TT[x]}" onclick="event.stopPropagation();rvdSetW('du',${x})">${ico(x)}</span>`).join("")}</span></div>`;
+    const S=RVD.p.sections, i=S.findIndex(x=>x.k==="du");
+    for(let j=i+1;j<S.length;j++){ const at=h.indexOf(`data-k="${S[j].k}"`); if(at>-1){ const st=h.lastIndexOf("<div",at); return h.slice(0,st)+row+h.slice(st); } }
+    return h+row;
+  };
+  async function duLoad(){
+    if(!may()) return;
+    const sp=span(), key=ymd(sp.from)+"|"+ymd(sp.to);
+    try{
+      const r=await sb.rpc("daily_updates",{p_from:ymd(sp.from),p_to:ymd(sp.to)});
+      if(r.error){ DU.ok=false; DU.err=r.error.message; DU.data=null; }
+      else { DU.ok=true; DU.err=""; DU.data=r.data||{}; DU.key=key; }
+    }catch(e){ DU.ok=false; DU.err=String(e&&e.message||e); }
+  }
+  window.du76Step=async function(d){ const nb=Math.max(0,Math.min(30,DU.back+d)); if(nb===DU.back) return; DU.back=nb; DU.ok=false; DU.data=null; try{ if(view==="review") rvdPaint(); }catch(e){} await duLoad(); try{ if(view==="review") rvdPaint(); }catch(e){} };
+  const l0=rvdLoad; let at=0;
+  rvdLoad=async function(force){ const r=await l0.apply(this,arguments); try{ if(!force&&Date.now()-at<120000&&DU.ok) return r; at=Date.now(); await duLoad(); if(view==="review") rvdPaint(); }catch(e){} return r; };
+  const bn=id=>E((brands[id]||{}).name||"A brand");
+  const nB=xs=>new Set(xs.map(x=>x.brand_id).filter(Boolean)).size;
+  const plural=(n,w)=>n+" "+w+(n===1?"":"s");
+  function duHtml(){
+    const sp=span(), D=DU.data||{};
+    const nav=`<span class="du76-nav"><span onclick="du76Step(1)" title="The day before">‹</span><span class="${DU.back?"":"off"}" onclick="du76Step(-1)" title="The day after">›</span></span>`;
+    const head=`<div class="rvd-h"><b>Daily updates</b><span class="rvd-n">${E(sp.label)}</span><span class="sp"></span>${nav}</div>`;
+    if(!DU.ok) return head+`<div class="rvd-e">${DU.err?(/function|does not exist|schema cache/i.test(DU.err)?"Needs the database update of 9 Dec (file 195).":"Could not load — "+E(DU.err)):"Loading…"}</div>`;
+    const mt=D.meetings||[], py=D.payments||[], ct=D.contracts||[], dv=D.deliveries||[];
+    const dN=dv.reduce((s,x)=>s+(+x.n||0),0), nNew=ct.filter(c=>!c.renewal).length;
+    const tile=(k,v,s)=>`<div class="du76-t"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+    let h=head+`<div class="du76-tiles">`
+      +tile("Meetings held",mt.length,mt.length?"across "+plural(nB(mt),"brand"):"none")
+      +tile("Payments received",py.length,py.length?"from "+plural(nB(py),"brand"):"none")
+      +tile("Contracts signed",ct.length,ct.length?plural(nNew,"new")+" · "+plural(ct.length-nNew,"renewal"):"none")
+      +tile("Deliveries",dN,dN?"across "+plural(dv.length,"brand"):"none")+`</div>`;
+    const C="minmax(140px,.8fr) minmax(0,1.6fr) 150px 12px";
+    const row=(cells,go,href)=>href?`<a class="rvx-t go" style="grid-template-columns:${C};text-decoration:none;color:inherit" href="${href}" target="_blank" rel="noopener">${cells.join("")}</a>`
+      :`<div class="rvx-t go" style="grid-template-columns:${C}" onclick="${go}">${cells.join("")}</div>`;
+    const grp=(t,n,body)=>`<div class="du76-gh">${t} · ${n}</div>`+(n?body:`<div class="du76-none">None.</div>`);
+    h+=grp("Meetings held",mt.length,mt.map(m=>row([`<span class="b">${bn(m.brand_id)}</span>`,`<span class="x">${E(m.topic||"Meeting")}</span>`,`<span class="m">${E([m.time,m.where?String(m.where).charAt(0).toUpperCase()+String(m.where).slice(1):""].filter(Boolean).join(" · "))}</span>`,'<span class="m">›</span>'],
+      `pickBrand('${A(m.brand_id)}');ML.want='${A(m.id)}';setView('meets')`)).join(""));
+    h+=grp("Payments received",py.length,py.map(p=>row([`<span class="b">${bn(p.brand_id)}</span>`,`<span class="x">${E([p.service,p.invoice_no?"Invoice "+p.invoice_no:p.label].filter(Boolean).join(" · "))}</span>`,`<span class="du76-pl ${p.state==="Received"?"g":"a"}">${E(p.state)}</span>`,'<span class="m">›</span>'],"",FIN)).join(""));
+    h+=grp("Contracts signed",ct.length,ct.map(c=>row([`<span class="b">${bn(c.brand_id)}</span>`,`<span class="x">${E([c.name||c.type||"Contract",c.signed_by?"signed by "+c.signed_by:""].filter(Boolean).join(" · "))}</span>`,`<span class="du76-pl b">${c.renewal?"Renewal":"New"}</span>`,'<span class="m">›</span>'],"",CLI)).join(""));
+    const cap=8, open=!!RVD.more.du, dl=open?dv:dv.slice(0,cap);
+    h+=grp("Deliveries",dN?dN+" across "+plural(dv.length,"brand"):0,dl.map(d=>row([`<span class="b">${bn(d.brand_id)}</span>`,`<span class="x">${plural(+d.n,"delivery").replace("deliverys","deliveries")} · ${E((d.tasks||[]).filter(Boolean).join(", "))}</span>`,`<span class="m">${+d.approved||0} approved</span>`,'<span class="m">›</span>'],
+      `pickBrand('${A(d.brand_id)}');setView('branding')`)).join("")+(dv.length>cap?`<div class="rvx-t go" style="grid-template-columns:1fr" onclick="rvdMore('du')"><span style="color:var(--acc,#D62828);font-weight:700">${open?"Show less":"See all "+dv.length+" brands"}</span></div>`:""));
+    return `<div class="du76">${h}</div>`;
+  }
+  const s0=rvdSec;
+  rvdSec=function(k){ try{ if(k==="du") return duHtml(); }catch(e){} return s0.apply(this,arguments); };
+  try{ if(view==="review"&&may()){ duLoad().then(()=>rvdPaint()); } }catch(e){}
+})();
+</script>
+
+<style>
+/* V120.78 Cappadocia · deliverables are added and edited on the Scope of work
+   (mockup "01 - Calendar deliverables edit", approved 10 Dec 2026) */
+.dlv-ed{margin-left:auto;display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--div);border-radius:8px;padding:5px 11px;font:inherit;font-size:12.5px;font-weight:700;color:var(--acc,#C8352B);cursor:pointer;white-space:nowrap}
+.dlv-ed:hover{border-color:var(--acc,#C8352B)}
+.dlv-none{font-size:13px;color:var(--subtle,#A9A59D)}
+.dlv-none button{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--acc,#C8352B);cursor:pointer}
+.eng-svc.dlv-on{grid-template-columns:1fr}
+.dlv{background:#fff;border:1px solid var(--div);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.dlv-h{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#77756F);margin:0 0 7px}
+.dlv-n{display:flex;gap:12px;flex-wrap:wrap}
+.dlv-n label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#444}
+.dlv-n input{width:110px;height:36px;border:1px solid var(--div);border-radius:8px;padding:0 10px;font:inherit;font-size:14px;font-weight:600;background:#fff}
+.dlv-t{display:grid;grid-template-columns:170px minmax(0,1fr);gap:10px 14px;align-items:center}
+.dlv-t b{font-size:13px}
+.dlv-seg{display:inline-flex;border:1px solid var(--div);border-radius:8px;overflow:hidden;vertical-align:middle}
+.dlv-seg button{border:0;border-left:1px solid var(--div);background:#fff;padding:6px 12px;font:inherit;font-size:12.5px;font-weight:600;color:#555;cursor:pointer}
+.dlv-seg button:first-child{border-left:0}
+.dlv-seg button.on{background:var(--ink,#141414);color:#fff}
+.dlv-cad{display:inline-flex;gap:6px;margin-left:10px;vertical-align:middle}
+.dlv-cad button,.dlv-chip{border:1px solid var(--div);background:#fff;border-radius:999px;padding:4px 11px;font:inherit;font-size:12px;font-weight:600;color:#444;cursor:pointer}
+.dlv-cad button.on,.dlv-chip.on{background:#E8F3EA;border-color:#BFDCC5;color:#1E6B2E}
+.dlv-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.dlv-lab{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid var(--div);border-radius:8px;padding:6px 8px;min-height:38px}
+.dlv-lab span{display:inline-flex;align-items:center;gap:6px;background:#F1EFEA;border-radius:6px;padding:3px 8px;font-size:12.5px;font-weight:600}
+.dlv-lab span i{cursor:pointer;color:#888;font-style:normal}
+.dlv-lab input,.dlv-chips input{border:0;outline:0;font:inherit;font-size:12.5px;min-width:120px;flex:1;background:none}
+.dlv-f{display:flex;align-items:center;gap:12px;border-top:1px solid var(--div);padding-top:12px}
+.dlv-f .note{flex:1;font-size:12px;color:var(--muted,#77756F)}
+.dlv-f .cancel{border:0;background:none;font:inherit;font-size:13px;font-weight:700;color:#555;cursor:pointer}
+.dlv-f .save{border:0;background:var(--acc,#C8352B);color:#fff;font:inherit;font-size:13px;font-weight:700;border-radius:9px;padding:9px 16px;cursor:pointer}
+.dlv-f .save[disabled]{opacity:.5;cursor:default}
+</style>
+<script>
+/* ══ V120.78 CAPPADOCIA · DELIVERABLES ON THE SCOPE OF WORK ══════════
+   Chirag, 10 Dec 2026: "i need a functionality for the AM, Admin and
+   above to have the functionality to add deliverbales which curently can
+   only be added in cient centre ... those can be added or edtied at
+   either of the places." And: "this and the client centre options in
+   content and functionality should always remain the same."
+
+   This lifts the V109.2 rule that the Calendar never writes the
+   contract, for the deliverables ONLY: one save route in the database
+   (deliverables_save) writes those columns and nothing else, so no
+   price, date or plan can change from here, and nothing here shows an
+   amount (money-stays-in-the-portfolio).
+
+   THE LIST BELOW IS A COPY of cc-suite/ui/deliverables.js, which the
+   Client Centre imports. cc-suite/deploy.js refuses to deploy either
+   tool when the two blocks differ. Change the list there first. */
+/* CC-DELIVERABLES:BEGIN */
+const CC_DELIVERABLES = {
+  "counts": { "kind": "social", "heading": "Committed each month", "fields": [
+    ["posts_per_month", "Posts"], ["stories_per_month", "Stories"], ["reels_per_month", "Reels"]] },
+  "switches": { "kind": "social", "fields": [
+    ["production_included", "Production"], ["setup_included", "One-time setup"],
+    ["influencer_included", "Influencer marketing"]] },
+  "tri": [["yes", "In", "Included"], ["no", "Out", "Not included"], ["na", "n/a", "Does not apply to this service"]],
+  "cadence": { "field": "production_every_n_months", "options": [
+    [1, "Every month", "Production in every month of the contract"],
+    [2, "Alternate months", "Production every second month, starting from the month the line starts"]] },
+  "platforms": { "kind": "ads", "field": "ad_platforms", "label": "Running on",
+    "options": ["Google", "Meta", "LinkedIn", "Amazon"] },
+  "paidBy": { "kind": "ads", "field": "ad_spend_paid_by", "label": "Ad spend is paid", "options": [
+    ["client_card", "On the client's own card"], ["ours_reimbursed", "On our card, reimbursed"],
+    ["both", "Both, depending on the platform"]] },
+  "lists": [["covers", "What's covered"], ["not_included", "Not ours"]]
+};
+/* CC-DELIVERABLES:END */
+(function(){
+  const D=CC_DELIVERABLES;
+  const E=s=>escHtml(String(s==null?"":s)), A=s=>escAttr(String(s==null?"":s));
+  window.DLV={key:null,line:null,row:null,busy:false};
+  /* the contract shown may be the parent brand's (V118.161); the right to
+     edit follows the brand the contract belongs to */
+  const brandOfScope=()=>(ENG&&ENG.fromBrand)||activeBrand;
+  function may(){
+    try{
+      if(!ME) return false;
+      if(ME.role==="admin") return true;
+      const b=brandOfScope();
+      if(typeof isBrandAM==="function"&&isBrandAM(b)) return true;
+      return ((typeof TEAM_AM!=="undefined"&&TEAM_AM[b])||[]).indexOf(ME.id)>-1;
+    }catch(e){ return false; }
+  }
+  const keyOf=l=>(l.contractId||"")+"|"+(l.serviceId||"");
+  const fieldsFor=kind=>{
+    const f=[];
+    if(kind===D.counts.kind) D.counts.fields.forEach(([k])=>f.push(k));
+    if(kind===D.switches.kind){ D.switches.fields.forEach(([k])=>f.push(k)); f.push(D.cadence.field); }
+    if(kind===D.platforms.kind){ f.push(D.platforms.field); f.push(D.paidBy.field); }
+    D.lists.forEach(([k])=>f.push(k));
+    return f;
+  };
+  function redraw(){
+    const m=document.getElementById("main"), st=m?m.scrollTop:0, wy=window.scrollY;
+    render();
+    const m2=document.getElementById("main"); if(m2) m2.scrollTop=st; window.scrollTo(0,wy);
+  }
+  window.dlvOpen=async function(e,cid,sid){
+    if(e) e.stopPropagation();
+    if(!may()){ toast("Only the brand's account manager, Admin or Super admin can change deliverables","err"); return; }
+    const l=(ENG.lines||[]).find(x=>x.contractId===cid&&x.serviceId===sid); if(!l) return;
+    const cols=["service_contract_id","service_id"].concat(fieldsFor(l.kind)).join(",");
+    const r=await sb.from("contract_services").select(cols).eq("service_contract_id",cid).eq("service_id",sid).limit(1);
+    if(r.error||!(r.data||[]).length){ toast("The service could not be read — "+(r.error?r.error.message:"not found"),"err"); return; }
+    const row=Object.assign({},r.data[0]);
+    D.lists.forEach(([k])=>{ row[k]=Array.isArray(row[k])?row[k].slice():[]; });
+    if(l.kind===D.platforms.kind) row[D.platforms.field]=Array.isArray(row[D.platforms.field])?row[D.platforms.field].slice():[];
+    DLV.key=keyOf(l); DLV.line=l; DLV.row=row; DLV.busy=false;
+    redraw();
+  };
+  window.dlvCancel=function(e){ if(e) e.stopPropagation(); DLV.key=null; DLV.row=null; redraw(); };
+  window.dlvSet=function(k,v,again){ if(!DLV.row) return; DLV.row[k]=v; if(again) redraw(); };
+  window.dlvTri=function(k,t){ dlvSet(k,t==="yes"?true:t==="no"?false:null,true); };
+  window.dlvPlat=function(i){ const on=DLV.row[D.platforms.field]||[], all=D.platforms.options.concat(on.filter(x=>D.platforms.options.indexOf(x)<0)); dlvToggle(D.platforms.field,all[i]); };
+  window.dlvToggle=function(k,v){ const a=DLV.row[k]||[]; DLV.row[k]=a.indexOf(v)>-1?a.filter(x=>x!==v):a.concat([v]); redraw(); };
+  window.dlvAdd=function(k,el){
+    const t=String(el.value||"").trim(); el.value="";
+    if(!t) return; const a=DLV.row[k]||[];
+    if(a.some(x=>String(x).toLowerCase()===t.toLowerCase())) return;
+    DLV.row[k]=a.concat([t]); redraw();
+    setTimeout(()=>{ const n=document.querySelector(`[data-dlv-add="${k}"]`); if(n) n.focus(); },0);
+  };
+  window.dlvKey=function(ev,k,el){ if(ev.key==="Enter"){ ev.preventDefault(); dlvAdd(k,el); } };
+  window.dlvDrop=function(k,i){ DLV.row[k]=(DLV.row[k]||[]).filter((x,j)=>j!==i); redraw(); };
+  window.dlvSave=async function(e){
+    if(e) e.stopPropagation();
+    if(!DLV.row||DLV.busy) return;
+    /* a label typed and not yet added with Enter still counts */
+    document.querySelectorAll("[data-dlv-add]").forEach(n=>{ const t=String(n.value||"").trim(); const k=n.getAttribute("data-dlv-add");
+      if(t&&!(DLV.row[k]||[]).some(x=>String(x).toLowerCase()===t.toLowerCase())) DLV.row[k]=(DLV.row[k]||[]).concat([t]); });
+    const l=DLV.line, p={};
+    fieldsFor(l.kind).forEach(k=>{ let v=DLV.row[k];
+      if(D.counts.fields.some(([c])=>c===k)) v=(v===""||v==null)?null:String(Math.max(0,parseInt(v,10)||0));
+      p[k]=v===undefined?null:v; });
+    if(p[D.cadence.field]==null&&p.production_included===true) p[D.cadence.field]=1;
+    DLV.busy=true; redraw();
+    const r=await sb.rpc("deliverables_save",{p_contract:l.contractId,p_service:l.serviceId,p});
+    DLV.busy=false;
+    if(r.error){ toast("Could not save — "+r.error.message,"err"); redraw(); return; }
+    DLV.key=null; DLV.row=null;
+    toast("Deliverables saved. The Client Centre shows the same.");
+    try{ await loadEngagement(activeBrand); }catch(err){}
+    redraw();
+  };
+  function tri(k,v){
+    const cur=v===true?"yes":v===false?"no":"na";
+    return `<span class="dlv-seg">${D.tri.map(([t,s,full])=>`<button type="button" title="${A(full)}" class="${cur===t?"on":""}" onclick="event.stopPropagation();dlvTri('${A(k)}','${t}')">${E(s)}</button>`).join("")}</span>`;
+  }
+  function labels(k){
+    const a=DLV.row[k]||[];
+    return `<div class="dlv-lab">${a.map((x,i)=>`<span>${E(x)}<i onclick="event.stopPropagation();dlvDrop('${A(k)}',${i})">✕</i></span>`).join("")}
+      <input data-dlv-add="${A(k)}" placeholder="add a label" onkeydown="dlvKey(event,'${A(k)}',this)" onblur="if(this.value.trim())dlvAdd('${A(k)}',this)"></div>`;
+  }
+  function editor(l){
+    const R=DLV.row; let h="";
+    if(l.kind===D.counts.kind){
+      h+=`<div><div class="dlv-h">${E(D.counts.heading)}</div><div class="dlv-n">${D.counts.fields.map(([k,lab])=>
+        `<label>${E(lab)}<input type="number" min="0" value="${A(R[k]==null?"":R[k])}" oninput="dlvSet('${A(k)}',this.value)"></label>`).join("")}</div></div>`;
+    }
+    if(l.kind===D.switches.kind){
+      h+=`<div class="dlv-t">${D.switches.fields.map(([k,lab])=>{
+        let extra="";
+        if(k==="production_included"&&R[k]===true){
+          const n=Number(R[D.cadence.field])===2?2:1;
+          extra=`<span class="dlv-cad">${D.cadence.options.map(([v,s,full])=>`<button type="button" title="${A(full)}" class="${n===v?"on":""}" onclick="event.stopPropagation();dlvSet('${A(D.cadence.field)}',${v},true)">${E(s)}</button>`).join("")}</span>`;
+        }
+        return `<b>${E(lab)}</b><span>${tri(k,R[k])}${extra}</span>`; }).join("")}</div>`;
+    }
+    if(l.kind===D.platforms.kind){
+      const on=R[D.platforms.field]||[], extra=on.filter(x=>D.platforms.options.indexOf(x)<0);
+      h+=`<div><div class="dlv-h">${E(D.platforms.label)}</div><div class="dlv-chips">${D.platforms.options.concat(extra).map((x,idx)=>
+        `<button type="button" class="dlv-chip${on.indexOf(x)>-1?" on":""}" onclick="event.stopPropagation();dlvPlat(${idx})">${on.indexOf(x)>-1?"✓ ":""}${E(x)}</button>`).join("")}
+        <input data-dlv-add="${A(D.platforms.field)}" placeholder="＋ another" onkeydown="dlvKey(event,'${A(D.platforms.field)}',this)" onblur="if(this.value.trim())dlvAdd('${A(D.platforms.field)}',this)"></div></div>`;
+      h+=`<div><div class="dlv-h">${E(D.paidBy.label)}</div><div class="dlv-chips">${D.paidBy.options.map(([v,lab])=>
+        `<button type="button" class="dlv-chip${R[D.paidBy.field]===v?" on":""}" onclick="event.stopPropagation();dlvSet('${A(D.paidBy.field)}','${A(v)}',true)">${E(lab)}</button>`).join("")}</div></div>`;
+    }
+    h+=D.lists.map(([k,lab])=>`<div><div class="dlv-h">${E(lab)}</div>${labels(k)}</div>`).join("");
+    h+=`<div class="dlv-f"><span class="note">Saved to the contract. The Client Centre shows the same.</span>
+      <button type="button" class="cancel" onclick="dlvCancel(event)">Cancel</button>
+      <button type="button" class="save" ${DLV.busy?"disabled":""} onclick="dlvSave(event)">${DLV.busy?"Saving…":"Save"}</button></div>`;
+    return `<div class="eng-r"><div class="dlv" onclick="event.stopPropagation()">${h}</div></div>`;
+  }
+  const baseBlock=engBlock;
+  engBlock=function(l){
+    let h=baseBlock.apply(this,arguments);
+    try{
+      if(typeof mfNarrow==="function"&&mfNarrow()) return h;
+      if(!l||!l.contractId||!l.serviceId||!may()) return h;
+      const call=`dlvOpen(event,'${A(l.contractId)}','${A(l.serviceId)}')`;
+      if(DLV.key===keyOf(l)&&DLV.row){
+        const i=h.indexOf('<div class="eng-r">');
+        if(i<0) return h;
+        return h.slice(0,i).replace('<div class="eng-svc">','<div class="eng-svc dlv-on">')+editor(l)+"\n  </div>";
+      }
+      h=h.replace(/(<span class="eng-nm">[\s\S]*?<\/span>)(<\/div>)/,`$1<button type="button" class="dlv-ed" onclick="${call}"><i class="ti ti-pencil"></i>Edit deliverables</button>$2`);
+      const d=document.createElement("div"); d.innerHTML=h;
+      const r=d.querySelector(".eng-r");
+      if(r&&!r.textContent.trim()){
+        const j=h.indexOf('<div class="eng-r">');
+        if(j>-1) h=h.slice(0,j)+`<div class="eng-r"><div class="dlv-none">No deliverables yet. <button type="button" onclick="${call}">Add deliverables</button></div></div>\n  </div>`;
+      }
+    }catch(e){ console.warn("V120.78 deliverables",e); }
+    return h;
+  };
+})();
+</script>
 
 </body>
 </html>
