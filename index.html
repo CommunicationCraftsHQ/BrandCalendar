@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.83 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.84 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -54,7 +54,7 @@
      byte for byte — they were extracted FROM this file in the first place.
      Loaded ABOVE the block below on purpose, so the calendar's own rules
      still win where they legitimately extend a shared one. -->
-<link rel="stylesheet" href="https://communicationcraftshq.github.io/BrandCalendar/cc-suite.css?v=V70.23"/>
+<link rel="stylesheet" href="https://communicationcraftshq.github.io/BrandCalendar/cc-suite.css?v=V70.24"/>
 <style>
 
 
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.83 Cappadocia";
+const TOOL_VERSION="V120.84 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -67224,6 +67224,16 @@ const CC_DELIVERABLES = {
 .mdb-mi.sd-mkdef{font-weight:600;} .mdb-mi.sd-mkdef i{color:#B8962A;}
 .layout.sd-rail .sd-tgrow{border-bottom:0!important;} .layout.sd-rail .sd-save{display:none!important;}
 .sv-gap{height:12px;}
+/* V120.84 — saved views sit directly under the top row on every page; the default is marked by a pin */
+#sd-views{margin:0 0 14px;} #sd-views:empty{display:none;} #sd-views .sv-gap{display:none;}
+#sd-views .s-lbl{margin-top:0!important;}
+#sd-views .sv-none{font-size:12px;color:var(--subtle,#8A867E);padding:2px 10px 4px;}
+/* a row with a switch ("Month on month") fits its words in the panel */
+.mdb-trow:has(> .sw){gap:6px;padding-right:6px;}
+#sd-views .mdb-trow{padding:8px 10px;border-radius:9px;}
+.bfav-st.sd-pin{color:#C9A227;display:inline-flex;align-items:center;justify-content:center;}
+.mdb-trow.on .bfav-st.sd-pin{color:#F2D26B;}
+.layout.sd-rail #sd-views{display:none!important;}
 </style>
 <script>
 /* V120.81 — Chirag, 10 Dec 2026: "Save the view … should be in the same row as the close the side
@@ -67294,6 +67304,7 @@ const CC_DELIVERABLES = {
     const p=NEWP[view]; if(!p||!SVA[p]) return;
     TOP=p;
     const sm=document.getElementById("sb-months"); if(!sm||sm.querySelector("[data-sv-head]")) return;
+    if(MV.top===p&&MV.view===view&&document.querySelector("#sd-views [data-fav]")&&!sm.__svFresh) { /* already lifted for this page */ }
     try{ svxLoad(); }catch(e){}
     const html=svxHtml(p);                       /* sets TOP through svSaveRow */
     TOP=p;
@@ -67320,13 +67331,13 @@ const CC_DELIVERABLES = {
       if(p==="tasks") return bfavOnId();
       if(p==="promotions") return prfavOnId();
       const now=SVA[p].now(); const x=svMine(p).find(y=>svMatch(y.spec,now)); if(x) return x.id;
-      const sm=document.getElementById("sb-months"), b=sm&&sm.querySelector(".mdb-trow.bfav.on[data-sfav]");
+      const b=document.querySelector(".layout > .sidebar .mdb-trow.bfav.on[data-sfav]");
       return b?"s:"+b.dataset.sfav:null;
     }catch(e){ return null; }
   }
   function nameOf(p,id){
     try{
-      if(String(id).startsWith("s:")){ const sm=document.getElementById("sb-months"); const r=sm&&sm.querySelector(`.mdb-trow[data-sfav="${CSS.escape(String(id).slice(2))}"] .nm`); return r?r.firstChild.textContent:""; }
+      if(String(id).startsWith("s:")){ const r=document.querySelector(`.mdb-trow[data-sfav="${CSS.escape(String(id).slice(2))}"] .nm`); return r?r.firstChild.textContent:""; }
       const all=p==="tasks"?bfavAll():p==="promotions"?prfavAll():svMine(p);
       const x=all.find(y=>String(y.id)===String(id)); return x?x.name:"";
     }catch(e){ return ""; }
@@ -67377,19 +67388,60 @@ const CC_DELIVERABLES = {
   }
 
   /* ── the default: first in the list, marked, and Make default on the rest ── */
-  const rowsOf=sm=>[...sm.querySelectorAll(".mdb-trow.bfav[data-fav],.mdb-trow.bfav[data-sfav]")];
+  const rowsOf=sm=>sm?[...sm.querySelectorAll(".mdb-trow.bfav[data-fav],.mdb-trow.bfav[data-sfav]")]:[];
+  /* V120.84 — Chirag, 10 Dec: one panel layout everywhere. Whatever page draws its saved views,
+     they are lifted out of the page's own panel and put directly under the top row. */
+  function viewsBox(){
+    const row=document.querySelector(".layout > .sidebar .sd-tgrow"); if(!row) return null;
+    let b=document.getElementById("sd-views");
+    if(!b){ b=document.createElement("div"); b.id="sd-views"; }
+    if(b.previousElementSibling!==row) row.after(b);
+    return b;
+  }
+  let MV={top:null,view:null};
+  function moveViews(){
+    const box=viewsBox(); if(!box) return;
+    const sm=document.getElementById("sb-months");
+    const hit=sm&&sm.querySelector(".mdb-trow.bfav[data-fav],.mdb-trow.bfav[data-sfav],.mdb-trow.menu > .mdb-ren");
+    if(hit){
+      const row0=hit.closest(".mdb-trow");
+      let h=row0.previousElementSibling;
+      while(h&&!h.classList.contains("s-lbl")&&h.matches(".mdb-trow.bfav,.mdb-trow.menu")) h=h.previousElementSibling;
+      const items=[]; let n=row0;
+      if(h&&h.classList.contains("s-lbl")){ items.push(h); n=h.nextElementSibling; }
+      while(n&&n.matches(".mdb-trow.bfav,.mdb-trow.menu,.sv-gap")){ items.push(n); n=n.nextElementSibling; }
+      box.innerHTML=""; items.forEach(x=>box.appendChild(x));
+      const hd=box.querySelector(".s-lbl"); if(hd){ const sp=hd.querySelector("span")||hd; sp.textContent="Saved views"; }
+      else box.insertAdjacentHTML("afterbegin",'<div class="s-lbl sb-head"><span>Saved views</span></div>');
+      MV={top:TOP,view};
+    } else if(MV.top!==TOP||MV.view!==view){ box.innerHTML=""; MV={top:TOP,view}; }
+    /* a page that keeps saved views but has none yet still shows the section, so every panel reads the same */
+    if(TOP&&!box.querySelector(".mdb-trow")&&!box.querySelector(".sv-none"))
+      box.innerHTML='<div class="s-lbl sb-head"><span>Saved views</span></div><div class="sv-none">None saved yet</div>';
+    if(!TOP&&box.querySelector(".sv-none")) box.innerHTML="";
+  }
+  /* any page that redraws its own panel later (the Dashboard does) has its saved views lifted again */
+  let MO=null;
+  function watch(){
+    const sm=document.getElementById("sb-months"); if(!sm||MO&&MO.__sm===sm) return;
+    if(MO) MO.disconnect();
+    MO=new MutationObserver(()=>{ if(busy) return; const h=sm.querySelector(".mdb-trow.bfav[data-fav],.mdb-trow.bfav[data-sfav]");
+      if(h){ busy=true; try{ moveViews(); decor(); fill(); }catch(e){} busy=false; } });
+    MO.__sm=sm; MO.observe(sm,{childList:true,subtree:true});
+  }
   const keyOf=r=>r.dataset.fav!=null?r.dataset.fav:"s:"+r.dataset.sfav;
   function decor(){
     const p=TOP; if(!p) return;
-    const sm=document.getElementById("sb-months"); if(!sm) return;
+    const sm=document.getElementById("sd-views"); if(!sm) return;
     let rows=rowsOf(sm); if(!rows.length) return;
     const def=VD.map[pk(p)];
     const d=def!=null?rows.find(r=>keyOf(r)===String(def)):null;
     if(d&&d!==rows[0]&&d.parentNode===rows[0].parentNode){ rows[0].parentNode.insertBefore(d,rows[0]); rows=rowsOf(sm); }
     rows.forEach((r,i)=>{
-      const nm=r.querySelector(".nm"); const tag=r.querySelector(".sp-def");
-      if(i===0){ if(!tag&&nm){ const t=document.createElement("span"); t.className="sp-def"; t.textContent="Default view"; nm.appendChild(t); } }
-      else if(tag) tag.remove();
+      const st=r.querySelector(".bfav-st");
+      if(i===0){ if(st&&!st.classList.contains("sd-pin")){ st.classList.add("sd-pin"); st.title="Default view: opens first";
+          st.innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.1 2.3a1 1 0 0 1 1.4 0l5.2 5.2a1 1 0 0 1 0 1.4l-2.6 2.6a1 1 0 0 1 -.6.3l-2.7 .4l-2.6 2.6l-.5 3.6a1 1 0 0 1 -1.7 .6l-3.3 -3.3l-4.6 4.6a1 1 0 0 1 -1.4 -1.4l4.6 -4.6l-3.3 -3.3a1 1 0 0 1 .6 -1.7l3.6 -.5l2.6 -2.6l.4 -2.7a1 1 0 0 1 .3 -.6z"/></svg>'; } }
+      else if(st&&st.classList.contains("sd-pin")){ st.classList.remove("sd-pin"); st.removeAttribute("title"); st.textContent="★"; }
       if(i===0) return;
       const id=keyOf(r);
       let b=r.querySelector(".mdb-tmb");
@@ -67427,15 +67479,15 @@ const CC_DELIVERABLES = {
   function land(){
     const p=TOP; if(!p||VD.done[p]||!VD.ready) return;
     if(!svStoreOk(p)&&(VD.wait[p]=(VD.wait[p]||0)+1)<25) return;   /* own views still loading */
-    const sm=document.getElementById("sb-months"); if(!sm) return;
+    const sm=document.getElementById("sd-views"); if(!sm) return;
     const first=rowsOf(sm)[0]; if(!first) return;
     VD.done[p]=true;
     if(first.classList.contains("on")) return;
-    setTimeout(()=>{ try{ const sm2=document.getElementById("sb-months"), f=sm2&&rowsOf(sm2)[0]; if(f&&!f.classList.contains("on")) f.click(); }catch(e){} },0);
+    setTimeout(()=>{ try{ const f=rowsOf(document.getElementById("sd-views"))[0]; if(f&&!f.classList.contains("on")) f.click(); }catch(e){} },0);
   }
 
   let busy=false;
-  function after(){ if(busy) return; busy=true; try{ vdLoad(); insertNew(); decor(); fill(); land(); }catch(e){ console.warn("V120.83 panel top",e); } busy=false; }
+  function after(){ if(busy) return; busy=true; try{ vdLoad(); watch(); insertNew(); moveViews(); decor(); fill(); land(); }catch(e){ console.warn("V120.84 panel top",e); } busy=false; }
   const rd=render; render=function(){ TOP=null; const r=rd.apply(this,arguments); after(); return r; };
   const ss=svSide; svSide=function(){ const r=ss.apply(this,arguments); after(); return r; };
   ["buildBrandingSidebar","buildPromotionsSidebar","buildContentSidebar","buildMoodSidebar","buildMeetsSidebar"].forEach(f=>{
