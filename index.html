@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.78 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.79 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.78 Cappadocia";
+const TOOL_VERSION="V120.79 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -66955,6 +66955,9 @@ async function oc72Set(ids){
    (mockup "01 - Calendar deliverables edit", approved 10 Dec 2026) */
 .dlv-ed{margin-left:auto;display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--div);border-radius:8px;padding:5px 11px;font:inherit;font-size:12.5px;font-weight:700;color:var(--acc,#C8352B);cursor:pointer;white-space:nowrap}
 .dlv-ed:hover{border-color:var(--acc,#C8352B)}
+.dlv-hd{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--div);background:#fff;border-radius:8px;padding:4px 10px;font:inherit;font-size:12px;font-weight:700;color:var(--muted,#77756F);cursor:pointer;margin-right:8px;white-space:nowrap}
+.dlv-hd:hover{color:var(--ink,#141414);border-color:#CFCBC2}
+.dlv-hd.on{color:var(--acc,#C8352B);border-color:var(--acc,#C8352B)}
 .dlv-none{font-size:13px;color:var(--subtle,#A9A59D)}
 .dlv-none button{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--acc,#C8352B);cursor:pointer}
 .eng-svc.dlv-on{grid-template-columns:1fr}
@@ -67020,11 +67023,16 @@ const CC_DELIVERABLES = {
 };
 /* CC-DELIVERABLES:END */
 (function(){
+  /* V120.79 — Chirag, 10 Dec 2026 (mockup "02 - Calendar deliverables edit",
+     option C): "Edit Deliverabled is too prominenet. Once the deliverables
+     are added they are rarely required to be edited." and "where no
+     deliverables are added there two options appear ... thats pointless."
+     So ONE "Edit deliverables" sits in the Scope of work header and opens
+     every filled service at once; an empty service shows only "Add
+     deliverables". Each opened service saves or cancels on its own. */
   const D=CC_DELIVERABLES;
   const E=s=>escHtml(String(s==null?"":s)), A=s=>escAttr(String(s==null?"":s));
-  window.DLV={key:null,line:null,row:null,busy:false};
-  /* the contract shown may be the parent brand's (V118.161); the right to
-     edit follows the brand the contract belongs to */
+  window.DLV={all:false,rows:{},busy:{}};
   const brandOfScope=()=>(ENG&&ENG.fromBrand)||activeBrand;
   function may(){
     try{
@@ -67036,6 +67044,11 @@ const CC_DELIVERABLES = {
     }catch(e){ return false; }
   }
   const keyOf=l=>(l.contractId||"")+"|"+(l.serviceId||"");
+  const lineOf=key=>(ENG.lines||[]).find(x=>keyOf(x)===key)||null;
+  /* the same test the tiles use: something on this service is drawn */
+  const filled=l=>l.posts!=null||l.stories!=null||l.reels!=null||l.production===true||l.production===false
+    ||l.influencer===true||l.influencer===false||l.setup===true||l.setup===false
+    ||(l.covers||[]).length||(l.notOurs||[]).length||(l.platforms||[]).length||!!l.paidBy;
   const fieldsFor=kind=>{
     const f=[];
     if(kind===D.counts.kind) D.counts.fields.forEach(([k])=>f.push(k));
@@ -67049,111 +67062,142 @@ const CC_DELIVERABLES = {
     render();
     const m2=document.getElementById("main"); if(m2) m2.scrollTop=st; window.scrollTo(0,wy);
   }
-  window.dlvOpen=async function(e,cid,sid){
-    if(e) e.stopPropagation();
-    if(!may()){ toast("Only the brand's account manager, Admin or Super admin can change deliverables","err"); return; }
-    const l=(ENG.lines||[]).find(x=>x.contractId===cid&&x.serviceId===sid); if(!l) return;
+  async function readRow(l){
     const cols=["service_contract_id","service_id"].concat(fieldsFor(l.kind)).join(",");
-    const r=await sb.from("contract_services").select(cols).eq("service_contract_id",cid).eq("service_id",sid).limit(1);
-    if(r.error||!(r.data||[]).length){ toast("The service could not be read — "+(r.error?r.error.message:"not found"),"err"); return; }
+    const r=await sb.from("contract_services").select(cols).eq("service_contract_id",l.contractId).eq("service_id",l.serviceId).limit(1);
+    if(r.error||!(r.data||[]).length) throw new Error(r.error?r.error.message:"not found");
     const row=Object.assign({},r.data[0]);
     D.lists.forEach(([k])=>{ row[k]=Array.isArray(row[k])?row[k].slice():[]; });
     if(l.kind===D.platforms.kind) row[D.platforms.field]=Array.isArray(row[D.platforms.field])?row[D.platforms.field].slice():[];
-    DLV.key=keyOf(l); DLV.line=l; DLV.row=row; DLV.busy=false;
+    return row;
+  }
+  const deny=()=>toast("Only the brand's account manager, Admin or Super admin can change deliverables","err");
+  /* one service: "Add deliverables" on an empty row */
+  window.dlvOpen=async function(e,key){
+    if(e) e.stopPropagation();
+    if(!may()) return deny();
+    const l=lineOf(key); if(!l) return;
+    try{ DLV.rows[key]=await readRow(l); }catch(err){ toast("The service could not be read — "+err.message,"err"); return; }
     redraw();
   };
-  window.dlvCancel=function(e){ if(e) e.stopPropagation(); DLV.key=null; DLV.row=null; redraw(); };
-  window.dlvSet=function(k,v,again){ if(!DLV.row) return; DLV.row[k]=v; if(again) redraw(); };
-  window.dlvTri=function(k,t){ dlvSet(k,t==="yes"?true:t==="no"?false:null,true); };
-  window.dlvPlat=function(i){ const on=DLV.row[D.platforms.field]||[], all=D.platforms.options.concat(on.filter(x=>D.platforms.options.indexOf(x)<0)); dlvToggle(D.platforms.field,all[i]); };
-  window.dlvToggle=function(k,v){ const a=DLV.row[k]||[]; DLV.row[k]=a.indexOf(v)>-1?a.filter(x=>x!==v):a.concat([v]); redraw(); };
-  window.dlvAdd=function(k,el){
-    const t=String(el.value||"").trim(); el.value="";
-    if(!t) return; const a=DLV.row[k]||[];
-    if(a.some(x=>String(x).toLowerCase()===t.toLowerCase())) return;
-    DLV.row[k]=a.concat([t]); redraw();
-    setTimeout(()=>{ const n=document.querySelector(`[data-dlv-add="${k}"]`); if(n) n.focus(); },0);
-  };
-  window.dlvKey=function(ev,k,el){ if(ev.key==="Enter"){ ev.preventDefault(); dlvAdd(k,el); } };
-  window.dlvDrop=function(k,i){ DLV.row[k]=(DLV.row[k]||[]).filter((x,j)=>j!==i); redraw(); };
-  window.dlvSave=async function(e){
+  /* the header: every filled service at once */
+  window.dlvAll=async function(e){
     if(e) e.stopPropagation();
-    if(!DLV.row||DLV.busy) return;
+    if(DLV.all){ DLV.all=false; DLV.rows={}; DLV.busy={}; redraw(); return; }
+    if(!may()) return deny();
+    const ls=engShown(ENG.lines).filter(l=>l.contractId&&l.serviceId&&filled(l));
+    try{ const got=await Promise.all(ls.map(readRow)); ls.forEach((l,i)=>{ DLV.rows[keyOf(l)]=got[i]; }); }
+    catch(err){ toast("The services could not be read — "+err.message,"err"); return; }
+    DLV.all=true; redraw();
+  };
+  function close(key){ delete DLV.rows[key]; delete DLV.busy[key]; if(!Object.keys(DLV.rows).length) DLV.all=false; }
+  window.dlvCancel=function(e,key){ if(e) e.stopPropagation(); close(key); redraw(); };
+  window.dlvSet=function(key,k,v,again){ const R=DLV.rows[key]; if(!R) return; R[k]=v; if(again) redraw(); };
+  window.dlvTri=function(key,k,t){ dlvSet(key,k,t==="yes"?true:t==="no"?false:null,true); };
+  window.dlvPlat=function(key,i){
+    const R=DLV.rows[key]; if(!R) return;
+    const on=R[D.platforms.field]||[], all=D.platforms.options.concat(on.filter(x=>D.platforms.options.indexOf(x)<0)), v=all[i];
+    R[D.platforms.field]=on.indexOf(v)>-1?on.filter(x=>x!==v):on.concat([v]); redraw();
+  };
+  window.dlvAdd=function(key,k,el){
+    const R=DLV.rows[key]; if(!R) return;
+    const t=String(el.value||"").trim(); el.value="";
+    if(!t) return; const a=R[k]||[];
+    if(a.some(x=>String(x).toLowerCase()===t.toLowerCase())) return;
+    R[k]=a.concat([t]); redraw();
+    setTimeout(()=>{ const n=document.querySelector(`[data-dlv-add="${key}::${k}"]`); if(n) n.focus(); },0);
+  };
+  window.dlvKey=function(ev,key,k,el){ if(ev.key==="Enter"){ ev.preventDefault(); dlvAdd(key,k,el); } };
+  window.dlvDrop=function(key,k,i){ const R=DLV.rows[key]; if(!R) return; R[k]=(R[k]||[]).filter((x,j)=>j!==i); redraw(); };
+  window.dlvSave=async function(e,key){
+    if(e) e.stopPropagation();
+    const R=DLV.rows[key], l=lineOf(key);
+    if(!R||!l||DLV.busy[key]) return;
     /* a label typed and not yet added with Enter still counts */
-    document.querySelectorAll("[data-dlv-add]").forEach(n=>{ const t=String(n.value||"").trim(); const k=n.getAttribute("data-dlv-add");
-      if(t&&!(DLV.row[k]||[]).some(x=>String(x).toLowerCase()===t.toLowerCase())) DLV.row[k]=(DLV.row[k]||[]).concat([t]); });
-    const l=DLV.line, p={};
-    fieldsFor(l.kind).forEach(k=>{ let v=DLV.row[k];
+    document.querySelectorAll(`[data-dlv-add^="${key}::"]`).forEach(n=>{ const t=String(n.value||"").trim(), k=n.getAttribute("data-dlv-add").split("::")[1];
+      if(t&&!(R[k]||[]).some(x=>String(x).toLowerCase()===t.toLowerCase())) R[k]=(R[k]||[]).concat([t]); });
+    const p={};
+    fieldsFor(l.kind).forEach(k=>{ let v=R[k];
       if(D.counts.fields.some(([c])=>c===k)) v=(v===""||v==null)?null:String(Math.max(0,parseInt(v,10)||0));
       p[k]=v===undefined?null:v; });
     if(p[D.cadence.field]==null&&p.production_included===true) p[D.cadence.field]=1;
-    DLV.busy=true; redraw();
+    DLV.busy[key]=true; redraw();
     const r=await sb.rpc("deliverables_save",{p_contract:l.contractId,p_service:l.serviceId,p});
-    DLV.busy=false;
+    DLV.busy[key]=false;
     if(r.error){ toast("Could not save — "+r.error.message,"err"); redraw(); return; }
-    DLV.key=null; DLV.row=null;
+    close(key);
     toast("Deliverables saved. The Client Centre shows the same.");
     try{ await loadEngagement(activeBrand); }catch(err){}
     redraw();
   };
-  function tri(k,v){
+  function tri(key,k,v){
     const cur=v===true?"yes":v===false?"no":"na";
-    return `<span class="dlv-seg">${D.tri.map(([t,s,full])=>`<button type="button" title="${A(full)}" class="${cur===t?"on":""}" onclick="event.stopPropagation();dlvTri('${A(k)}','${t}')">${E(s)}</button>`).join("")}</span>`;
+    return `<span class="dlv-seg">${D.tri.map(([t,s,full])=>`<button type="button" title="${A(full)}" class="${cur===t?"on":""}" onclick="event.stopPropagation();dlvTri('${A(key)}','${A(k)}','${t}')">${E(s)}</button>`).join("")}</span>`;
   }
-  function labels(k){
-    const a=DLV.row[k]||[];
-    return `<div class="dlv-lab">${a.map((x,i)=>`<span>${E(x)}<i onclick="event.stopPropagation();dlvDrop('${A(k)}',${i})">✕</i></span>`).join("")}
-      <input data-dlv-add="${A(k)}" placeholder="add a label" onkeydown="dlvKey(event,'${A(k)}',this)" onblur="if(this.value.trim())dlvAdd('${A(k)}',this)"></div>`;
+  function labels(key,k){
+    const a=DLV.rows[key][k]||[];
+    return `<div class="dlv-lab">${a.map((x,i)=>`<span>${E(x)}<i onclick="event.stopPropagation();dlvDrop('${A(key)}','${A(k)}',${i})">✕</i></span>`).join("")}
+      <input data-dlv-add="${A(key)}::${A(k)}" placeholder="add a label" onkeydown="dlvKey(event,'${A(key)}','${A(k)}',this)"></div>`;
   }
   function editor(l){
-    const R=DLV.row; let h="";
+    const key=keyOf(l), R=DLV.rows[key], q=`'${A(key)}'`; let h="";
     if(l.kind===D.counts.kind){
       h+=`<div><div class="dlv-h">${E(D.counts.heading)}</div><div class="dlv-n">${D.counts.fields.map(([k,lab])=>
-        `<label>${E(lab)}<input type="number" min="0" value="${A(R[k]==null?"":R[k])}" oninput="dlvSet('${A(k)}',this.value)"></label>`).join("")}</div></div>`;
+        `<label>${E(lab)}<input type="number" min="0" value="${A(R[k]==null?"":R[k])}" oninput="dlvSet(${q},'${A(k)}',this.value)"></label>`).join("")}</div></div>`;
     }
     if(l.kind===D.switches.kind){
       h+=`<div class="dlv-t">${D.switches.fields.map(([k,lab])=>{
         let extra="";
         if(k==="production_included"&&R[k]===true){
           const n=Number(R[D.cadence.field])===2?2:1;
-          extra=`<span class="dlv-cad">${D.cadence.options.map(([v,s,full])=>`<button type="button" title="${A(full)}" class="${n===v?"on":""}" onclick="event.stopPropagation();dlvSet('${A(D.cadence.field)}',${v},true)">${E(s)}</button>`).join("")}</span>`;
+          extra=`<span class="dlv-cad">${D.cadence.options.map(([v,s,full])=>`<button type="button" title="${A(full)}" class="${n===v?"on":""}" onclick="event.stopPropagation();dlvSet(${q},'${A(D.cadence.field)}',${v},true)">${E(s)}</button>`).join("")}</span>`;
         }
-        return `<b>${E(lab)}</b><span>${tri(k,R[k])}${extra}</span>`; }).join("")}</div>`;
+        return `<b>${E(lab)}</b><span>${tri(key,k,R[k])}${extra}</span>`; }).join("")}</div>`;
     }
     if(l.kind===D.platforms.kind){
       const on=R[D.platforms.field]||[], extra=on.filter(x=>D.platforms.options.indexOf(x)<0);
       h+=`<div><div class="dlv-h">${E(D.platforms.label)}</div><div class="dlv-chips">${D.platforms.options.concat(extra).map((x,idx)=>
-        `<button type="button" class="dlv-chip${on.indexOf(x)>-1?" on":""}" onclick="event.stopPropagation();dlvPlat(${idx})">${on.indexOf(x)>-1?"✓ ":""}${E(x)}</button>`).join("")}
-        <input data-dlv-add="${A(D.platforms.field)}" placeholder="＋ another" onkeydown="dlvKey(event,'${A(D.platforms.field)}',this)" onblur="if(this.value.trim())dlvAdd('${A(D.platforms.field)}',this)"></div></div>`;
+        `<button type="button" class="dlv-chip${on.indexOf(x)>-1?" on":""}" onclick="event.stopPropagation();dlvPlat(${q},${idx})">${on.indexOf(x)>-1?"✓ ":""}${E(x)}</button>`).join("")}
+        <input data-dlv-add="${A(key)}::${A(D.platforms.field)}" placeholder="＋ another" onkeydown="dlvKey(event,${q},'${A(D.platforms.field)}',this)"></div></div>`;
       h+=`<div><div class="dlv-h">${E(D.paidBy.label)}</div><div class="dlv-chips">${D.paidBy.options.map(([v,lab])=>
-        `<button type="button" class="dlv-chip${R[D.paidBy.field]===v?" on":""}" onclick="event.stopPropagation();dlvSet('${A(D.paidBy.field)}','${A(v)}',true)">${E(lab)}</button>`).join("")}</div></div>`;
+        `<button type="button" class="dlv-chip${R[D.paidBy.field]===v?" on":""}" onclick="event.stopPropagation();dlvSet(${q},'${A(D.paidBy.field)}','${A(v)}',true)">${E(lab)}</button>`).join("")}</div></div>`;
     }
-    h+=D.lists.map(([k,lab])=>`<div><div class="dlv-h">${E(lab)}</div>${labels(k)}</div>`).join("");
+    h+=D.lists.map(([k,lab])=>`<div><div class="dlv-h">${E(lab)}</div>${labels(key,k)}</div>`).join("");
     h+=`<div class="dlv-f"><span class="note">Saved to the contract. The Client Centre shows the same.</span>
-      <button type="button" class="cancel" onclick="dlvCancel(event)">Cancel</button>
-      <button type="button" class="save" ${DLV.busy?"disabled":""} onclick="dlvSave(event)">${DLV.busy?"Saving…":"Save"}</button></div>`;
+      <button type="button" class="cancel" onclick="dlvCancel(event,${q})">Cancel</button>
+      <button type="button" class="save" ${DLV.busy[key]?"disabled":""} onclick="dlvSave(event,${q})">${DLV.busy[key]?"Saving…":"Save"}</button></div>`;
     return `<div class="eng-r"><div class="dlv" onclick="event.stopPropagation()">${h}</div></div>`;
   }
+  const phone=()=>typeof mfNarrow==="function"&&mfNarrow();
   const baseBlock=engBlock;
   engBlock=function(l){
     let h=baseBlock.apply(this,arguments);
     try{
-      if(typeof mfNarrow==="function"&&mfNarrow()) return h;
-      if(!l||!l.contractId||!l.serviceId||!may()) return h;
-      const call=`dlvOpen(event,'${A(l.contractId)}','${A(l.serviceId)}')`;
-      if(DLV.key===keyOf(l)&&DLV.row){
+      if(phone()||!l||!l.contractId||!l.serviceId||!may()) return h;
+      const key=keyOf(l);
+      if(DLV.rows[key]){
         const i=h.indexOf('<div class="eng-r">');
         if(i<0) return h;
         return h.slice(0,i).replace('<div class="eng-svc">','<div class="eng-svc dlv-on">')+editor(l)+"\n  </div>";
       }
-      h=h.replace(/(<span class="eng-nm">[\s\S]*?<\/span>)(<\/div>)/,`$1<button type="button" class="dlv-ed" onclick="${call}"><i class="ti ti-pencil"></i>Edit deliverables</button>$2`);
-      const d=document.createElement("div"); d.innerHTML=h;
-      const r=d.querySelector(".eng-r");
-      if(r&&!r.textContent.trim()){
+      if(!filled(l)){
         const j=h.indexOf('<div class="eng-r">');
-        if(j>-1) h=h.slice(0,j)+`<div class="eng-r"><div class="dlv-none">No deliverables yet. <button type="button" onclick="${call}">Add deliverables</button></div></div>\n  </div>`;
+        if(j>-1) h=h.slice(0,j)+`<div class="eng-r"><div class="dlv-none">No deliverables yet. <button type="button" onclick="dlvOpen(event,'${A(key)}')">Add deliverables</button></div></div>\n  </div>`;
       }
-    }catch(e){ console.warn("V120.78 deliverables",e); }
+    }catch(e){ console.warn("V120.79 deliverables",e); }
+    return h;
+  };
+  /* the one door in the header, only when the scope is open and a filled
+     service exists to edit */
+  const baseHtml=engHtml;
+  engHtml=function(){
+    let h=baseHtml.apply(this,arguments);
+    try{
+      if(phone()||!ENG_OPEN||!may()||ENG.brand!==activeBrand) return h;
+      if(!engShown(ENG.lines).some(l=>l.contractId&&l.serviceId&&filled(l))) return h;
+      const btn=`<button type="button" class="dlv-hd${DLV.all?" on":""}" onclick="dlvAll(event)">${DLV.all?"Close editing":'<i class="ti ti-pencil"></i>Edit deliverables'}</button>`;
+      if(h.indexOf('<span class="eng-gap"></span>')>-1) h=h.replace('<span class="eng-gap"></span>','<span class="eng-gap"></span>'+btn);
+    }catch(e){ console.warn("V120.79 deliverables header",e); }
     return h;
   };
 })();
