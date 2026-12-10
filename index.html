@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.80 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.81 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.80 Cappadocia";
+const TOOL_VERSION="V120.81 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -67201,6 +67201,161 @@ const CC_DELIVERABLES = {
     }catch(e){ console.warn("V120.79 deliverables header",e); }
     return h;
   };
+})();
+</script>
+
+<style id="v12081-css">
+/* == V120.81 CAPPADOCIA · THE PANEL'S TOP ROW AND THE DEFAULT VIEW ==
+   Chirag, 10 Dec 2026 (mockup "01 - Side panel top row and default view"). The Kit's rules
+   (cc-suite.css V70.22) say the same; these keep the Calendar right on a stale stylesheet. */
+.sd-tgrow{justify-content:space-between!important;gap:8px;padding:0 0 10px!important;margin-bottom:6px;border-bottom:1px solid var(--div,#E7E4DE);}
+.sd-tgrow .sd-tg{margin-left:auto;}
+.sd-save{display:flex;align-items:center;min-width:0;position:relative;}
+.sd-save:empty{display:none;}
+.sd-savebtn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px solid var(--div,#E4E1DB);border-radius:9px;background:#fff;color:#B8962A;cursor:pointer;font:inherit;}
+.sd-savebtn span{font-size:12.5px;font-weight:600;color:var(--text,#0D0D0D);}
+.sd-savebtn.on{background:#FBF3DC;border-color:#EBD9A2;cursor:default;}
+.sd-savebtn.on span{color:#8A6D00;}
+.sd-savepop{position:absolute;left:0;top:calc(100% + 6px);z-index:900;width:250px;background:var(--surface,#fff);border:1px solid var(--div);border-radius:12px;box-shadow:0 18px 46px rgba(13,13,13,.18);padding:12px;}
+.sd-savepop .h{font-weight:700;font-size:13px;margin-bottom:8px;}
+.sd-savepop input{width:100%;height:34px;border:1px solid var(--text,#0D0D0D);border-radius:8px;padding:0 10px;font:inherit;font-size:13px;box-sizing:border-box;}
+.sd-savepop .bt{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;}
+.sp-def{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#6B675F;background:#ECEAE5;border-radius:5px;padding:2px 5px;flex:none;}
+.mdb-trow.on .sp-def{background:rgba(255,255,255,.18);color:#fff;}
+.mdb-mi.sd-mkdef{font-weight:600;} .mdb-mi.sd-mkdef i{color:#B8962A;}
+.layout.sd-rail .sd-tgrow{border-bottom:0!important;} .layout.sd-rail .sd-save{display:none!important;}
+</style>
+<script>
+/* V120.81 — Chirag, 10 Dec 2026: "Save the view … should be in the same row as the close the side
+   panel icon. The first view should be a default view always. However you should be able to make
+   any view your default view for that page." The same in every CC Suite tool (the Kit's Shell and
+   ListPanel draw it for the bundled tools).
+   · "Save this view" leaves the list; a Save view button sits left of the close button. The view on
+     screen already saved: the button turns gold and says Saved.
+   · The first view in Saved views is the default, tagged Default. ⋯ on any other view (built-in
+     ones too) offers Make default, which moves it to the top. One default per person, per page,
+     kept in view_defaults (SQL 175). Before SQL 175 runs, the first view is simply the default.
+   · On the first visit to a page in a session, the default view is put on. */
+(function(){
+  let TOP=null;                                   /* the page whose saved views the panel is showing */
+  const VD={map:{},ready:false,tried:false,menu:null,done:{},last:null,wait:0};
+  const STAR=on=>`<svg width="15" height="15" viewBox="0 0 24 24" fill="${on?"currentColor":"none"}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 17.75l-6.17 3.24l1.18 -6.87l-5 -4.86l6.9 -1l3.09 -6.26l3.09 6.26l6.9 1l-5 4.86l1.18 6.87z"/></svg>`;
+
+  async function vdLoad(){
+    if(VD.tried||!(typeof ME==="object"&&ME&&ME.email)) return; VD.tried=true;
+    try{ const r=await sb.from("view_defaults").select("page,view_key").eq("tool","calendar");
+         if(!r.error) (r.data||[]).forEach(x=>{ VD.map[x.page]=x.view_key; }); }catch(e){}
+    VD.ready=true; try{ render(); }catch(e){}
+  }
+  function pk(p){ try{ return (p==="tasks"||p==="promotions")?p:SVA[p].pk(); }catch(e){ return p; } }
+
+  /* ── the list no longer carries the Save line ── */
+  svSaveRow=function(page){ TOP=page; return ""; };
+
+  /* ── the button in the top row ── */
+  function onId(p){
+    try{
+      if(p==="tasks") return bfavOnId();
+      if(p==="promotions") return prfavOnId();
+      const now=SVA[p].now(); const x=svMine(p).find(y=>svMatch(y.spec,now)); return x?x.id:null;
+    }catch(e){ return null; }
+  }
+  function nameOf(p,id){
+    try{
+      const all=p==="tasks"?bfavAll():p==="promotions"?prfavAll():svMine(p);
+      const x=all.find(y=>String(y.id)===String(id)); return x?x.name:"";
+    }catch(e){ return ""; }
+  }
+  function saveHtml(p){
+    if(!p) return "";
+    const on=onId(p);
+    if(on) return `<button class="sd-savebtn on" title="Saved as: ${escAttr(nameOf(p,on))}" onclick="event.stopPropagation()">${STAR(true)}<span>Saved</span></button>`;
+    if(!svMaySave(p)) return "";
+    const pop=SV_NAMING===p?`<div class="sd-savepop" onclick="event.stopPropagation()"><div class="h">Name this view</div>
+        <input id="sv-name" maxlength="60" placeholder="Name this view"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();svSave('${p}',this.value);}if(event.key==='Escape'){SV_NAMING=null;svSide('${p}');}">
+        <div class="bt"><button class="btn btn-g" onmousedown="event.preventDefault()" onclick="SV_NAMING=null;svSide('${p}')">Cancel</button>
+          <button class="btn btn-p" onmousedown="event.preventDefault()" onclick="svSave('${p}',(document.getElementById('sv-name')||{}).value)">Save</button></div></div>`:"";
+    return `<button class="sd-savebtn" data-sv-save title="Save what you are looking at as a view" onclick="event.stopPropagation();svName('${p}')">${STAR(false)}<span>Save view</span></button>${pop}`;
+  }
+  function slot(){
+    const row=document.querySelector(".layout > .sidebar .sd-tgrow"); if(!row) return null;
+    let s=row.querySelector(".sd-save");
+    if(!s){ s=document.createElement("div"); s.className="sd-save"; row.insertBefore(s,row.firstChild); }
+    return s;
+  }
+  function fill(){
+    const s=slot(); if(!s) return;
+    const keep=document.getElementById("sv-name"), v=keep?keep.value:null, had=keep&&document.activeElement===keep;
+    const h=saveHtml(TOP);
+    if(s.__h===h&&!keep) return;
+    s.innerHTML=h; s.__h=h;
+    const i=document.getElementById("sv-name");
+    if(i){ if(v!=null) i.value=v; if(had||SV_NAMING) i.focus(); }
+  }
+
+  /* ── the default: first in the list, tagged, and Make default on the rest ── */
+  function decor(){
+    const p=TOP; if(!p) return;
+    const sm=document.getElementById("sb-months"); if(!sm) return;
+    let rows=[...sm.querySelectorAll(".mdb-trow.bfav[data-fav]")]; if(!rows.length) return;
+    const def=VD.map[pk(p)];
+    const d=def!=null?rows.find(r=>r.dataset.fav===String(def)):null;
+    if(d&&d!==rows[0]&&d.parentNode===rows[0].parentNode){ rows[0].parentNode.insertBefore(d,rows[0]); rows=[...sm.querySelectorAll(".mdb-trow.bfav[data-fav]")]; }
+    rows.forEach((r,i)=>{
+      const tag=r.querySelector(".sp-def");
+      if(i===0){ if(!tag){ const ct=r.querySelector(".ct"); const t=document.createElement("span"); t.className="sp-def"; t.textContent="Default"; r.insertBefore(t,ct||null); } }
+      else if(tag) tag.remove();
+      if(i===0) return;
+      const id=r.dataset.fav;
+      let b=r.querySelector(".mdb-tmb");
+      if(!b){                                     /* a built-in view: ⋯ with Make default only */
+        b=document.createElement("button"); b.className="mdb-tmb"; b.title="View options"; b.innerHTML='<i class="ti ti-dots"></i>';
+        b.onclick=e=>{ e.stopPropagation(); VD.menu=VD.menu===id?null:id; svSide(p); try{ if(p==="tasks") buildBrandingSidebar(); else if(p==="promotions") buildPromotionsSidebar(); }catch(x){} };
+        r.appendChild(b); const ct=r.querySelector(".ct"); if(ct) ct.classList.add("hasm");
+        if(VD.menu===id){ r.classList.add("menu");
+          const m=document.createElement("div"); m.className="mdb-menu"; m.onclick=e=>e.stopPropagation();
+          m.innerHTML=`<div class="mdb-mi sd-mkdef"><i class="ti ti-pin"></i>Make default</div>`;
+          m.firstChild.onclick=()=>vdSet(p,id); r.appendChild(m); }
+      }
+      const menu=r.querySelector(".mdb-menu");
+      if(menu&&!menu.querySelector(".sd-mkdef")){
+        const mi=document.createElement("div"); mi.className="mdb-mi sd-mkdef"; mi.innerHTML='<i class="ti ti-pin"></i>Make default';
+        mi.onclick=e=>{ e.stopPropagation(); vdSet(p,id); }; menu.insertBefore(mi,menu.firstChild);
+      }
+    });
+  }
+  async function vdSet(p,id){
+    VD.menu=null; try{ BFAV.menu=null; PRFAV.menu=null; SVX.menu=null; }catch(e){}
+    const k=pk(p), was=VD.map[k]; VD.map[k]=String(id);
+    try{ render(); }catch(e){}
+    let err=null;
+    try{ const r=await sb.from("view_defaults").upsert({tool:"calendar",page:k,view_key:String(id),updated_at:new Date().toISOString()},{onConflict:"user_email,tool,page"});
+         if(r.error) err=r.error.message; }catch(e){ err=String(e&&e.message||e); }
+    if(err){ VD.map[k]=was; try{ render(); }catch(e){} toast("Not changed — "+escHtml(err),"err"); return; }
+    toast(`★ ${escHtml(nameOf(p,id)||"That view")} is now your default view`);
+  }
+  window.vdSet=vdSet;
+  document.addEventListener("click",e=>{ if(VD.menu&&!(e.target.closest&&e.target.closest(".mdb-menu,.mdb-tmb"))){ VD.menu=null; try{ render(); }catch(x){} } });
+
+  /* ── landing: the default view goes on, once per page per visit ── */
+  function land(){
+    const p=TOP; if(!p||VD.done[p]||!VD.ready) return;
+    if(!svStoreOk(p)&&VD.wait++<25) return;       /* own views still loading */
+    const sm=document.getElementById("sb-months"); if(!sm) return;
+    const first=sm.querySelector(".mdb-trow.bfav[data-fav]"); if(!first) return;
+    VD.done[p]=true;
+    if(first.classList.contains("on")) return;
+    const id=first.dataset.fav;
+    try{ if(p==="tasks") bfavPick(id); else if(p==="promotions") prfavPick(id); else svxPick(p,id); }catch(e){}
+  }
+
+  function after(){ try{ vdLoad(); decor(); fill(); land(); }catch(e){ console.warn("V120.81 panel top",e); } }
+  const rd=render; render=function(){ TOP=null; const r=rd.apply(this,arguments); after(); return r; };
+  const ss=svSide; svSide=function(){ const r=ss.apply(this,arguments); after(); return r; };
+  const bs=buildBrandingSidebar; buildBrandingSidebar=function(){ const r=bs.apply(this,arguments); after(); return r; };
+  const ps=buildPromotionsSidebar; buildPromotionsSidebar=function(){ const r=ps.apply(this,arguments); after(); return r; };
+  const sn=svName; svName=function(page){ SV_NAMING=page; TOP=page; fill(); const i=document.getElementById("sv-name"); if(i) i.focus(); };
 })();
 </script>
 
