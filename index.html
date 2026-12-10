@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.85 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.86 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -54,7 +54,7 @@
      byte for byte — they were extracted FROM this file in the first place.
      Loaded ABOVE the block below on purpose, so the calendar's own rules
      still win where they legitimately extend a shared one. -->
-<link rel="stylesheet" href="https://communicationcraftshq.github.io/BrandCalendar/cc-suite.css?v=V70.24"/>
+<link rel="stylesheet" href="https://communicationcraftshq.github.io/BrandCalendar/cc-suite.css?v=V70.25"/>
 <style>
 
 
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.85 Cappadocia";
+const TOOL_VERSION="V120.86 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -67225,12 +67225,16 @@ const CC_DELIVERABLES = {
 .layout.sd-rail .sd-tgrow{border-bottom:0!important;} .layout.sd-rail .sd-save{display:none!important;}
 .sv-gap{height:12px;}
 /* V120.84 — saved views sit directly under the top row on every page; the default is marked by a pin */
-#sd-views{margin:0 0 14px;} #sd-views:empty{display:none;} #sd-views .sv-gap{display:none;}
+#sd-views{margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--div,#E7E4DE);}
+.sd-tgrow{border-bottom:0!important;margin-bottom:4px!important;padding-bottom:6px!important;}
+.sd-deftag{flex:none;font-size:10.5px;font-weight:600;color:#8A6D00;background:#FBF3DC;border-radius:5px;padding:1px 6px;line-height:1.5;}
+.mdb-trow.on .sd-deftag{color:#fff;background:rgba(255,255,255,.18);} #sd-views:empty{display:none;} #sd-views .sv-gap{display:none;}
 #sd-views .s-lbl{margin-top:0!important;}
 #sd-views .sv-none{font-size:12px;color:var(--subtle,#8A867E);padding:2px 10px 4px;}
 /* a row with a switch ("Month on month") fits its words in the panel */
 .mdb-trow:has(> .sw){gap:6px;padding-right:6px;}
-#sd-views .mdb-trow{padding:8px 10px;border-radius:9px;}
+#sd-views .mdb-trow{padding:8px 8px;gap:6px;border-radius:9px;}
+#sd-views .sd-deftag{font-size:10px;padding:0 5px;}
 .bfav-st.sd-pin{color:#C9A227;display:inline-flex;align-items:center;justify-content:center;}
 .mdb-trow.on .bfav-st.sd-pin{color:#F2D26B;}
 .layout.sd-rail #sd-views{display:none!important;}
@@ -67327,6 +67331,11 @@ const CC_DELIVERABLES = {
 
   /* ── the button in the top row ── */
   function onId(p){
+    const r=onId0(p);
+    if(r) return r;
+    return (document.querySelector('#sd-views [data-fav="__default"]')&&defOn(p))?"__default":null;
+  }
+  function onId0(p){
     try{
       if(p==="tasks") return bfavOnId();
       if(p==="promotions") return prfavOnId();
@@ -67336,6 +67345,7 @@ const CC_DELIVERABLES = {
     }catch(e){ return null; }
   }
   function nameOf(p,id){
+    if(id==="__default") return "All";
     try{
       if(String(id).startsWith("s:")){ const r=document.querySelector(`.mdb-trow[data-sfav="${CSS.escape(String(id).slice(2))}"] .nm`); return r?r.firstChild.textContent:""; }
       const all=p==="tasks"?bfavAll():p==="promotions"?prfavAll():svMine(p);
@@ -67410,16 +67420,49 @@ const CC_DELIVERABLES = {
       const items=[]; let n=row0;
       if(h&&h.classList.contains("s-lbl")){ items.push(h); n=h.nextElementSibling; }
       while(n&&n.matches(".mdb-trow.bfav,.mdb-trow.menu,.sv-gap")){ items.push(n); n=n.nextElementSibling; }
-      box.innerHTML=""; items.forEach(x=>box.appendChild(x));
-      const hd=box.querySelector(".s-lbl"); if(hd){ const sp=hd.querySelector("span")||hd; sp.textContent="Saved views"; }
-      else box.insertAdjacentHTML("afterbegin",'<div class="s-lbl sb-head"><span>Saved views</span></div>');
+      /* V120.86 — no "Saved views" heading: the Save view row above IS the title (Chirag, 10 Dec) */
+      box.innerHTML=""; items.forEach(x=>{ if(x.classList.contains("s-lbl")) x.remove(); else box.appendChild(x); });
       MV={top:TOP,view};
     } else if(MV.top!==TOP||MV.view!==view){ box.innerHTML=""; MV={top:TOP,view}; }
-    /* a page that keeps saved views but has none yet still shows the section, so every panel reads the same */
-    if(TOP&&!box.querySelector(".mdb-trow")&&!box.querySelector(".sv-none"))
-      box.innerHTML='<div class="s-lbl sb-head"><span>Saved views</span></div><div class="sv-none">None saved yet</div>';
-    if(!TOP&&box.querySelector(".sv-none")) box.innerHTML="";
+    if(!TOP){ box.innerHTML=""; return; }
+    /* V120.86 — there is always a view: a page with no built-in views gets "Default", which is the page
+       as it opens with nothing filtered. It can be made default or not like any other view. */
+    const rows=[...box.querySelectorAll(".mdb-trow.bfav")];
+    const builtin=rows.some(r=>r.dataset.sfav!=null||(String(r.dataset.fav||"").startsWith("__")&&r.dataset.fav!=="__default"));
+    let dr=box.querySelector('[data-fav="__default"]');
+    if(builtin){ if(dr) dr.remove(); }
+    else{
+      if(!dr){ box.insertAdjacentHTML("afterbegin",`<div class="mdb-trow bfav" data-fav="__default" onclick="sdDefPick()"><span class="bfav-st">★</span><span class="nm">All</span><span class="ct"></span></div>`); dr=box.firstElementChild; }
+      const other=rows.some(r=>r!==dr&&r.classList.contains("on"));
+      dr.classList.toggle("on",!other&&defOn(TOP));
+    }
   }
+  /* the page as it opens: nothing filtered, nothing searched, the usual switches */
+  function defSpec(p){
+    const s={f:[],q:""};
+    if(p==="posts") s.pv={st:"",fm:"",mode:"",sum:1};
+    if(p==="meets") s.mv={p:null,u:false};
+    if(p==="home") s.hv={c:[],i:[],l:{shoot:true,meet:true,camp:true}};
+    return s;
+  }
+  function defOn(p){
+    try{
+      if(p==="tasks"){ const n=bfavNorm(bfavNow()); return !n.f.length&&!n.q; }
+      const now=SVA[p].now(), d=defSpec(p);
+      if((now.f||[]).length||String(now.q||"").trim()) return false;
+      if(d.pv) return !now.pv.st&&!now.pv.fm&&!!now.pv.sum;
+      if(d.mv) return !now.mv.p&&!now.mv.u;
+      if(d.hv) return !now.hv.c.length&&!now.hv.i.length&&now.hv.l.shoot&&now.hv.l.meet&&now.hv.l.camp;
+      return true;
+    }catch(e){ return false; }
+  }
+  window.sdDefPick=function(){
+    const p=TOP; if(!p) return;
+    try{
+      if(p==="tasks"){ brFilter.f=[]; brFilter.q=""; btsRefresh(); return; }
+      const A=SVA[p]; A.put(defSpec(p)); A.re();
+    }catch(e){ console.warn("V120.86 default view",e); }
+  };
   /* any page that redraws its own panel later (the Dashboard does) has its saved views lifted again */
   let MO=null;
   function watch(){
@@ -67438,10 +67481,10 @@ const CC_DELIVERABLES = {
     const d=def!=null?rows.find(r=>keyOf(r)===String(def)):null;
     if(d&&d!==rows[0]&&d.parentNode===rows[0].parentNode){ rows[0].parentNode.insertBefore(d,rows[0]); rows=rowsOf(sm); }
     rows.forEach((r,i)=>{
-      const st=r.querySelector(".bfav-st");
-      if(i===0){ if(st&&!st.classList.contains("sd-pin")){ st.classList.add("sd-pin"); st.title="Default view: opens first";
-          st.innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.1 2.3a1 1 0 0 1 1.4 0l5.2 5.2a1 1 0 0 1 0 1.4l-2.6 2.6a1 1 0 0 1 -.6.3l-2.7 .4l-2.6 2.6l-.5 3.6a1 1 0 0 1 -1.7 .6l-3.3 -3.3l-4.6 4.6a1 1 0 0 1 -1.4 -1.4l4.6 -4.6l-3.3 -3.3a1 1 0 0 1 .6 -1.7l3.6 -.5l2.6 -2.6l.4 -2.7a1 1 0 0 1 .3 -.6z"/></svg>'; } }
-      else if(st&&st.classList.contains("sd-pin")){ st.classList.remove("sd-pin"); st.removeAttribute("title"); st.textContent="★"; }
+      /* V120.86 — the default view says so, in words, where its count was */
+      const ct=r.querySelector(".ct"); let tg=r.querySelector(".sd-deftag");
+      if(i===0){ if(!tg){ tg=document.createElement("span"); tg.className="sd-deftag"; tg.textContent="Default"; r.insertBefore(tg,ct||null); } if(ct) ct.style.display="none"; }
+      else { if(tg) tg.remove(); if(ct) ct.style.display=""; }
       if(i===0) return;
       const id=keyOf(r);
       let b=r.querySelector(".mdb-tmb");
