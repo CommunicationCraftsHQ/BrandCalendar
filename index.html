@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.91 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.92 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.91 Cappadocia";
+const TOOL_VERSION="V120.92 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -68600,6 +68600,105 @@ body.pnf .pgbar .fb-sortw .fb-chip{width:172px!important;min-width:172px!importa
    the message hover button also carries class "dlv", so its icon and word stacked. */
 .cap .b.dlv{flex-direction:row;white-space:nowrap;border:0;border-radius:999px;box-shadow:none}
 </style>
+
+<style id="tfs-92">
+/* V120.92 Cappadocia — task conversation: full screen, a scroll bar you can see, Jump to latest
+   (Chirag, 11 Dec 2026, mockup "01 - Task conversation full screen", approved). */
+.br-open .br-thread{scrollbar-width:auto;scrollbar-color:auto}
+.br-open .br-thread::-webkit-scrollbar{width:10px}
+.br-open .br-thread::-webkit-scrollbar-track{background:#EFEDE8;border-radius:999px}
+.br-open .br-thread::-webkit-scrollbar-thumb{background:#B9B4AA;border-radius:999px;border:2px solid #EFEDE8}
+.br-open .br-thread::-webkit-scrollbar-thumb:hover{background:#8F8A80}
+.br-open .th-sheet{position:relative}
+.tfs-jump{position:absolute;right:26px;z-index:5;display:none;align-items:center;gap:6px;border:0;background:#111;color:#fff;border-radius:999px;
+  padding:7px 14px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.tfs-jump.on{display:inline-flex}
+.tfs-jump em{font-style:normal;background:var(--acc,#D62828);border-radius:999px;padding:0 6px;font-size:11.5px}
+/* full screen */
+body.tfs{overflow:hidden}
+.br-open.tfs-on{position:fixed;inset:0;z-index:450;background:#fff;margin:0;padding:0;border:0;border-radius:0}
+.br-open.tfs-on > .br-in{height:100vh;max-width:none;margin:0;padding:0 18px 14px;display:grid;grid-template-rows:auto auto minmax(0,1fr);align-content:stretch;overflow:hidden}
+.br-open.tfs-on > .br-in > .tfs-head{grid-column:1/-1}
+.br-open.tfs-on > .br-in{align-items:stretch!important}
+.br-open.tfs-on > .br-in > .br-tabs,.br-open.tfs-on > .br-in > .tfs-head{align-self:start}
+.br-open.tfs-on .dlv-main{min-height:0;display:flex;flex-direction:column}
+.br-open.tfs-on .dlv-main > .th-sheet{flex:1;min-height:0;display:flex;flex-direction:column}
+.br-open.tfs-on .th-sheet .br-thread{flex:1;max-height:none!important;min-height:0}
+.br-open.tfs-on .dlv-rail{min-height:0;overflow-y:auto}
+.tfs-head{display:flex;align-items:center;gap:12px;padding:12px 0 10px;border-bottom:1px solid var(--div,#E7E5E0)}
+.tfs-head .cr{color:var(--muted,#6B675F);font-size:13px;white-space:nowrap}
+.tfs-head .tt{font-weight:800;font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tfs-head .tm{color:var(--muted,#6B675F);font-size:13px;white-space:nowrap}
+.tfs-head .sp{flex:1}
+.tfs-head .x{border:1px solid var(--div,#E7E5E0);background:#fff;border-radius:9px;padding:7px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.tfs-head .x span{color:var(--subtle,#A8A49B);font-weight:500}
+.br-ico.tfs-b.on{border-color:var(--acc,#D62828);color:var(--acc,#D62828)}
+</style>
+<script id="tfs-92-js">
+/* V120.92 Cappadocia — one open task's conversation can fill the screen (⤢ in the task's icon row; ⤡, Esc or
+   "Exit full screen" closes it). Every task conversation shows a scroll bar you can drag, a "Jump to latest"
+   button while you are scrolled up (with how many messages sit below), and opens at the newest message.
+   Works on top of whatever draws the open task: a watcher re-applies it after every redraw. */
+(function(){
+  let TFS=null, BOTTOM_FOR=null, BUSY=false;
+  const tidOf=op=>{ const b=op.querySelector('.br-tabs button[onclick^="brOpenTask("]'); const m=b&&b.getAttribute("onclick").match(/'([^']+)'/); return m?m[1]:null; };
+  window.tfsToggle=function(e,tid){ if(e) e.stopPropagation(); TFS=(TFS===tid)?null:tid; apply(); const th=document.querySelector("#main .br-open .br-thread"); if(th&&TFS) th.scrollTop=th.scrollHeight; };
+  window.tfsJump=function(e){ if(e) e.stopPropagation(); const th=e&&e.currentTarget.closest(".th-sheet").querySelector(".br-thread"); if(th) th.scrollTo({top:th.scrollHeight,behavior:"smooth"}); };
+  function jumpSync(sheet){
+    const th=sheet.querySelector(".br-thread"), b=sheet.querySelector(".tfs-jump"); if(!th||!b) return;
+    const far=th.scrollHeight-th.scrollTop-th.clientHeight>80;
+    if(!far){ b.classList.remove("on"); return; }
+    const bot=th.getBoundingClientRect().bottom; let n=0;
+    th.querySelectorAll(".th-m").forEach(m=>{ if(m.getBoundingClientRect().top>bot) n++; });
+    const cm=sheet.querySelector(".ccm-wrap"); b.style.bottom=((cm?cm.offsetHeight:0)+14)+"px";
+    const html=(n?`<em>${n}</em>`:"")+`<i class="ti ti-arrow-down"></i>Jump to latest`; if(b.innerHTML!==html) b.innerHTML=html;
+    b.classList.add("on");
+  }
+  function head(op,tid){
+    const row=op.previousElementSibling, E=escHtml;
+    const t=row&&row.querySelector(".nmt"), am=row&&row.querySelector(".c-am");
+    const bn=(typeof brands!=="undefined"&&brands[activeBrand]&&brands[activeBrand].name)||"";
+    return `<div class="tfs-head" onclick="event.stopPropagation()"><span class="cr">${E(bn)} › Tasks ›</span><span class="tt">${E(t?t.textContent.trim():"Task")}</span>`
+      +(am&&am.textContent.trim()&&am.textContent.trim()!=="—"?`<span class="tm">${E(am.textContent.trim())}</span>`:"")
+      +`<span class="sp"></span><button class="x" onclick="tfsToggle(event,'${escAttr(tid)}')"><i class="ti ti-arrows-minimize"></i>Exit full screen <span>Esc</span></button></div>`;
+  }
+  function apply(){
+    if(BUSY) return; BUSY=true;
+    try{
+      const ops=[...document.querySelectorAll("#main .br-open")];
+      let seen=false;
+      if(!ops.length) BOTTOM_FOR=null;
+      ops.forEach(op=>{
+        const tid=tidOf(op); if(!tid) return;
+        const tabs=op.querySelector(".br-tabs");
+        if(tabs&&!tabs.querySelector(".tfs-b")) tabs.insertAdjacentHTML("beforeend",`<button class="br-ico tfs-b" onclick="tfsToggle(event,'${escAttr(tid)}')" title="Full screen" aria-label="Full screen"><i class="ti ti-arrows-maximize"></i></button>`);
+        const fb=tabs&&tabs.querySelector(".tfs-b"), on=TFS===tid;
+        if(fb&&fb.classList.contains("on")!==on){ fb.classList.toggle("on",on); fb.title=on?"Exit full screen":"Full screen"; fb.innerHTML=`<i class="ti ti-arrows-${on?"minimize":"maximize"}"></i>`; }
+        op.classList.toggle("tfs-on",on);
+        const inn=op.querySelector(":scope > .br-in"), h=inn&&inn.querySelector(":scope > .tfs-head");
+        if(on){ seen=true; if(inn&&!h) inn.insertAdjacentHTML("afterbegin",head(op,tid)); } else if(h) h.remove();
+        const sheet=op.querySelector(".th-sheet"), th=sheet&&sheet.querySelector(".br-thread");
+        if(sheet&&th){
+          if(!sheet.querySelector(".tfs-jump")) sheet.insertAdjacentHTML("beforeend",`<button class="tfs-jump" onclick="tfsJump(event)"></button>`);
+          if(!th.dataset.tfs){ th.dataset.tfs="1"; th.addEventListener("scroll",()=>jumpSync(sheet),{passive:true}); }
+          /* opens at the newest message, once per task */
+          if(BOTTOM_FOR!==tid&&th.querySelector(".th-m")){ BOTTOM_FOR=tid; th.scrollTop=th.scrollHeight; requestAnimationFrame(()=>{ th.scrollTop=th.scrollHeight; jumpSync(sheet); }); }
+          jumpSync(sheet);
+        }
+      });
+      if(TFS&&!seen) TFS=null;
+      document.body.classList.toggle("tfs",!!TFS);
+    }catch(e){}
+    BUSY=false;
+  }
+  let q=0;
+  const mo=new MutationObserver(()=>{ if(BUSY||q) return; q=requestAnimationFrame(()=>{ q=0; apply(); }); });
+  const start=()=>{ const m=document.getElementById("main"); if(m) mo.observe(m,{childList:true,subtree:true}); apply(); };
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",start); else start();
+  document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&TFS&&!document.querySelector(".overlay.open,#bfv.open")){ TFS=null; apply(); } });
+  window.addEventListener("resize",()=>document.querySelectorAll("#main .br-open .th-sheet").forEach(jumpSync));
+})();
+</script>
 
 </body>
 </html>
