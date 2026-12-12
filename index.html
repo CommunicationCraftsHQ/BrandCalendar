@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.11 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.12 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.11 Cappadocia";
+const TOOL_VERSION="V122.12 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -69959,7 +69959,8 @@ body.dc-on #rvd-cust .sr .g{display:none}
    name from Your profile (else the sign-in name tidied), photos where uploaded — the same as @tags.
    V122.11 (mockup 10, pick M1): messages that come in while you are on another tab or app wait for you — on your
    return they show as pop-ups at the top right, one per person, up to 3 (then "and N more · Open chats"), and stay
-   until you close them or reply. A link ?chat=<id> (used by Mac/Windows/phone alerts) opens that chat. */
+   until you close them or reply. A link ?chat=<id> (used by Mac/Windows/phone alerts) opens that chat.
+   V122.12: the same pop-ups also appear when the Calendar opens (or reloads) and chats are still unread. */
 body.cht-has #cc-ver{display:none!important}
 #cht-row{display:flex;align-items:center;gap:8px;margin:8px 0 8px;padding:8px 10px;border:1px solid var(--div,#E7E5E0);background:#fff;border-radius:9px;
   font:inherit;font-size:13px;font-weight:600;color:var(--text,#0D0D0D);cursor:pointer;width:100%;box-sizing:border-box;text-align:left;flex:none}
@@ -70094,7 +70095,13 @@ body.cht-has #cc-ver{display:none!important}
     }
     if(!document.getElementById("cht-win")) document.body.insertAdjacentHTML("beforeend",`<div id="cht-side" onclick="event.stopPropagation()"></div><div id="cht-win" onclick="event.stopPropagation()"></div><div id="cht-toast" onclick="event.stopPropagation()"></div>`);
     verRow();
-    if(!CH.chan){ listen(); presence(); loadList().then(deepOpen); }
+    if(!CH.chan){ listen(); presence(); loadList().then(()=>{ deepOpen(); openPops(); }); }
+  }
+  /* on opening the Calendar: a pop-up that stays for every chat still unread (not muted, not the one just opened) */
+  function openPops(){
+    try{ CH.list.filter(c=>c.unread>0&&!c.muted&&c.last_sender!==ME.id&&!(winOn()&&CH.open===c.thread_id))
+      .sort((a,b)=>String(a.last_at).localeCompare(String(b.last_at)))
+      .forEach(c=>pop({tid:c.thread_id,sender:c.other,body:c.last_deleted?"Message deleted":c.last_body,at:c.last_at,n:c.unread},true)); }catch(e){}
   }
   function deepOpen(){
     let tid=""; try{ tid=sessionStorage.getItem("cc_chat_open")||""; sessionStorage.removeItem("cc_chat_open"); }catch(e){}
