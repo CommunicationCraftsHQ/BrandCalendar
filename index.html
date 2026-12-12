@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.4 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.5 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.4 Cappadocia";
+const TOOL_VERSION="V122.5 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -69755,6 +69755,197 @@ body.dc-on #rvd-cust .sr .g{display:none}
     if(!loading) write(h);
     return h;
   };
+})();
+</script>
+<style id="v12205-css">
+/* V122.5 — filters on the Deliveries, Pending payments and Renewals cards (mockups "03 - Deliveries card filters", "01 - Payments and Renewals filters") */
+.dc-h .dcf-chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px dashed #CFCAC1;border-radius:8px;background:#fff;font-size:12.5px;font-weight:700;color:#55524C;cursor:pointer;white-space:nowrap;margin-left:6px}
+.dc-h .dcf-chip:hover{border-color:#8A867E;color:var(--text,#1D1D1B)}
+.dc-h .dcf-chip .o{color:#8A867E;font-weight:600}
+.dc-h .dcf-tm{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 10px;border:1px solid #E7E3DC;border-radius:8px;background:#fff;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;margin-left:6px}
+.dc-h .dcf-tm i{font-size:14px;color:#55524C}.dc-h .dcf-tm.on b{color:var(--acc,#D23B2B)}.dc-h .dcf-tm .cv{color:#8A867E;font-size:13px}
+.dcf-fr{display:flex;gap:6px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid #F1EFEB;background:#FCFBF9}
+.dcf-fc{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 6px 0 10px;border-radius:13px;background:#1D1D1B;color:#fff;font-size:12px;font-weight:600;max-width:100%}
+.dcf-fc b{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dcf-fc .x{cursor:pointer;color:#BDBDBD;padding:0 4px}.dcf-fc .x:hover{color:#fff}
+.dcf-fc.rs{background:none;color:var(--acc,#D23B2B);font-weight:700;cursor:pointer;padding:0 6px}
+#dcf-pop{position:fixed!important;display:block!important;z-index:4000;width:280px;max-height:min(460px,calc(100vh - 140px));overflow:auto;padding:8px 6px}
+#dcf-pop .hd{font-weight:800;padding:4px 12px 8px;font-size:13px}
+#dcf-pop .ph{font-size:10.5px;font-weight:800;letter-spacing:.1em;color:#8A867E;padding:4px 12px 6px;text-transform:uppercase}
+#dcf-pop .bk{color:var(--acc,#D23B2B);font-weight:700;padding:4px 12px 6px;cursor:pointer;font-size:12.5px}
+#dcf-pop .it{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;cursor:pointer;font-size:13px}
+#dcf-pop .it:hover{background:#F6F4F1}#dcf-pop .it .c{margin-left:auto;color:#8A867E;font-size:12px;white-space:nowrap}
+#dcf-pop .it i.ti{width:18px;text-align:center;color:#8A867E;font-size:15px}#dcf-pop .it.sel{font-weight:700}
+#dcf-pop .sep{height:1px;background:#F1EFEB;margin:6px 4px}
+#dcf-pop .none{padding:10px 12px;color:#8A867E}
+</style>
+<script id="v12205-js">
+/* V122.5 Cappadocia — Chirag, 12 Dec 2026 (mockups approved):
+   · Deliveries: ＋ Filter (Account manager, Client status) · Time (the Deliveries tab's own periods) · Brands, right-aligned
+     in that order from the ⋯; on a half or one-third card only ＋ Filter shows and holds Time and Brands too.
+   · Pending payments and Renewals: ＋ Filter with Account manager, Group (the People & Access group of the client's
+     account manager) and India / International (the client's country; blank → the contract currency).
+   · Picked filters show as black chips under the header; × removes one, Reset clears all. They live on the section
+     (`t` time, `f` filters), so each saved view keeps its own.
+   · Every brand chip just says "Brands". The Deliveries tab and the Deliveries card's "See all" are gone. */
+(function(){
+  const E=escHtml, A=escAttr, live=b=>!!brands[b];
+  const sec=k=>(RVD.p&&RVD.p.sections||[]).find(s=>s.k===k);
+  const KS={dl:["am","st"],pay:["am","grp","loc"],rn:["am","grp","loc"]};
+  const LBL={am:["Account manager","ti-user-star"],st:["Client status","ti-progress-check"],grp:["Group","ti-users-group"],loc:["India / International","ti-world"]};
+  const WINS=[["today","Today"],["yest","Yesterday"],["tw","This week"],["lw","Last week"],["tm","This month"],["lm","Last month"]];
+  const winL=k=>(WINS.find(w=>w[0]===k)||[])[1]||"";
+  const narrow=k=>{ const s=sec(k); return s&&+s.w>0&&+s.w<=3; };
+  const fOf=k=>{ const s=sec(k); return (s&&s.f&&typeof s.f==="object")?s.f:{}; };
+  const tOf=k=>{ const s=sec(k); return s&&s.t&&winL(s.t)?s.t:""; };
+  const save=()=>{ try{ rvdPrefsSave(); }catch(e){} };
+  /* the extra facts: groups, countries, contract currency */
+  const META={grp:{},country:{},cur:{},ok:false,busy:false};
+  async function metaLoad(){
+    if(META.ok||META.busy) return; META.busy=true;
+    try{
+      const [g,c,k]=await Promise.all([sb.rpc("people_hr_basic"),sb.from("brands").select("id,country").limit(3000),sb.from("service_contracts").select("brand_id,currency,start_date").is("deleted_at",null).limit(5000)]);
+      (g.data||[]).forEach(x=>{ if(x.hr_team) META.grp[x.user_id]=x.hr_team; });
+      (c.data||[]).forEach(x=>{ if(x.country) META.country[x.id]=String(x.country); });
+      (k.data||[]).sort((a,b)=>String(a.start_date||"").localeCompare(String(b.start_date||""))).forEach(x=>{ if(x.currency) META.cur[x.brand_id]=String(x.currency).toUpperCase(); });
+      META.ok=true;
+    }catch(e){}
+    META.busy=false; try{ if(view==="review") rvdPaint(); }catch(e){}
+  }
+  const amsOf=b=>{ try{ return (TEAM_AM&&TEAM_AM[b])||[]; }catch(e){ return []; } };
+  const amName=id=>{ try{ const p=personById(id); return p?String(p.name||p.email||"").split("@")[0]:"Someone"; }catch(e){ return "Someone"; } };
+  const grpOf=b=>{ const g=[...new Set(amsOf(b).map(u=>META.grp[u]).filter(Boolean))]; return g.length?g:["Not set"]; };
+  const locOf=b=>{ const c=META.country[b]; if(c) return /^india$/i.test(c.trim())?"India":"International"; const cu=META.cur[b]; if(cu) return cu==="INR"?"India":"International"; return "India"; };
+  const valsOf=(k,f,b,row)=>f==="am"?(amsOf(b).length?amsOf(b).map(amName):["No account manager"]):f==="grp"?grpOf(b):f==="loc"?[locOf(b)]
+    :f==="st"?[row&&row.status==="approved"?"Approved":row&&row.status==="changes"?"Changes asked":"Waiting for client"]:[];
+  const passes=(k,b,row)=>{ const F=fOf(k); return Object.keys(F).every(f=>!Array.isArray(F[f])||!F[f].length||valsOf(k,f,b,row).some(v=>F[f].indexOf(v)>-1)); };
+  /* Deliveries over a chosen period */
+  const PER={};
+  async function perLoad(t){
+    if(PER[t]&&(PER[t].busy||Date.now()-PER[t].at<120000)) return; PER[t]={busy:true,at:0};
+    try{
+      const was=ACX.win; ACX.win=t; let a,b; try{ [a,b]=acxRange(); } finally{ ACX.win=was; }
+      const r=await sb.from("deliverable_versions").select("id,deliverable_id,task_id,brand_id,version,status,created_at,created_by").is("deleted_at",null).gte("created_at",a.toISOString()).lt("created_at",b.toISOString()).order("created_at",{ascending:false}).limit(2000);
+      if(r.error) throw r.error;
+      const rows=(r.data||[]).filter(x=>live(x.brand_id)), none={data:[]};
+      const dids=[...new Set(rows.map(x=>x.deliverable_id).filter(Boolean))].slice(0,800), tids=[...new Set(rows.map(x=>x.task_id).filter(Boolean))].slice(0,800);
+      const [allv,dn,tt]=await Promise.all([
+        dids.length?sb.from("deliverable_versions").select("id,deliverable_id,task_id,brand_id,version,status,created_at,created_by,message_id,filed_at").in("deliverable_id",dids).is("deleted_at",null).limit(5000):none,
+        dids.length?sb.from("task_deliverables").select("id,name").in("id",dids):none,
+        tids.length?sb.from("branding_tasks").select("id,title").in("id",tids).limit(800):none]);
+      const NM=Object.fromEntries((dn.data||[]).map(x=>[x.id,x.name])), byD=new Map();
+      (allv.data||[]).forEach(v=>{ let g=byD.get(v.deliverable_id); if(!g){ g={did:v.deliverable_id,bid:v.brand_id,tid:v.task_id,name:NM[v.deliverable_id]||"Delivery",vs:[],last:""}; byD.set(v.deliverable_id,g); } g.vs.push(v); if(v.created_at>g.last) g.last=v.created_at; });
+      byD.forEach(g=>g.vs.sort((x,y)=>x.version-y.version));
+      PER[t]={rows,vers:allv.data||[],all:[...byD.values()].filter(g=>live(g.bid)),tkT:Object.fromEntries((tt.data||[]).map(x=>[x.id,x.title||""])),at:Date.now(),busy:false};
+    }catch(e){ PER[t]={err:String(e&&e.message||e),at:Date.now(),busy:false}; }
+    try{ if(view==="review") rvdPaint(); }catch(e){}
+  }
+  /* each card draws only what passes */
+  const swap=(o,key,v,fn)=>{ const keep=o[key]; o[key]=v; try{ return fn(); } finally{ o[key]=keep; } };
+  const s0=rvdSec;
+  rvdSec=function(k){
+    if(!KS[k]) return s0.apply(this,arguments);
+    const me=this, args=arguments, run=()=>s0.apply(me,args);
+    try{
+      if(k==="dl"){
+        const D=RVD.d||(RVD.d={}), t=tOf("dl"); let src=D.dlRows||[], vers=D.dlVers, all=D.dlAll, tk=D.tkT||{}, wait=false;
+        if(t){ const P=PER[t]; if(!P||P.busy||(!P.rows&&!P.err)){ perLoad(t); wait=true; src=[]; } else if(P.rows){ src=P.rows; vers=P.vers; all=P.all; tk=Object.assign({},tk,P.tkT); } else src=[]; }
+        const rows=src.filter(r=>passes("dl",r.brand_id,r));
+        let h=swap(D,"dlVers",vers,()=>swap(D,"dlAll",all,()=>swap(D,"tkT",tk,()=>swap(D,"dlN",new Set(rows.map(r=>r.deliverable_id)).size,()=>swap(D,"dlRows",rows,run)))));
+        if(t){ h=h.replace(/>last 7 days</,">"+E(winL(t).toLowerCase())+"<").replace("Nothing delivered in the last 7 days.",wait?"Loading…":"Nothing delivered "+E(winL(t).toLowerCase())+"."); }
+        return h;
+      }
+      if(k==="pay"){ const ok=r=>passes("pay",r.client_id,null);
+        return swap(DC,"bills",(DC.bills||[]).filter(ok),()=>{ const R=window.RVX; return R?swap(R,"pay",(R.pay||[]).filter(ok),run):run(); }); }
+      if(k==="rn"&&ACX.so){ return swap(ACX.so,"rows",(ACX.so.rows||[]).filter(r=>passes("rn",r.brand_id,null)),run); }
+    }catch(e){}
+    return run();
+  };
+  /* the header: ＋ Filter · Time · Brands, then ⋯ */
+  function deco(){
+    try{
+      ["fo","mt","dl","pd"].forEach(k=>{ const c=document.querySelector(`#rvd-s-${k} .dc-h .dc-bc, #rvd-s-${k} .dc-h .rvx-chip`); if(c&&!c.dataset.br){ c.dataset.br="1"; c.innerHTML=`<i class="ti ti-building-store"></i>Brands<i class="ti ti-chevron-down"></i>`; } });
+      Object.keys(KS).forEach(k=>{
+        const card=document.getElementById("rvd-s-"+k); if(!card) return; const h=card.querySelector(".dc-h"); if(!h) return;
+        const sig=JSON.stringify([fOf(k),tOf(k),narrow(k),META.ok]);
+        if(h.dataset.dcf===sig&&h.querySelector(".dcf-chip")) return;
+        h.dataset.dcf=sig;
+        h.querySelectorAll(".dcf-chip,.dcf-tm").forEach(x=>x.remove());
+        if(k==="dl"){ h.querySelectorAll(".dc-lk").forEach(x=>x.remove()); }
+        const n=narrow(k), F=fOf(k), cnt=Object.values(F).filter(v=>Array.isArray(v)&&v.length).length+(k==="dl"&&n&&tOf(k)?1:0);
+        const bc=h.querySelector(".dc-bc"); if(bc) bc.style.display=(k==="dl"&&n)?"none":"";
+        let html=`<span class="dcf-chip" onclick="event.stopPropagation();dcfOpen(event,'${k}')"><i class="ti ti-plus"></i>Filter${cnt?` <span class="o">${cnt}</span>`:""}</span>`;
+        if(k==="dl"&&!n){ const t=tOf("dl"); html+=`<span class="dcf-tm${t?" on":""}" onclick="event.stopPropagation();dcfOpen(event,'dl','time')"><i class="ti ti-calendar"></i><b>${t?E(winL(t)):"Time"}</b><i class="ti ti-chevron-down cv"></i></span>`; }
+        const sp=h.querySelector(".sp"); if(sp) sp.insertAdjacentHTML("afterend",html);
+        /* the black chips */
+        card.querySelectorAll(":scope > .dcf-fr").forEach(x=>x.remove());
+        const chips=[]; if(k==="dl"&&n&&tOf("dl")) chips.push(`<span class="dcf-fc">Time: <b>${E(winL(tOf("dl")))}</b><span class="x" onclick="dcfTime('')">×</span></span>`);
+        Object.keys(F).forEach(f=>{ if(Array.isArray(F[f])&&F[f].length&&LBL[f]) chips.push(`<span class="dcf-fc">${E(LBL[f][0])}: <b>${E(F[f].join(", "))}</b><span class="x" onclick="dcfClear('${k}','${f}')">×</span></span>`); });
+        if(chips.length){ chips.push(`<span class="dcf-fc rs" onclick="dcfClear('${k}')">Reset</span>`); h.insertAdjacentHTML("afterend",`<div class="dcf-fr">${chips.join("")}</div>`); }
+      });
+    }catch(e){}
+  }
+  let raf=0; const soon=()=>{ if(raf) return; raf=requestAnimationFrame(()=>{ raf=0; deco(); }); };
+  new MutationObserver(soon).observe(document.body,{childList:true,subtree:true});
+  const p0=rvdPaint; rvdPaint=function(){ const r=p0.apply(this,arguments); try{ deco(); if(view==="review") metaLoad(); }catch(e){} return r; };
+  rvPaint=function(){ rvdPaint(); };
+  /* the menu */
+  let PK=null, PV=null;
+  function close(){ const m=document.getElementById("dcf-pop"); if(m) m.remove(); PK=null; PV=null; }
+  window.dcfClose=close;
+  function counts(k,f){
+    const m=new Map(), add=v=>m.set(v,(m.get(v)||0)+1);
+    if(k==="dl"){ const t=tOf("dl"), P=t?PER[t]:null, src=(P&&P.rows)||(t?[]:((RVD.d||{}).dlRows||[])), S=(typeof dcSecBrands==="function"&&dcSecBrands("dl"))||null;
+      src.filter(r=>!S||S.has(r.brand_id)).forEach(r=>valsOf(k,f,r.brand_id,r).forEach(add));
+      if(f==="st") ["Waiting for client","Changes asked","Approved"].forEach(v=>{ if(!m.has(v)) m.set(v,0); }); }
+    else if(k==="pay"){ const src=DC.billsOk?DC.bills:((window.RVX&&RVX.pay)||[]); const seen=new Set(); src.forEach(r=>{ if(seen.has(r.client_id)) return; seen.add(r.client_id); valsOf(k,f,r.client_id).forEach(add); }); }
+    else { const seen=new Set(); ((ACX.so&&ACX.so.rows)||[]).forEach(r=>{ if(!live(r.brand_id)||seen.has(r.brand_id)) return; seen.add(r.brand_id); valsOf(k,f,r.brand_id).forEach(add); }); }
+    if(f==="loc") ["India","International"].forEach(v=>{ if(!m.has(v)) m.set(v,0); });
+    return [...m.entries()].sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(String(b[0])));
+  }
+  function html(){
+    const k=PK, n=narrow(k), F=fOf(k);
+    if(PV==="time"){ const t=tOf("dl"); return (n?`<div class="bk" onclick="dcfShow('')">‹ Filter by…</div>`:"")+`<div class="ph">Period</div>`+WINS.map(([w,l])=>`<div class="it${t===w?" sel":""}" onclick="dcfTime('${w}')">${E(l)}${t===w?'<span class="c"><i class="ti ti-check"></i></span>':""}</div>`).join(""); }
+    if(PV){ const on=new Set(F[PV]||[]), xs=counts(k,PV);
+      return `<div class="bk" onclick="dcfShow('')">‹ ${E(LBL[PV][0])}</div>`+(xs.length?xs.map(([v,c])=>`<div class="it" onclick="dcfTog('${A(v)}')"><span class="brk-bx${on.has(v)?" on":""}">${on.has(v)?"✓":""}</span>${E(v)}<span class="c">${c}</span></div>`).join(""):`<div class="none">${META.ok?"Nothing to pick here.":"Loading…"}</div>`); }
+    let h=`<div class="hd">Filter by…</div>`;
+    if(k==="dl"&&n){ const t=tOf("dl"); h+=`<div class="it" onclick="dcfShow('time')"><i class="ti ti-calendar"></i>Time<span class="c">${t?E(winL(t)):"Last 7 days"} ›</span></div><div class="it" onclick="dcfBrands(event)"><i class="ti ti-building-store"></i>Brands<span class="c">›</span></div><div class="sep"></div>`; }
+    return h+KS[k].map(f=>`<div class="it" onclick="dcfShow('${f}')"><i class="ti ${LBL[f][1]}"></i>${E(LBL[f][0])}<span class="c">${(F[f]||[]).length?(F[f]||[]).length+" picked":counts(k,f).length}</span></div>`).join("");
+  }
+  function paint(){ const m=document.getElementById("dcf-pop"); if(m) m.innerHTML=html(); }
+  window.dcfOpen=function(ev,k,v){
+    const same=PK===k&&PV===(v||null); close(); if(same) return; try{ dcBpClose(); }catch(e){}
+    PK=k; PV=v||null; metaLoad().then(paint);
+    const m=document.createElement("div"); m.id="dcf-pop"; m.className="bpanel right open"; m.innerHTML=html(); m.addEventListener("click",e=>e.stopPropagation()); document.body.appendChild(m);
+    const t=ev&&(ev.currentTarget||ev.target), a=t&&t.getBoundingClientRect?t.getBoundingClientRect():null;
+    if(a){ m.style.top=(a.bottom+6)+"px"; m.style.left=Math.max(8,Math.min(a.right-280,window.innerWidth-288))+"px"; m.style.right="auto"; }
+  };
+  window.dcfShow=v=>{ PV=v||null; paint(); };
+  const redraw=()=>{ try{ rvdPaint(); }catch(e){} };
+  window.dcfTog=function(v){ const k=PK, f=PV; if(!k||!f) return; const s=sec(k); if(!s) return; const F=Object.assign({},fOf(k)), cur=new Set(F[f]||[]); cur.has(v)?cur.delete(v):cur.add(v); F[f]=[...cur]; if(!F[f].length) delete F[f]; s.f=Object.keys(F).length?F:undefined; if(!s.f) delete s.f; save(); redraw(); paint(); };
+  window.dcfTime=function(w){ const s=sec("dl"); if(!s) return; if(!w||s.t===w) delete s.t; else s.t=w; save(); redraw(); if(narrow("dl")&&PK) { PV=null; paint(); } else close(); };
+  window.dcfClear=function(k,f){ const s=sec(k); if(!s) return; if(f){ const F=Object.assign({},fOf(k)); delete F[f]; if(Object.keys(F).length) s.f=F; else delete s.f; } else { delete s.f; if(k==="dl"&&narrow("dl")) delete s.t; } save(); redraw(); paint(); };
+  window.dcfBrands=function(ev){ const bc=document.querySelector("#rvd-s-dl .dc-h"); close(); try{ dcBpOpen({currentTarget:bc.querySelector(".dcf-chip")||bc},"dl"); }catch(e){} };
+  document.addEventListener("click",close);
+  window.addEventListener("resize",close);
+  /* the settings ride with the section, the saved views and the prefs */
+  try{ const n0=rvdNorm; rvdNorm=function(p){ const r=n0.apply(this,arguments);
+    try{ const src=new Map(((p&&p.sections)||[]).filter(Boolean).map(s=>[s.k,s])); r.sections.forEach(s=>{ const o=src.get(s.k); if(!o) return; if(o.t&&winL(o.t)) s.t=o.t; if(o.f&&typeof o.f==="object") s.f=o.f; }); }catch(e){}
+    return r; }; }catch(e){}
+  try{ if(RVD.loaded&&RVD.p) RVD.p=rvdNorm(RVD.p); }catch(e){}
+  try{ const nw=SVA.review.now, pt=SVA.review.put;
+    SVA.review.now=function(){ const r=nw.apply(this,arguments); try{ r.dash.sections.forEach(x=>{ const s=sec(x.k); if(!s) return; if(s.t) x.t=s.t; if(s.f) x.f=JSON.parse(JSON.stringify(s.f)); }); }catch(e){} return r; };
+    SVA.review.put=function(v){ const r=pt.apply(this,arguments);
+      try{ if(v&&v.dash&&Array.isArray(v.dash.sections)){ v.dash.sections.forEach(x=>{ const s=sec(x.k); if(!s) return; if(x.t&&winL(x.t)) s.t=x.t; else delete s.t; if(x.f&&typeof x.f==="object") s.f=JSON.parse(JSON.stringify(x.f)); else delete s.f; }); save(); } }catch(e){}
+      return r; };
+  }catch(e){}
+  /* the Deliveries tab is gone: the card does its job */
+  const t0=acTab; acTab=function(t){ if(t==="dlv"){ try{ setView("review"); }catch(e){} return; } return t0.apply(this,arguments); };
+  const strip=()=>document.querySelectorAll('.brl-lens [data-tab="dlv"]').forEach(x=>x.remove());
+  try{ const b0=acBar; acBar=function(){ if(AC.tab==="dlv") AC.tab="dlb"; const r=b0.apply(this,arguments); try{ strip(); }catch(e){} return r; }; }catch(e){}
+  try{ const g0=acGo; acGo=function(){ if(AC.tab==="dlv") AC.tab="dlb"; return g0.apply(this,arguments); }; }catch(e){}
+  try{ if(AC.tab==="dlv") AC.tab="dlb"; }catch(e){}
+  const rp=rvdPaint; rvdPaint=function(){ const r=rp.apply(this,arguments); try{ strip(); }catch(e){} return r; };
+  rvPaint=function(){ rvdPaint(); };
 })();
 </script>
 </body>
