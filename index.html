@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V121.4 Cappadocia"/>
+<meta name="cc-tool-version" content="V121.5 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V121.4 Cappadocia";
+const TOOL_VERSION="V121.5 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -68793,7 +68793,7 @@ body.dc-on #rvd-cust .sr .g{display:none}
    Super administrator only until released. */
 (function(){
   const E=escHtml, A=escAttr;
-  const ON=()=>{ try{ return typeof isSuperAdmin==="function"&&isSuperAdmin()&&actorKind()!=="client"; }catch(e){ return false; } };
+  const ON=()=>{ try{ return actorKind()!=="client"; }catch(e){ return false; } };   /* V121.5 — released to the whole team, Chirag 12 Dec */
   const live=b=>!!brands[b];
   const bnm=b=>E(String((brands[b]||{}).name||""));
   const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -69297,5 +69297,110 @@ body.dc-on #rvd-cust .sr .g{display:none}
   document.addEventListener("click",e=>{ if(Q&&!(e.target.closest&&e.target.closest("#rvx-bp"))) Q=0; },true);
 })();
 </script>
+<style id="v12105-css">
+#dc-bp{position:fixed!important;display:block!important;z-index:4000;width:300px;max-height:min(460px,calc(100vh - 140px));overflow:auto}
+#dc-bp .brow{cursor:pointer}#dc-bp .brow.off .bnm{color:#8A867E}
+#dc-bp .rvx-q{display:block;margin:6px 10px 4px;width:calc(100% - 20px);height:32px;border:1px solid #E7E3DC;border-radius:8px;padding:0 10px;font-size:13px;box-sizing:border-box}
+#dc-bp .dc-my{display:flex;align-items:center;gap:10px;margin:2px 10px 6px;padding:9px 10px;border-radius:10px;background:#FAF9F7;border:1px solid #F1EFEB;cursor:pointer}
+#dc-bp .dc-my .t{flex:1;min-width:0}#dc-bp .dc-my b{display:block;font-size:13px;font-weight:700}#dc-bp .dc-my small{display:block;color:#8A867E;font-size:11.5px;line-height:1.35}
+#dc-bp .dc-tg2{width:34px;height:20px;border-radius:10px;background:#D9D5CD;position:relative;flex:none}
+#dc-bp .dc-tg2:after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .12s}
+#dc-bp .dc-tg2.on{background:#D23B2B}#dc-bp .dc-tg2.on:after{left:16px}
+#dc-bp .dc-bh{padding:8px 16px 4px;font-size:10.5px;font-weight:800;letter-spacing:.1em;color:#8A867E;text-transform:uppercase}
+#dc-bp .dc-tm{margin-left:auto;font-size:11px;color:#8A867E;flex:none}
+.dc-h .dc-bc{margin-left:6px}
+</style>
+<script id="v12105-js">
+/* V121.5 — the same brand picker on Meetings, Deliveries and Productions; each section keeps its own list.
+   A section's list lives on its row in RVD.p.sections as `b` (brand ids, plus "__team" while My team's brands is on).
+   No list = every brand the person may see there. */
+(function(){
+  const TEAM="__team", K={mt:"Meetings",dl:"Deliveries",pd:"Productions"}, E=escHtml, A=escAttr, live=b=>!!brands[b];
+  const nm=b=>String((brands[b]||{}).name||"");
+  const sec=k=>(RVD.p.sections||[]).find(s=>s.k===k);
+  const scopeAll=()=>{ let s=null; try{ s=dcBrandScope(); }catch(e){} return Object.keys(brands).filter(b=>live(b)&&(!s||s.has(b))); };
+  function cand(k){
+    let C=scopeAll();
+    if(k==="pd"){ try{ const P=new Set(((ACX.pr&&ACX.pr.months)||[]).map(m=>m.brand_id)); if(ACX.pr&&ACX.pr.ok) C=C.filter(b=>P.has(b)); }catch(e){} }
+    return C.sort((a,b)=>nm(a).localeCompare(nm(b),undefined,{sensitivity:"base"}));
+  }
+  const team=()=>((RVD.team||[]).filter(live));
+  const teamOn=k=>{ const s=sec(k); return !!(s&&Array.isArray(s.b)&&s.b.indexOf(TEAM)>-1); };
+  /* the brands a section shows; null = no filter at all */
+  function eff(k){
+    const s=sec(k), C=new Set(cand(k)), sc=(()=>{ try{ return dcBrandScope(); }catch(e){ return null; } })();
+    if(!s||!Array.isArray(s.b)) return sc?C:null;
+    const out=new Set(s.b.filter(b=>b!==TEAM&&C.has(b))); if(teamOn(k)) team().forEach(b=>{ if(C.has(b)) out.add(b); }); return out;
+  }
+  function setB(k,list,on){ const s=sec(k); if(!s) return; s.b=on===null?null:[...new Set(list)].filter(live).slice(0,80).concat(on?[TEAM]:[]); rvdPrefsSave(); }
+  /* keep the list through every read of the prefs */
+  try{ const n0=rvdNorm; rvdNorm=function(p){ const r=n0.apply(this,arguments);
+    try{ const src=new Map(((p&&p.sections)||[]).filter(Boolean).map(s=>[s.k,s])); r.sections.forEach(s=>{ const o=src.get(s.k); if(o&&Array.isArray(o.b)) s.b=o.b.slice(0,81).map(String); }); }catch(e){}
+    return r; }; }catch(e){}
+  try{ if(RVD.loaded&&RVD.p) RVD.p=rvdNorm(RVD.p); }catch(e){}
+  /* each section draws only its brands */
+  const swap=(o,key,v,fn)=>{ const keep=o[key]; o[key]=v; try{ return fn(); } finally{ o[key]=keep; } };
+  const s0=rvdSec;
+  rvdSec=function(k){
+    if(!K[k]) return s0.apply(this,arguments);
+    const S=eff(k), me=this, args=arguments, run=()=>s0.apply(me,args);
+    let h;
+    try{
+      if(!S) h=run();
+      else if(k==="mt"){ const X=RVD.x||(RVD.x={}); h=swap(X,"mt",(X.mt||[]).filter(m=>S.has(m.brand_id)),run); }
+      else if(k==="dl"){ const D=RVD.d||(RVD.d={}), rows=(D.dlRows||[]).filter(r=>S.has(r.brand_id));
+        h=swap(D,"dlN",new Set(rows.map(r=>r.deliverable_id)).size,()=>swap(D,"dlRows",rows,run)); }
+      else if(k==="pd"&&ACX.pr){ h=swap(ACX.pr,"months",(ACX.pr.months||[]).filter(m=>S.has(m.brand_id)),run); }
+      else h=run();
+    }catch(e){ h=run(); }
+    return h;
+  };
+  function chipHtml(k){ const C=cand(k), S=eff(k), n=S?S.size:C.length;
+    return `<span class="rvx-chip dc-bc" data-bk="${k}" onclick="event.stopPropagation();dcBpOpen(event,'${k}')"><i class="ti ti-building-store"></i>${n} <span class="o">of ${C.length} brands</span><i class="ti ti-chevron-down"></i></span>`; }
+  function chips(){
+    Object.keys(K).forEach(k=>{ const h=document.querySelector(`#rvd-s-${k} .dc-h`); if(!h) return;
+      const old=h.querySelector(".dc-bc"); if(old) old.remove();
+      const sp=h.querySelector(".sp"); if(sp) sp.insertAdjacentHTML("afterend",chipHtml(k)); });
+  }
+  const p0=rvdPaint; rvdPaint=function(){ const r=p0.apply(this,arguments); try{ chips(); }catch(e){} return r; };
+  rvPaint=function(){ rvdPaint(); };
+  /* a change in the picker redraws that one section */
+  function paintSec(k){ const c=document.getElementById("rvd-s-"+k); if(!c) return;
+    if(k==="pd"){ rvdPaint(); return; }
+    try{ c.innerHTML=rvdSec(k); chips(); }catch(e){ rvdPaint(); } }
+  /* the picker */
+  let BK=null, BQ="";
+  function html(){
+    const k=BK, C=cand(k), S=eff(k)||new Set(C), T=new Set(team().filter(b=>C.indexOf(b)>-1)), q=BQ.trim().toLowerCase();
+    const xs=C.filter(b=>!q||nm(b).toLowerCase().includes(q)), mine=xs.filter(b=>T.has(b)), rest=xs.filter(b=>!T.has(b));
+    const row=b=>`<div class="brow${S.has(b)?"":" off"}" onclick="dcBpFlip('${A(b)}')"><span class="brk-bx${S.has(b)?" on":""}">${S.has(b)?"✓":""}</span><span class="bnm">${E(nm(b))}</span>${T.has(b)?'<span class="dc-tm">your team</span>':""}</div>`;
+    return `<div class="brk-ioh sv-h2"><span class="sv-rs" onclick="event.stopPropagation();dcBpReset()">Reset</span><span class="rvw-wh" style="margin-left:auto">${[...S].filter(b=>C.indexOf(b)>-1).length} of ${C.length}</span></div>`
+      +`<input class="rvx-q" placeholder="Search brands…" value="${A(BQ)}" oninput="dcBpQ(this.value)">`
+      +`<div class="dc-my" onclick="dcBpTeam()"><span class="t"><b>My team's brands</b><small>${T.size?T.size+(T.size===1?" brand":" brands")+" you are in the team of · new ones join on their own":"You are not in the team of any brand yet"}</small></span><span class="dc-tg2${teamOn(k)?" on":""}"></span></div>`
+      +(mine.length?`<div class="dc-bh">Your team's brands</div>`+mine.map(row).join(""):"")
+      +(rest.length&&mine.length?`<div class="dc-bh">Other brands</div>`:"")+rest.map(row).join("")
+      +(xs.length?"":`<div class="rvd-e">No brand matches.</div>`);
+  }
+  function repaint(){ const m=document.getElementById("dc-bp"); if(!m) return; const f=document.activeElement&&document.activeElement.classList.contains("rvx-q"); m.innerHTML=html(); if(f){ const q=m.querySelector(".rvx-q"); q.focus(); q.setSelectionRange(q.value.length,q.value.length); } }
+  window.dcBpClose=function(){ const m=document.getElementById("dc-bp"); if(m) m.remove(); BK=null; BQ=""; };
+  window.dcBpOpen=function(ev,k){
+    const was=BK; dcBpClose(); if(was===k) return; try{ rvxBpClose(); }catch(e){}
+    BK=k; const m=document.createElement("div"); m.id="dc-bp"; m.className="bpanel right open"; m.innerHTML=html();
+    m.addEventListener("click",e=>e.stopPropagation()); document.body.appendChild(m);
+    const t=ev&&(ev.currentTarget||ev.target), a=t&&t.getBoundingClientRect?t.getBoundingClientRect():null;
+    if(a){ m.style.top=(a.bottom+6)+"px"; m.style.left=Math.max(8,Math.min(a.right-300,window.innerWidth-308))+"px"; m.style.right="auto"; }
+  };
+  window.dcBpQ=function(v){ BQ=v; repaint(); };
+  window.dcBpFlip=function(b){ const k=BK; if(!k) return; const C=cand(k), cur=[...(eff(k)||new Set(C))].filter(x=>C.indexOf(x)>-1), on=cur.indexOf(b)>-1;
+    let keepTeam=teamOn(k); if(on&&team().indexOf(b)>-1) keepTeam=false;
+    setB(k,on?cur.filter(x=>x!==b):cur.concat(b),keepTeam); repaint(); paintSec(k); };
+  window.dcBpTeam=function(){ const k=BK; if(!k) return; const C=cand(k), cur=[...(eff(k)||new Set(C))].filter(x=>C.indexOf(x)>-1), T=team().filter(b=>C.indexOf(b)>-1), on=!teamOn(k);
+    setB(k,on?cur.concat(T):cur.filter(b=>T.indexOf(b)<0),on); repaint(); paintSec(k); };
+  window.dcBpReset=function(){ const k=BK; if(!k) return; setB(k,null,null); repaint(); paintSec(k); };
+  document.addEventListener("click",()=>dcBpClose());
+  window.addEventListener("resize",()=>dcBpClose());
+})();
+</script>
+
 </body>
 </html>
