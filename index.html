@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.99 Cappadocia"/>
+<meta name="cc-tool-version" content="V121.0 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.99 Cappadocia";
+const TOOL_VERSION="V121.0 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -67430,7 +67430,7 @@ const CC_DELIVERABLES = {
     const rows=[...box.querySelectorAll(".mdb-trow.bfav")];
     const builtin=rows.some(r=>r.dataset.sfav!=null||(String(r.dataset.fav||"").startsWith("__")&&r.dataset.fav!=="__default"));
     let dr=box.querySelector('[data-fav="__default"]');
-    if(builtin){ if(dr) dr.remove(); }
+    if(builtin||(TOP==="review"&&document.body.classList.contains("dc-on"))){ if(dr) dr.remove(); }   /* V121.0 — on the Dashboard "All" is a saved view like any other */
     else{
       if(!dr){ box.insertAdjacentHTML("afterbegin",`<div class="mdb-trow bfav" data-fav="__default" onclick="sdDefPick()"><span class="bfav-st">★</span><span class="nm">All</span><span class="ct"></span></div>`); dr=box.firstElementChild; }
       const other=rows.some(r=>r!==dr&&r.classList.contains("on"));
@@ -69056,6 +69056,26 @@ body.dc-on #rvd-cust .sr .g{display:none}
         try{ svSide(page); }catch(e){} } }catch(e){}
       return r; };
   }catch(e){}
+  /* V121.0 — saved views tell apart layouts that differ only in hidden columns */
+  try{ const mt0=svMatch; svMatch=function(spec,now){ const r=mt0.apply(this,arguments); if(!r||!(spec&&spec.dash&&now&&now.dash)) return r;
+      const cOf=d=>{ const o={}; (d.sections||[]).forEach(x=>{ o[x.k]=(x.c||[]).slice().sort().join(","); }); return o; }, a=cOf(spec.dash), b=cOf(now.dash);
+      return Object.keys(a).every(k=>(a[k]||"")===(b[k]||"")); }; }catch(e){}
+  /* V121.0 — "All" becomes a saved view of its own, so it can be renamed, updated or removed like the rest */
+  let allBusy=false;
+  async function ensureAll(){
+    if(allBusy||!ON()||typeof SVX==="undefined"||!SVX.ok) return; const F="cc-rvd-allmade-"+(ME&&ME.id||"");
+    try{ if(localStorage.getItem(F)) return; }catch(e){ return; }
+    if(svMine("review").some(x=>String(x.name).trim().toLowerCase()==="all")){ try{ localStorage.setItem(F,"1"); }catch(e){} return; }
+    allBusy=true;
+    try{ const spec={f:[],q:"",dash:{sections:(RVD.p.sections||[]).map(x=>({k:x.k,on:true,w:x.w||2})),fol:RVD.p.fol?RVD.p.fol.slice():null}};
+      const r=await sb.from("saved_views").insert({tool:"calendar",page:SVA.review.pk(),name:"All",spec,sort:0}).select("id,name,spec,sort,page").single();
+      if(!r.error&&r.data){ SVX.rows.unshift(r.data); try{ localStorage.setItem(F,"1"); }catch(e){}
+        try{ const d=await sb.from("view_defaults").select("view_key").eq("tool","calendar").eq("page",SVA.review.pk()).maybeSingle();
+          if(!d.error&&(!d.data||d.data.view_key==="__default")) await sb.from("view_defaults").upsert({tool:"calendar",page:SVA.review.pk(),view_key:String(r.data.id),updated_at:new Date().toISOString()},{onConflict:"user_email,tool,page"}); }catch(e){}
+        try{ svSide("review"); }catch(e){} } }catch(e){}
+    allBusy=false;
+  }
+  const ea=rvdLoad; rvdLoad=async function(){ const r=await ea.apply(this,arguments); try{ if(view==="review") setTimeout(ensureAll,1500); }catch(e){} return r; };
   const clean=()=>{ try{ localStorage.removeItem("cc-rvd-dirty-"+(ME&&ME.id||"")); }catch(e){} };
   /* V120.97 — picking a view on the Dashboard: a view already on stays on (no switching off, no reload); the page redraws without a reload */
   try{ const pk0=svxPick; svxPick=function(page,id){ if(page==="review"&&ON()){ if(!byHand()&&dirty()) return;
@@ -69128,7 +69148,11 @@ body.dc-on #rvd-cust .sr .g{display:none}
   window.dcMenu=function(ev,k){ ev.stopPropagation(); const was=DC.menu; closeMenu(); if(was===k) return;
     const m=document.createElement("div"); m.id="dc-pop"; m.className="dc-pop"; m.innerHTML=menuHtml(k); m.addEventListener("click",e=>e.stopPropagation());
     document.body.appendChild(m); place(m,ev,270); DC.menu=k; };
-  const reMenu=k=>{ const m=document.getElementById("dc-pop"); if(m&&DC.menu===k) m.innerHTML=menuHtml(k); };
+  const reMenu=k=>{ const m=document.getElementById("dc-pop"); if(!(m&&DC.menu===k)) return; m.innerHTML=menuHtml(k);
+    /* V121.0 — the menu stays beside its own ⋯ when the section changes size or place */
+    requestAnimationFrame(()=>{ try{ const b=document.querySelector(`#rvd-s-${k} .dc-mn`); if(!b){ closeMenu(); return; } const a=b.getBoundingClientRect();
+      if(a.bottom<0||a.top>window.innerHeight){ b.scrollIntoView({block:"center"}); } const r=b.getBoundingClientRect();
+      m.style.top=Math.max(8,Math.min(r.bottom+6,window.innerHeight-m.offsetHeight-8))+"px"; m.style.left=Math.max(8,Math.min(r.right-270,window.innerWidth-278))+"px"; }catch(e){} }); };
   window.dcW=function(k,w){ const s=sec(k); if(!s) return; RVD.p.sections.forEach(x=>{ if([6,4,3,2].indexOf(+x.w)<0) x.w=2; }); s.w=w; save(); rvdPaint(); reMenu(k); };
   window.dcCol=function(k,c){ const s=sec(k); if(!s) return; s.c=Array.isArray(s.c)?s.c.slice():[]; const i=s.c.indexOf(c); i>-1?s.c.splice(i,1):s.c.push(c); save(); rvdPaint(); reMenu(k); };
   window.dcHide=function(k){ closeMenu(); const s=sec(k); if(!s) return; s.on=false; save(); rvdPaint(); try{ rvSidebar(); }catch(e){} toast("Section hidden · Sections brings it back"); };
