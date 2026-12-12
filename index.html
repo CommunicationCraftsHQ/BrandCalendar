@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.95 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.96 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.95 Cappadocia";
+const TOOL_VERSION="V120.96 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -68748,6 +68748,8 @@ body.dc-on #rvd-grid .rvd-c{display:flex;flex-direction:column}
 .dc-tg{border:1px dashed #D3CEC5;border-radius:6px;padding:0 6px;cursor:pointer;color:#55524C;font-weight:600}
 .dc-tg:hover{border-color:#8A867E}.dc-tg.set{border-style:solid;background:#FAF9F7}
 .dc-tg input{width:56px;border:0;outline:0;font:inherit;background:none;text-align:right}
+.dc-lg{display:inline-flex;width:16px;height:16px;margin-right:6px;vertical-align:middle;flex:none}.dc-lg svg{display:block}
+.dc-th>span{display:flex;align-items:center}.dc-th>span.dc-num{justify-content:flex-end}
 .dc-pf{display:inline-flex;width:15px;height:15px;border-radius:4px;margin-right:5px;vertical-align:-3px;color:#fff;font-size:10px;font-weight:800;align-items:center;justify-content:center;letter-spacing:0}
 .dc-pf.ig{background:radial-gradient(circle at 30% 110%,#fdf497 0%,#fd5949 45%,#d6249f 60%,#285AEB 90%)}.dc-pf.ig:after{content:"";width:7px;height:7px;border:1.5px solid #fff;border-radius:50%}
 .dc-pf.fb{background:#1877F2;font-size:11px}
@@ -68814,14 +68816,18 @@ body.dc-on #rvd-cust .sr .g{display:none}
   try{ if(RVD.loaded&&RVD.p) RVD.p=rvdNorm(RVD.p); }catch(e){}
   try{ const nw=SVA.review.now, pt=SVA.review.put;
     SVA.review.now=function(){ const r=nw.apply(this,arguments); try{ r.dash.sections.forEach(x=>{ const s=sec(x.k); if(s&&s.c&&s.c.length) x.c=s.c.slice(); }); }catch(e){} return r; };
-    SVA.review.put=function(s){ const r=pt.apply(this,arguments); try{ (s.dash.sections||[]).forEach(x=>{ const c=sec(x.k); if(c) c.c=Array.isArray(x.c)?x.c.slice():[]; }); rvdPrefsSave(); }catch(e){} return r; };
+    SVA.review.put=function(s){ if(!(s&&s.dash)) return pt.apply(this,arguments); const r=pt.apply(this,arguments); try{ (s.dash.sections||[]).forEach(x=>{ const c=sec(x.k); if(c) c.c=Array.isArray(x.c)?x.c.slice():[]; }); rvdPrefsSave(); }catch(e){} return r; };
+    /* V120.96 — counting saved views swaps the layout out and back; the hidden columns now come back too */
+    SVA.review.keep=function(){ return JSON.stringify({sections:(RVD.p.sections||[]).map(x=>Object.assign({},x)),fol:RVD.p.fol?RVD.p.fol.slice():null}); };
+    SVA.review.back=function(k){ try{ const L=JSON.parse(k); RVD.p.sections=L.sections; RVD.p.fol=L.fol; }catch(e){} };
   }catch(e){}
 
   /* ── every change saves itself, and the picked saved view follows it ── */
   let svT=null;
   function save(){
     try{ rvdPrefsSave(); }catch(e){}
-    try{ const id=localStorage.getItem("cc-rvd-view-"+(ME&&ME.id||"")); if(id&&window.SVX&&SVX.rows){ const x=SVX.rows.find(y=>y.id===id);
+    try{ localStorage.setItem("cc-rvd-dirty-"+(ME&&ME.id||""),"1"); }catch(e){}
+    try{ const id=localStorage.getItem("cc-rvd-view-"+(ME&&ME.id||"")); if(id&&typeof SVX!=="undefined"&&SVX.rows){ const x=SVX.rows.find(y=>y.id===id);
       if(x){ clearTimeout(svT); svT=setTimeout(async()=>{ try{ const spec=SVA.review.now(); const r=await sb.from("saved_views").update({spec,updated_at:new Date().toISOString()}).eq("id",id); if(!r.error){ x.spec=spec; try{ rvSidebar(); }catch(e){} } }catch(e){} },400); } } }catch(e){}
     try{ const el=document.getElementById("dc-saved"); if(el){ el.textContent="✓ Saved"; el.classList.add("on"); clearTimeout(save.t); save.t=setTimeout(()=>el.classList.remove("on"),1600); } }catch(e){}
   }
@@ -68877,7 +68883,7 @@ body.dc-on #rvd-cust .sr .g{display:none}
   /* ── Task tracker ── */
   function tkSec(){
     const xs=(RVD.d||{}).tk||[], W=(CC_STATUS&&CC_STATUS.task&&CC_STATUS.task.word)||{}, T={not_started:"n",drafting:"b",with_client:"g",approved_by_client:"g",closed:"g",cancelled:"n"};
-    const cols=COLS.tk=[{k:"b",l:"Brand",w:"minmax(120px,170px)",lock:1},{k:"t",l:"Task",w:"minmax(140px,1fr)",lock:1},{k:"st",l:"Status",w:"104px"},{k:"am",l:"Account manager",w:"130px"},{k:"due",l:"Due",w:"60px"}];
+    const cols=COLS.tk=[{k:"b",l:"Brand",w:"minmax(120px,170px)",lock:1},{k:"t",l:"Task",w:"minmax(140px,1fr)",lock:1},{k:"st",l:"Status",w:"150px"},{k:"am",l:"Account manager",w:"140px"},{k:"due",l:"Due",w:"60px"}];
     const amOf=b=>{ const ids=DC.am[b]||[]; if(!ids.length) return '<span class="d">—</span>'; const p=personById(ids[0]); return `<span class="tx">${E(p?(p.dname||p.name||acxPerson(ids[0])):acxPerson(ids[0]))}${ids.length>1?` <span class="d">+${ids.length-1}</span>`:""}</span>`; };
     return head("tk","Task tracker",{n:xs.length})+table("tk",{cols,rows:xs,arrow:1,empty:"Star a task to track it here.",
       go:t=>`notifOpen('${A(t.bid)}','task','${A(t.id)}')`,
@@ -68954,7 +68960,8 @@ body.dc-on #rvd-cust .sr .g{display:none}
     const FB=((RVD.p.fol?RVD.p.fol:(RVD.p.brands||[]))||[]).filter(live).filter(b=>!sm||sm.has(b));
     const fo=((RVD.d||{}).fo)||[], P=(RVD.y&&RVD.y.posts)||{};
     const rows=FB.map(b=>({b,f:fo.find(x=>x.bid===b)||{ps:[]},p:P[b]||{plan:0,pub:0}})).sort((x,y)=>String((brands[x.b]||{}).name).localeCompare(String((brands[y.b]||{}).name)));
-    const PF={instagram:'<i class="dc-pf ig"></i>',facebook:'<i class="dc-pf fb">f</i>'};
+    const PF={instagram:'<span class="dc-lg" title="Instagram"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><defs><radialGradient id="dcig" cx="30%" cy="107%" r="150%"><stop offset="0" stop-color="#fdf497"/><stop offset=".05" stop-color="#fdf497"/><stop offset=".45" stop-color="#fd5949"/><stop offset=".6" stop-color="#d6249f"/><stop offset=".9" stop-color="#285AEB"/></radialGradient></defs><rect width="24" height="24" rx="6" fill="url(#dcig)"/><rect x="5" y="5" width="14" height="14" rx="4" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="3.3" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16.6" cy="7.4" r="1.1" fill="#fff"/></svg></span>',
+      facebook:'<span class="dc-lg" title="Facebook"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1877F2"/><path d="M13.4 24v-8.6h2.9l.4-3.4h-3.3V9.9c0-1 .3-1.6 1.7-1.6h1.8V5.2c-.3 0-1.4-.1-2.6-.1-2.6 0-4.3 1.6-4.3 4.4v2.5H7v3.4h2.9V24z" fill="#fff"/></svg></span>'};
     const cols=COLS.dm=[{k:"b",l:"Brand",w:"minmax(140px,1fr)",lock:1},{k:"po",l:"Posts",w:"72px",num:1},
       {k:"ig",l:"Followers",h:PF.instagram+"Followers",w:"118px",num:1,grp:"Instagram"},{k:"iga",l:"Added / target",w:"120px",num:1,grp:"Instagram"},
       {k:"fb",l:"Followers",h:PF.facebook+"Followers",w:"118px",num:1,grp:"Facebook"},{k:"fba",l:"Added / target",w:"120px",num:1,grp:"Facebook"}];
@@ -68993,7 +69000,8 @@ body.dc-on #rvd-cust .sr .g{display:none}
     const cs=[...by.values()].sort((a,b)=>((a.days??9999)-(b.days??9999))||a.name.localeCompare(b.name));
     const cols=COLS.pay=[{k:"c",l:"Client",w:"minmax(140px,1fr)",lock:1},{k:"nb",l:"Bills",w:"130px"},{k:"st",l:"Oldest",w:"120px"}];
     const FIN="https://communicationcraftshq.github.io/BrandCalendar/portfolio/#finance";
-    return head("pay","Pending payments",{n:cs.length,red:true,sub:"bills not yet paid",page:`window.open('${FIN}','_blank','noopener')`})+table("pay",{cols,rows:cs,key:c=>c.id,empty:"No payments are pending.",
+    const nb=src.length;
+    return head("pay","Pending payments",{n:nb,red:true,sub:nb+(nb===1?" bill":" bills")+" across "+cs.length+(cs.length===1?" client":" clients"),page:`window.open('${FIN}','_blank','noopener')`})+table("pay",{cols,rows:cs,key:c=>c.id,empty:"No payments are pending.",
       cell:(c,x)=>{ if(c==="c") return `<span class="bn dc-cn"><span class="dc-car">›</span> ${E(x.name)}${DC.ledOk?`<span class="dc-rdot" title="Ledger" onclick="event.stopPropagation();dcLedMenu(event,'${A(x.id)}')">⋯</span>`:""}</span>`;
         if(c==="nb") return `<span class="d">${x.bills.length} bill${x.bills.length===1?"":"s"}${DC.led[x.id]?' <span class="dc-lgd">· ledger requested</span>':""}</span>`;
         const w=dueW(x.days); return pl(w[0].replace(" days"," d"),w[1]); },
@@ -69029,6 +69037,11 @@ body.dc-on #rvd-cust .sr .g{display:none}
   let renT=0;
   try{ const rn0=svxRename; svxRename=function(page,id,v){ const i=document.getElementById("sv-ren"); if(i&&Date.now()-renT<600&&document.activeElement!==i){ setTimeout(()=>{ try{ i.focus(); }catch(e){} },0); return; } return rn0.apply(this,arguments); }; }catch(e){}
   new MutationObserver(()=>{ const i=document.getElementById("sv-ren"); if(i&&!i.dataset.dcf){ i.dataset.dcf="1"; renT=Date.now(); setTimeout(()=>{ try{ const j=document.getElementById("sv-ren"); if(j){ j.focus(); j.select(); } }catch(e){} },30); } }).observe(document.body,{childList:true,subtree:true});
+  /* V120.96 — coming back to the Dashboard shows it as it was left: a view is put on only when a person clicks it */
+  const dirty=()=>{ try{ return localStorage.getItem("cc-rvd-dirty-"+(ME&&ME.id||""))==="1"; }catch(e){ return false; } };
+  const byHand=()=>{ try{ const e=window.event; return !!(e&&e.isTrusted); }catch(x){ return false; } };
+  try{ const pk0=svxPick; svxPick=function(page,id){ if(page==="review"&&ON()){ if(!byHand()&&dirty()) return; if(byHand()){ try{ localStorage.removeItem("cc-rvd-dirty-"+(ME&&ME.id||"")); }catch(e){} } } return pk0.apply(this,arguments); }; }catch(e){}
+  try{ const dp0=window.sdDefPick; if(typeof dp0==="function") window.sdDefPick=function(){ if(view==="review"&&ON()){ if(!byHand()&&dirty()) return; if(byHand()){ try{ localStorage.removeItem("cc-rvd-dirty-"+(ME&&ME.id||"")); }catch(e){} } } return dp0.apply(this,arguments); }; }catch(e){}
   const OWN={tk:tkSec,mt:mtSec,dl:dlSec,fo:dmSec,pay:paySec,rn:rnSec};
   const s0=rvdSec;
   rvdSec=function(k){ if(ON()&&OWN[k]){ try{ return OWN[k](); }catch(e){ try{ console.warn("dc",k,e); }catch(x){} } } return s0.apply(this,arguments); };
