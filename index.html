@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.14 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.15 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14990,7 +14990,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.14 Cappadocia";
+const TOOL_VERSION="V122.15 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -70359,5 +70359,51 @@ body.cht-has #cc-ver{display:none!important}
 })();
 </script>
 
+<script id="brands-tab-js">
+/* V122.15 CAPPADOCIA · BRAND SETUP + HEALTH = ONE "BRANDS" TAB (Chirag, 13 Dec 2026, mockup "01 - Brands tab", approved).
+   The Dashboard's Brand setup and Health tabs become one tab, Brands. Its two built-in views sit at the top of the
+   left panel's views: Setup (the Brand setup list, the default) and Health (Administrators and Super administrators
+   only, as before). A person's own saved views stay below them. Nothing about the two lists themselves changes:
+   Setup is the page that was Brand setup (AC.tab "dlb"), Health is the page that was Health (AC.tab "health"),
+   so a saved link or a remembered Health tab opens Brands in the Health view. */
+(function(){
+  const isBrands=()=>{ try{ return AC.tab==="dlb"||AC.tab==="health"||AC.tab==="people"; }catch(e){ return false; } };
+  const hlOk=()=>{ try{ return typeof acxHlMay==="function"&&acxHlMay(); }catch(e){ return false; } };
+  function fixTabs(root){
+    if(!root) return;
+    const so=root.querySelector('[data-tab="dlb"]'), hl=root.querySelector('[data-tab="health"]');
+    if(so){ if(so.textContent!=="Brands") so.textContent="Brands"; if(isBrands()) so.classList.add("on"); else so.classList.remove("on"); }
+    if(hl) hl.style.display="none";
+  }
+  /* the Overview tab strip (built as text) */
+  const tb=window.rvxTabsHtml;
+  if(typeof tb==="function") window.rvxTabsHtml=function(){
+    let h=String(tb.apply(this,arguments)||""); if(!h) return h;
+    h=h.replace(/(<span data-tab="dlb"[^>]*>)[^<]*(<\/span>)/,"$1Brands$2").replace(/<span data-tab="health"[^>]*>[^<]*<\/span>/,"");
+    return h;
+  };
+  /* the tab strip on the Brands page itself */
+  const ab=acBar;
+  acBar=function(){ const r=ab.apply(this,arguments); try{ fixTabs(document.querySelector("#ac-bar .ac-tabs")); }catch(e){} return r; };
+  /* the two built-in views, above a person's own saved views */
+  const sx=svxHtml;
+  svxHtml=function(page){
+    const h=sx.apply(this,arguments);
+    if(page!=="accounts"||!(AC.tab==="dlb"||AC.tab==="health")) return h;
+    const mineOn=/class="mdb-trow bfav on/.test(h||"");
+    const row=(id,t,nm)=>`<div class="mdb-trow bfav${AC.tab===t&&!mineOn?" on":""}" data-fav="${id}" onclick="bdvPick('${t}')"><span class="bfav-st">★</span><span class="nm">${nm}</span><span class="ct"></span></div>`;
+    const mine=row("__bd_setup","dlb","Setup")+(hlOk()?row("__bd_health","health","Health"):"");
+    const head=`<div class="s-lbl sb-head" data-sv-head><span>Saved views</span></div>`;
+    if(!h) return head+mine;
+    return h.startsWith(head)?head+mine+h.slice(head.length):mine+h;
+  };
+  /* picking a view: the list it names, with nothing filtered or searched */
+  window.bdvPick=function(t){
+    if(t==="health"&&!hlOk()) t="dlb";
+    try{ AC.f=[]; AC.q=""; }catch(e){}
+    acTab(t);
+  };
+})();
+</script>
 </body>
 </html>
