@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V121.6 Cappadocia"/>
+<meta name="cc-tool-version" content="V121.7 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V121.6 Cappadocia";
+const TOOL_VERSION="V121.7 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -69313,27 +69313,58 @@ body.dc-on #rvd-cust .sr .g{display:none}
 </style>
 <script id="v12105-js">
 /* V121.5 — the same brand picker on Meetings, Deliveries and Productions; each section keeps its own list.
-   A section's list lives on its row in RVD.p.sections as `b` (brand ids, plus "__team" while My team's brands is on).
-   No list = every brand the person may see there. */
+   V121.7 — mockup "05 - Digital marketing brand picker" (Chirag, 12 Dec): one row of quick picks
+   (the section's own set · My team · All/None), "Only" on hover, ticked brands first. Digital marketing uses it too.
+   A section's list lives on its row in RVD.p.sections as `b`; Digital marketing keeps RVD.p.fol.
+   "__team" in a list = My team is on, and brands you join later are added on their own. */
 (function(){
   const TEAM="__team", K={mt:"Meetings",dl:"Deliveries",pd:"Productions"}, E=escHtml, A=escAttr, live=b=>!!brands[b];
   const nm=b=>String((brands[b]||{}).name||"");
+  const byName=(a,b)=>nm(a).localeCompare(nm(b),undefined,{sensitivity:"base"});
   const sec=k=>(RVD.p.sections||[]).find(s=>s.k===k);
-  const scopeAll=()=>{ let s=null; try{ s=dcBrandScope(); }catch(e){} return Object.keys(brands).filter(b=>live(b)&&(!s||s.has(b))); };
+  const scope=()=>{ try{ return dcBrandScope(); }catch(e){ return null; } };
+  const scopeAll=()=>{ const s=scope(); return Object.keys(brands).filter(b=>live(b)&&(!s||s.has(b))); };
+  const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
   function cand(k){
+    if(k==="fo"){ let s=null; try{ s=rvxSmBrands(); }catch(e){} return (s?[...s].filter(live):scopeAll()).sort(byName); }
     let C=scopeAll();
-    if(k==="pd"){ try{ const P=new Set(((ACX.pr&&ACX.pr.months)||[]).map(m=>m.brand_id)); if(ACX.pr&&ACX.pr.ok) C=C.filter(b=>P.has(b)); }catch(e){} }
-    return C.sort((a,b)=>nm(a).localeCompare(nm(b),undefined,{sensitivity:"base"}));
+    if(k==="pd"){ try{ if(ACX.pr&&ACX.pr.ok){ const P=new Set((ACX.pr.months||[]).map(m=>m.brand_id)); C=C.filter(b=>P.has(b)); } }catch(e){} }
+    return C.sort(byName);
   }
   const team=()=>((RVD.team||[]).filter(live));
-  const teamOn=k=>{ const s=sec(k); return !!(s&&Array.isArray(s.b)&&s.b.indexOf(TEAM)>-1); };
+  function raw(k){ if(k==="fo") return Array.isArray(RVD.p.fol)?RVD.p.fol:null; const s=sec(k); return s&&Array.isArray(s.b)?s.b:null; }
+  const teamOn=k=>{ const r=raw(k); return !!(r&&r.indexOf(TEAM)>-1); };
   /* the brands a section shows; null = no filter at all */
   function eff(k){
-    const s=sec(k), C=new Set(cand(k)), sc=(()=>{ try{ return dcBrandScope(); }catch(e){ return null; } })();
-    if(!s||!Array.isArray(s.b)) return sc?C:null;
-    const out=new Set(s.b.filter(b=>b!==TEAM&&C.has(b))); if(teamOn(k)) team().forEach(b=>{ if(C.has(b)) out.add(b); }); return out;
+    const C=new Set(cand(k)), r=raw(k);
+    if(!r){ if(k==="fo") return new Set((RVD.p.brands||[]).filter(b=>C.has(b))); return scope()?C:null; }
+    const out=new Set(r.filter(b=>b!==TEAM&&C.has(b))); if(teamOn(k)) team().forEach(b=>{ if(C.has(b)) out.add(b); }); return out;
   }
-  function setB(k,list,on){ const s=sec(k); if(!s) return; s.b=on===null?null:[...new Set(list)].filter(live).slice(0,80).concat(on?[TEAM]:[]); rvdPrefsSave(); }
+  window.dcSecBrands=eff;
+  function setB(k,list,on){
+    const v=on===null?null:[...new Set(list)].filter(live).slice(0,80).concat(on?[TEAM]:[]);
+    if(k==="fo") RVD.p.fol=v; else { const s=sec(k); if(!s) return; s.b=v; }
+    rvdPrefsSave();
+  }
+  /* the section's own quick pick */
+  const LBL={fo:["SM / PM","ti-brand-instagram","Ticks only brands with social media or performance marketing in their contract"],
+    pd:["Production","ti-video","Ticks only brands with production in their contract"],
+    mt:["Met 90 days","ti-calendar-event","Ticks only brands you met in the last 90 days"],
+    dl:["Sent 30 days","ti-send","Ticks only brands with a delivery in the last 30 days"]};
+  const RV={mt:null,dl:null,at:{}};
+  async function relLoad(k){
+    if(k!=="mt"&&k!=="dl") return; if(RV[k]&&Date.now()-(RV.at[k]||0)<300000) return;
+    const d=new Date(Date.now()-(k==="mt"?90:30)*864e5);
+    try{ const r=k==="mt"?await sb.from("brand_meetings").select("brand_id").gte("held_on",ymd(d)).is("deleted_at",null).limit(5000)
+                         :await sb.from("deliverable_versions").select("brand_id").gte("created_at",d.toISOString()).is("deleted_at",null).limit(5000);
+      if(!r.error){ RV[k]=new Set((r.data||[]).map(x=>x.brand_id)); RV.at[k]=Date.now(); } }catch(e){}
+  }
+  function rel(k){
+    const C=cand(k);
+    if(k==="fo"){ const s=new Set(); try{ (ACX.so.rows||[]).forEach(r=>{ let g=""; try{ g=acxSoGroup(r); }catch(e){} if((g==="so_smm"||g==="so_ads")&&acxSoState(r)==="on"&&r.running!==false) s.add(r.brand_id); }); }catch(e){} return C.filter(b=>s.has(b)); }
+    if(k==="pd"){ const t=(ACX.pr&&ACX.pr.tot)||{}; return C.filter(b=>((t[b]||{}).committed_over||0)>0); }
+    return RV[k]?C.filter(b=>RV[k].has(b)):null;
+  }
   /* keep the list through every read of the prefs */
   try{ const n0=rvdNorm; rvdNorm=function(p){ const r=n0.apply(this,arguments);
     try{ const src=new Map(((p&&p.sections)||[]).filter(Boolean).map(s=>[s.k,s])); r.sections.forEach(s=>{ const o=src.get(s.k); if(o&&Array.isArray(o.b)) s.b=o.b.slice(0,81).map(String); }); }catch(e){}
@@ -69366,23 +69397,26 @@ body.dc-on #rvd-cust .sr .g{display:none}
   const p0=rvdPaint; rvdPaint=function(){ const r=p0.apply(this,arguments); try{ chips(); }catch(e){} return r; };
   rvPaint=function(){ rvdPaint(); };
   /* a change in the picker redraws that one section */
-  function paintSec(k){ const c=document.getElementById("rvd-s-"+k); if(!c) return;
+  let foT=null;
+  function paintSec(k){
+    if(k==="fo"){ try{ dcQuiet(); }catch(e){} rvdPaint(); clearTimeout(foT); foT=setTimeout(()=>{ RVD.at=0; try{ rvdLoad(true); }catch(e){} },500); return; }
+    const c=document.getElementById("rvd-s-"+k); if(!c) return;
     if(k==="pd"){ rvdPaint(); return; }
     try{ c.innerHTML=rvdSec(k); chips(); }catch(e){ rvdPaint(); } }
   /* the picker */
   let BK=null, BQ="";
   function html(){
-    const k=BK, C=cand(k), S=eff(k)||new Set(C), T=new Set(team().filter(b=>C.indexOf(b)>-1)), q=BQ.trim().toLowerCase();
-    const xs=C.filter(b=>!q||nm(b).toLowerCase().includes(q)), mine=xs.filter(b=>T.has(b)), rest=xs.filter(b=>!T.has(b));
-    const row=b=>`<div class="brow${S.has(b)?"":" off"}" onclick="dcBpFlip('${A(b)}')"><span class="brk-bx${S.has(b)?" on":""}">${S.has(b)?"✓":""}</span><span class="bnm">${E(nm(b))}</span>${T.has(b)?'<span class="dc-tm">your team</span>':""}</div>`;
-    return `<div class="brk-ioh sv-h2"><span class="sv-rs" onclick="event.stopPropagation();dcBpReset()">Reset</span><span class="rvw-wh" style="margin-left:auto">${[...S].filter(b=>C.indexOf(b)>-1).length} of ${C.length}</span></div>`
+    const k=BK, L=LBL[k], C=cand(k), S=eff(k)||new Set(C), T=team().filter(b=>C.indexOf(b)>-1), Ts=new Set(T), R=rel(k), Rs=new Set(R||[]), q=BQ.trim().toLowerCase();
+    const sel=C.filter(b=>S.has(b)), same=xs=>!!xs&&xs.length>0&&xs.length===sel.length&&xs.every(b=>S.has(b)), allOn=C.length>0&&sel.length===C.length;
+    const chip=(on,lab,n,act,title,ic)=>`<span class="dcq${on?" on":""}" title="${A(title)}" onclick="${act}">${ic?`<i class="ti ${ic}"></i>`:""}${lab}${n!=null?` <small>${n}</small>`:""}</span>`;
+    const xs=C.filter(b=>!q||nm(b).toLowerCase().includes(q)).sort((a,b)=>(S.has(b)-S.has(a))||byName(a,b));
+    const row=b=>`<div class="brow${S.has(b)?"":" off"}" onclick="dcBpFlip('${A(b)}')"><span class="brk-bx${S.has(b)?" on":""}">${S.has(b)?"✓":""}</span><span class="bnm">${E(nm(b))}</span>${Rs.has(b)?`<span class="dcrl">${E(L[0])}</span>`:Ts.has(b)?'<span class="dc-tm">your team</span>':""}<span class="dconly" onclick="event.stopPropagation();dcBpOnly('${A(b)}')">Only</span></div>`;
+    return `<div class="brk-ioh sv-h2"><span class="sv-rs" onclick="event.stopPropagation();dcBpReset()">Reset</span><span class="rvw-wh" style="margin-left:auto">${sel.length} of ${C.length}</span></div>`
       +`<input class="rvx-q" placeholder="Search brands…" value="${A(BQ)}" oninput="dcBpQ(this.value)">`
-      +`<div class="dc-my" onclick="dcBpTeam()"><span class="t"><b>My team's brands</b><small>${T.size?T.size+(T.size===1?" brand":" brands")+" you are in the team of · new ones join on their own":"You are not in the team of any brand yet"}</small></span><span class="dc-tg2${teamOn(k)?" on":""}"></span></div>`
-      +(mine.length?`<div class="dc-bh">Your team's brands</div>`+mine.map(row).join(""):"")
-      +(rest.length&&mine.length?`<div class="dc-bh">Other brands</div>`:"")+rest.map(row).join("")
-      +(xs.length?"":`<div class="rvd-e">No brand matches.</div>`);
+      +`<div class="dcqs">${chip(same(R),E(L[0]),R?R.length:"…","dcBpRel()",L[2],L[1])}${chip(teamOn(k)&&same(T),"My team",T.length,"dcBpTeam()","Ticks only your team's brands; brands you join later are added on their own","")}${allOn?chip(false,"None",null,"dcBpAll(false)","Unticks every brand",""):chip(false,"All",null,"dcBpAll(true)","Ticks every brand","")}</div>`
+      +`<div class="dcln"></div>`+xs.map(row).join("")+(xs.length?"":`<div class="rvd-e">No brand matches.</div>`);
   }
-  function repaint(){ const m=document.getElementById("dc-bp"); if(!m) return; const f=document.activeElement&&document.activeElement.classList.contains("rvx-q"); m.innerHTML=html(); if(f){ const q=m.querySelector(".rvx-q"); q.focus(); q.setSelectionRange(q.value.length,q.value.length); } }
+  function repaint(){ const m=document.getElementById("dc-bp"); if(!m) return; const f=document.activeElement&&document.activeElement.classList.contains("rvx-q"); const st=m.scrollTop; m.innerHTML=html(); m.scrollTop=st; if(f){ const q=m.querySelector(".rvx-q"); q.focus(); q.setSelectionRange(q.value.length,q.value.length); } }
   window.dcBpClose=function(){ const m=document.getElementById("dc-bp"); if(m) m.remove(); BK=null; BQ=""; };
   window.dcBpOpen=function(ev,k){
     const was=BK; dcBpClose(); if(was===k) return; try{ rvxBpClose(); }catch(e){}
@@ -69390,19 +69424,260 @@ body.dc-on #rvd-cust .sr .g{display:none}
     m.addEventListener("click",e=>e.stopPropagation()); document.body.appendChild(m);
     const t=ev&&(ev.currentTarget||ev.target), a=t&&t.getBoundingClientRect?t.getBoundingClientRect():null;
     if(a){ m.style.top=(a.bottom+6)+"px"; m.style.left=Math.max(8,Math.min(a.right-300,window.innerWidth-308))+"px"; m.style.right="auto"; }
+    relLoad(k).then(()=>{ if(BK===k) repaint(); });
   };
+  /* Digital marketing opens the same picker */
+  window.rvxBpOpen=function(ev){ if(ev) ev.stopPropagation(); dcBpOpen(ev,"fo"); };
+  const done=k=>{ repaint(); paintSec(k); };
+  const selNow=k=>{ const C=cand(k), S=eff(k)||new Set(C); return C.filter(b=>S.has(b)); };
   window.dcBpQ=function(v){ BQ=v; repaint(); };
-  window.dcBpFlip=function(b){ const k=BK; if(!k) return; const C=cand(k), cur=[...(eff(k)||new Set(C))].filter(x=>C.indexOf(x)>-1), on=cur.indexOf(b)>-1;
-    let keepTeam=teamOn(k); if(on&&team().indexOf(b)>-1) keepTeam=false;
-    setB(k,on?cur.filter(x=>x!==b):cur.concat(b),keepTeam); repaint(); paintSec(k); };
-  window.dcBpTeam=function(){ const k=BK; if(!k) return; const C=cand(k), T=team().filter(b=>C.indexOf(b)>-1), on=!teamOn(k);
-    /* V121.6 — on: only your team's brands (tick others to widen it); off: every brand again */
-    if(on) setB(k,T,true); else setB(k,null,null); repaint(); paintSec(k); };
-  window.dcBpReset=function(){ const k=BK; if(!k) return; setB(k,null,null); repaint(); paintSec(k); };
+  window.dcBpFlip=function(b){ const k=BK; if(!k) return; const cur=selNow(k), on=cur.indexOf(b)>-1;
+    const keepTeam=teamOn(k)&&!(on&&team().indexOf(b)>-1);
+    setB(k,on?cur.filter(x=>x!==b):cur.concat(b),keepTeam); done(k); };
+  window.dcBpOnly=function(b){ const k=BK; if(!k) return; setB(k,[b],false); done(k); };
+  window.dcBpRel=function(){ const k=BK; if(!k) return; const R=rel(k); if(!R) return; setB(k,R,false); done(k); };
+  window.dcBpTeam=function(){ const k=BK; if(!k) return; const C=cand(k); setB(k,team().filter(b=>C.indexOf(b)>-1),true); done(k); };
+  window.dcBpAll=function(on){ const k=BK; if(!k) return; if(!on) setB(k,[],false); else if(k==="fo") setB(k,cand(k),false); else setB(k,null,null); done(k); };
+  window.dcBpReset=function(){ const k=BK; if(!k) return; setB(k,null,null); done(k); };
   document.addEventListener("click",()=>dcBpClose());
   window.addEventListener("resize",()=>dcBpClose());
 })();
 </script>
 
+<style id="v12107-css">
+/* V121.7 — brand picker quick picks (mockup 05) */
+#dc-bp .dcqs{display:flex;gap:4px;margin:2px 10px 6px;flex-wrap:nowrap}
+#dc-bp .dcq{display:inline-flex;align-items:center;gap:4px;border:1px solid #E7E4DE;border-radius:14px;padding:3px 8px;font-size:11.5px;font-weight:700;cursor:pointer;background:#fff;white-space:nowrap;color:var(--text,#1D1D1B)}
+#dc-bp .dcq small{color:#8A867E;font-weight:600;font-size:11px}#dc-bp .dcq i{font-size:13px}
+#dc-bp .dcq:hover{border-color:#CFCAC1}
+#dc-bp .dcq.on{background:#0D0D0D;border-color:#0D0D0D;color:#fff}#dc-bp .dcq.on small{color:#CFCAC1}
+#dc-bp .dcln{height:1px;background:#F1EFEB;margin:4px 0 4px}
+#dc-bp .dcrl{margin-left:auto;font-size:10.5px;font-weight:700;color:#1E6B2E;background:#EAF3EC;border-radius:5px;padding:1px 6px;flex:none;white-space:nowrap}
+#dc-bp .dconly{display:none;margin-left:8px;font-size:11px;font-weight:800;color:var(--acc,#D23B2B);flex:none}
+#dc-bp .brow:hover .dconly{display:inline}
+#dc-bp .brow .bnm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+/* V121.7 — Dashboard › Outcomes tab */
+.acx-list.oct .acx-r{grid-template-columns:var(--oct)}
+.acx-list.oct .oct-new{background:#FFFAF2;cursor:default}
+.oct-mn{color:#8A867E;font-weight:800;text-align:center;border-radius:6px;cursor:pointer;line-height:24px}
+.oct-mn:hover{background:#F1EFEB;color:var(--text,#1D1D1B)}
+.oct-op{background:#FAF9F6;border-top:1px solid #EFEDE8;padding:12px 18px 14px 34px}
+.oct-op .lb{font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--subtle,#A8A49B);margin:6px 0 4px}
+.oct-op .lb:first-child{margin-top:0}
+.oct-body{font-size:13px;line-height:1.5}.oct-body ul,.oct-body ol{margin:0;padding-left:18px}
+.oct-ce{background:#fff;border:1px solid #D9D7D1;border-radius:8px;padding:8px 10px;min-height:70px;outline:none}
+.oct-ce:focus{border-color:var(--text,#1D1D1B)}
+.oct-two{display:flex;gap:14px}
+.oct-acts{display:flex;gap:8px;margin-top:10px}
+.oct-acts span{border:1px solid #E7E4DE;background:#fff;border-radius:7px;padding:4px 11px;font-size:12.5px;font-weight:600;cursor:pointer}
+.oct-acts span.ok{background:#1D1D1B;border-color:#1D1D1B;color:#fff}
+.oct-acts span.del{color:var(--acc,#D23B2B)}
+.oct-dot{display:inline-block;width:8px;height:8px;border-radius:50%}
+#acx-dash .fin-stats.acx-s5{grid-template-columns:repeat(5,minmax(0,1fr)) !important}
+@media(max-width:900px){#acx-dash .fin-stats.acx-s5{grid-template-columns:repeat(3,minmax(0,1fr)) !important}}
+</style>
+<script id="v12107-js">
+/* V121.7 Cappadocia — Dashboard › Outcomes tab (Chirag, 12 Dec 2026, mockup "02 - Dashboard Outcomes tab", approved).
+   A tab after Allocation, built like it: the left panel narrows by status or person, search, sort, one line per
+   outcome; a line opens to its description; ⋯ edits, sets the status or removes; "＋ Add outcome" adds a line.
+   Admins and above (oc72May). Removing needs SQL "01 - Outcomes tab remove". The Overview's "See all" opens it. */
+(function(){
+  const E=escHtml, A=escAttr, may=()=>{ try{ return oc72May(); }catch(e){ return false; } };
+  const RES=["On track","Met","Partly","Missed"], TONE={"Met":"g","On track":"b","Partly":"a","Missed":"r"};
+  const OCT=window.OCT={rows:[],ok:false,err:"",busy:false,open:new Set(),f:"all",p:null,sort:"due",draft:null,edit:null,del:null,pick:null};
+  const COLS=[["oc_tm","Team"],["oc_mo","Month"],["oc_du","Due"],["oc_st","Status"]];
+  const thisMonth=()=>{ const n=new Date(); return n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-01"; };
+  const day=s=>{ if(!s) return "—"; const a=String(s).split("-").map(Number); return new Date(a[0],a[1]-1,a[2]).toLocaleDateString("en-GB",{day:"numeric",month:"short"}); };
+  const mon=s=>{ if(!s) return "—"; const a=String(s).split("-").map(Number); return new Date(a[0],a[1]-1,1).toLocaleDateString("en-GB",{month:"short",year:"2-digit"}).replace(" "," '"); };
+  const ids=o=>oc72IdsOf(o);
+  const on=()=>view==="accounts"&&AC.tab==="outs";
+  async function load(force){
+    if(OCT.busy||(OCT.ok&&!force)) return; OCT.busy=true;
+    try{ const r=await sb.from("person_outcomes").select("id,user_id,people,title,due,result,sort,month,body").order("month",{ascending:false}).limit(2000);
+      if(r.error) OCT.err=r.error.message; else { OCT.rows=r.data||[]; OCT.ok=true; OCT.err=""; } }
+    catch(e){ OCT.err=String(e&&e.message||e); }
+    OCT.busy=false; if(on()) acRefresh();
+  }
+  function rows(){
+    const q=String(AC.q||"").trim().toLowerCase();
+    let xs=OCT.rows.filter(o=>(OCT.f==="all"||(OCT.f==="none"?!o.result:o.result===OCT.f))
+      &&(!OCT.p||(OCT.p==="__un"?!ids(o).length:ids(o).includes(OCT.p)))
+      &&(!q||String(o.title||"").toLowerCase().includes(q)||ids(o).some(id=>String(acName(id)||"").toLowerCase().includes(q))));
+    const t=(a,b)=>String(a.title||"").localeCompare(String(b.title||""),undefined,{sensitivity:"base"});
+    const so=OCT.sort, rk=o=>{ const i=RES.indexOf(o.result); return i<0?9:i; };
+    return xs.sort((a,b)=>so==="title"?t(a,b):so==="status"?(rk(a)-rk(b))||t(a,b):so==="month"?String(b.month||"").localeCompare(String(a.month||""))||t(a,b)
+      :String(a.due||"9999").localeCompare(String(b.due||"9999"))||String(b.month||"").localeCompare(String(a.month||""))||t(a,b));
+  }
+  const X=(k,h)=>AC_HIDE.has(k)?"":h;
+  const gridCols=()=>["minmax(240px,1fr)"].concat([["oc_tm","minmax(180px,260px)"],["oc_mo","74px"],["oc_du","80px"],["oc_st","112px"]].filter(([k])=>!AC_HIDE.has(k)).map(x=>x[1])).concat(["30px","14px"]).join(" ");
+  function team(o){
+    const xs=ids(o);
+    if(!xs.length) return `<span class="oc72-un" onclick="event.stopPropagation();octPick(event,'${o.id}')">Unassigned</span>`;
+    return `<span class="oc70-team oc72-tm" onclick="event.stopPropagation();octPick(event,'${o.id}')" title="Change who is on it">${xs.slice(0,3).map(id=>{ const p=acPerson(id); return `<span><span>${acEmoji(p)}</span>${E(p?p.name:"Someone")}</span>`; }).join("")}${xs.length>3?`<span class="oc72-more">+${xs.length-3}</span>`:""}</span>`;
+  }
+  const pill=o=>`<span class="oc72-st" onclick="event.stopPropagation();octStatus(event,'${o.id}')" title="Set the status">${TONE[o.result]?`<span class="hx-pl ${TONE[o.result]}"><i></i>${E(o.result)}</span>`:`<span class="oc70-ns">Not set</span>`}</span>`;
+  function html(){
+    if(OCT.err&&!OCT.ok) return `<div class="acx-list"><div class="acx-empty">Could not load outcomes — ${E(OCT.err)}</div></div>`;
+    if(!OCT.ok) return `<div class="acx-list"><div class="acx-empty">Loading…</div></div>`;
+    const ST=`style="--oct:${gridCols()}"`;
+    let h=`<div class="acx-r hd"><span>Outcome</span>${X("oc_tm","<span>Team</span>")}${X("oc_mo","<span>Month</span>")}${X("oc_du","<span>Due</span>")}${X("oc_st","<span>Status</span>")}<span></span><span></span></div>`;
+    const D=OCT.draft;
+    if(D) h+=`<div class="acx-r oct-new" onclick="event.stopPropagation()"><span><input class="oc72-in" id="oct-t" placeholder="What should be achieved" value="${A(D.title)}" oninput="OCT.draft.title=this.value" onkeydown="if(event.key==='Enter')octSave();if(event.key==='Escape')octCancel();"></span>`
+      +X("oc_tm",`<span>${D.people.length?`<span class="oc70-team oc72-tm" onclick="octPick(event,'draft')">${D.people.slice(0,3).map(id=>{ const p=acPerson(id); return `<span><span>${acEmoji(p)}</span>${E(p?p.name:"Someone")}</span>`; }).join("")}${D.people.length>3?`<span class="oc72-more">+${D.people.length-3}</span>`:""}</span>`:`<span class="oc72-un" onclick="octPick(event,'draft')">＋ People or a group</span>`}</span>`)
+      +X("oc_mo",`<span class="acx-m">${mon(thisMonth())}</span>`)+X("oc_du",`<span><input type="date" class="oc72-dt" value="${A(D.due||"")}" onchange="OCT.draft.due=this.value"></span>`)+X("oc_st",`<span class="oc70-ns">Not set</span>`)
+      +`<span></span><span></span></div><div class="oc72-sv"><button class="no" onclick="octCancel()">Cancel</button><button class="ok" onclick="octSave()">Save</button></div>`;
+    const xs=rows();
+    h+=xs.map(o=>{
+      const op=OCT.open.has(o.id), ed=OCT.edit&&OCT.edit.id===o.id;
+      let r=`<div class="acx-r acx-click${op?" isopen":""}" onclick="octFlip('${o.id}')"><span class="acx-c acx-b">${E(o.title||"Untitled outcome")}</span>`
+        +X("oc_tm",`<span class="acx-c">${team(o)}</span>`)+X("oc_mo",`<span class="acx-m">${mon(o.month)}</span>`)+X("oc_du",`<span class="acx-m">${day(o.due)}</span>`)+X("oc_st",`<span>${pill(o)}</span>`)
+        +`<span class="oct-mn" onclick="event.stopPropagation();octMenu(event,'${o.id}')">⋯</span><span class="acx-car">${op?"⌄":"›"}</span></div>`;
+      if(op) r+=ed
+        ?`<div class="oct-op" onclick="event.stopPropagation()"><div class="lb">Outcome</div><input class="oc72-in" id="oct-et" value="${A(OCT.edit.title)}"><div class="oct-two"><div><div class="lb">Due</div><input type="date" class="oc72-dt" id="oct-ed" value="${A(OCT.edit.due||"")}"></div></div><div class="lb">Description</div><div class="oct-body oct-ce" id="oct-eb" contenteditable="true">${o.body||""}</div><div class="oct-acts"><span class="ok" onclick="octEditSave()">Save</span><span onclick="OCT.edit=null;acList()">Cancel</span></div></div>`
+        :`<div class="oct-op" onclick="event.stopPropagation()"><div class="lb">Description</div><div class="oct-body">${o.body&&String(o.body).replace(/<[^>]*>/g,"").trim()?o.body:'<span class="acx-m">No description yet.</span>'}</div><div class="oct-acts"><span onclick="octEdit('${o.id}')"><i class="ti ti-pencil"></i> Edit</span><span class="del" onclick="octRemove('${o.id}')">${OCT.del===o.id?"Click again to remove":"Remove"}</span></div></div>`;
+      return r; }).join("");
+    if(!xs.length&&!D) h+=`<div class="acx-empty">${OCT.rows.length?"No outcome matches.":"No outcomes yet. Use ＋ Add outcome."}</div>`;
+    return `<div class="acx-list oct" ${ST}>${h}</div>`;
+  }
+  function cards(){
+    const xs=OCT.rows.filter(o=>o.month===thisMonth()), c=s=>xs.filter(o=>o.result===s).length, un=xs.filter(o=>!ids(o).length).length;
+    return `<div class="fin-stats acx-s5">${acxCard(xs.length,"Outcomes","this month")}${acxCard(c("On track"),"On track","this month","bl")}${acxCard(c("Met"),"Met","this month","gr")}${acxCard(c("Missed"),"Missed","this month")}${acxCard(un,"Not assigned","no person yet")}</div>`;
+  }
+  /* the tab strip: Outcomes after Allocation, wherever the strip is drawn */
+  function addTab(){
+    if(!may()) return;
+    document.querySelectorAll(".brl-lens").forEach(l=>{
+      const a=[...l.children].find(s=>s.dataset.tab==="alloc"||/acTab\('alloc'\)/.test(s.getAttribute("onclick")||""));
+      if(!a) return;
+      let t=l.querySelector('[data-tab="outs"]');
+      if(!t){ a.insertAdjacentHTML("afterend",`<span data-tab="outs" onclick="acTab('outs');acGo()">Outcomes</span>`); t=l.querySelector('[data-tab="outs"]'); }
+      if(on()){ [...l.children].forEach(s=>s.classList.toggle("on",s===t)); }
+    });
+  }
+  window.octAddTab=addTab;
+  const bt=acTab;
+  acTab=function(t){ if(t==="outs"){ if(!may()) return; AC.tab="outs"; OCT.edit=null; OCT.del=null; try{ acPopClose(); acMenuClose(); }catch(e){} acRefresh(); return; } return bt.apply(this,arguments); };
+  const bc=acColsNow; acColsNow=function(){ if(AC.tab==="outs") return COLS; return bc.apply(this,arguments); };
+  const bb=acBar;
+  acBar=function(){
+    if(AC.tab!=="outs"){ const r=bb.apply(this,arguments); try{ addTab(); }catch(e){} return r; }
+    AC.tab="people"; try{ bb.apply(this,arguments); } finally{ AC.tab="outs"; }
+    const bar=document.getElementById("ac-bar"); if(!bar) return;
+    [...bar.children].forEach(c=>{ if(!c.classList.contains("fb-q")&&!c.classList.contains("fb-end")&&!c.classList.contains("brl-lens")) c.remove(); });
+    const q=bar.querySelector(".fb-q"); if(q) q.placeholder="Search outcomes or people…";
+    const so=bar.querySelector(".fb-end .fb-sortw"); if(so) so.outerHTML=fltSortHtml("accounts",[["due","Due date"],["status","Status"],["title","Outcome"],["month","Month"]],OCT.sort,"due","octSort");
+    const end=bar.querySelector(".fb-end"); if(end&&!end.querySelector(".oc72-add")) end.insertAdjacentHTML("beforeend",`<a class="oc72-add" style="margin:0 0 0 8px" onclick="octNew()"><i class="ti ti-plus"></i>Add outcome</a>`);
+    addTab();
+  };
+  const bl=acList;
+  acList=function(){
+    if(AC.tab==="outs"&&!may()) AC.tab="people";
+    if(AC.tab!=="outs"){ const r=bl.apply(this,arguments); try{ addTab(); }catch(e){} return r; }
+    load();
+    const g=document.getElementById("ac-list"); if(!g) return;
+    g.innerHTML=html();
+    const bar=document.getElementById("ac-bar");
+    let d=document.getElementById("acx-dash"); if(!d&&bar){ bar.insertAdjacentHTML("beforebegin",`<div id="acx-dash"></div>`); d=document.getElementById("acx-dash"); }
+    if(d) d.innerHTML=(typeof ACX_DASH==="undefined"||ACX_DASH)&&OCT.ok?cards():"";
+  };
+  const bs=buildAccountsSidebar;
+  buildAccountsSidebar=function(){
+    const r=bs.apply(this,arguments);
+    if(AC.tab!=="outs") return r;
+    const sm=document.getElementById("sb-months"); if(!sm) return r;
+    const R=OCT.rows, cnt=f=>f==="all"?R.length:f==="none"?R.filter(o=>!o.result).length:R.filter(o=>o.result===f).length;
+    const DOT={"all":"#1D1D1B","On track":"#1F5FA8","Met":"#1E6B2E","Partly":"#9A6A00","Missed":"#B3261E","none":"#C9C4BA"};
+    const srow=(f,l)=>`<div class="mdb-trow${OCT.f===f?" on":""}" onclick="octF('${f}')"><span class="ac-sbe"><span class="oct-dot" style="background:${DOT[f]}"></span></span><span class="nm">${l}</span><span class="ct">${cnt(f)}</span></div>`;
+    const by=new Map(); R.forEach(o=>ids(o).forEach(id=>by.set(id,(by.get(id)||0)+1)));
+    const ppl=[...by.entries()].sort((a,b)=>b[1]-a[1]||String(acName(a[0])).localeCompare(String(acName(b[0]))));
+    const un=R.filter(o=>!ids(o).length).length;
+    sm.innerHTML=`<div class="s-lbl">Status</div>`+srow("all","Every status")+RES.map(s=>srow(s,s)).join("")+srow("none","Not set")
+      +`<div class="s-lbl" style="margin-top:12px">People</div>`
+      +ppl.map(([id,n])=>`<div class="mdb-trow${OCT.p===id?" on":""}" onclick="octP('${id}')"><span class="ac-sbe">${acEmoji(acPerson(id))}</span><span class="nm">${E(acName(id))}</span><span class="ct">${n}</span></div>`).join("")
+      +`<div class="mdb-trow ac-none${OCT.p==="__un"?" on":""}" onclick="octP('__un')"><span class="ac-sbe">!</span><span class="nm">Not assigned</span><span class="ct">${un}</span></div>`;
+    return r;
+  };
+  window.octF=f=>{ OCT.f=f; acRefresh(); };
+  window.octP=p=>{ OCT.p=OCT.p===p?null:p; acRefresh(); };
+  window.octSort=k=>{ OCT.sort=k; acRefresh(); };
+  window.octFlip=id=>{ OCT.open.has(id)?OCT.open.delete(id):OCT.open.add(id); if(OCT.edit&&OCT.edit.id===id) OCT.edit=null; acList(); };
+  window.octNew=()=>{ OCT.draft={title:"",people:[],due:""}; acList(); setTimeout(()=>{ const i=document.getElementById("oct-t"); if(i) i.focus(); },30); };
+  window.octCancel=()=>{ OCT.draft=null; acList(); };
+  const fail=m=>toast(/permission|policy|row-level/i.test(m||"")?"Not saved — the database update of 12 Dec (file \"01 - Outcomes tab remove\") is needed first":"Not saved — "+E(m||""),"err");
+  const sync=()=>{ try{ if(RVD.oc){ RVD.oc.ok=false; } RVD.at=0; }catch(e){} };
+  window.octSave=async function(){
+    const D=OCT.draft; if(!D) return; const t=String(D.title||"").trim();
+    if(!t){ toast("Write what should be achieved","err"); return; }
+    const rec={month:thisMonth(),title:t,people:D.people,user_id:D.people[0]||null,due:D.due||null,sort:OCT.rows.length};
+    const r=await sb.from("person_outcomes").insert([rec]).select("id,user_id,people,title,due,result,sort,month,body");
+    if(r.error){ fail(r.error.message); return; }
+    OCT.rows.unshift((r.data||[])[0]||rec); OCT.draft=null; sync(); toast(D.people.length?"Outcome added":"Outcome added — unassigned for now"); acRefresh();
+  };
+  async function upd(id,patch){
+    const o=OCT.rows.find(x=>x.id===id); if(!o) return false;
+    const was={}; Object.keys(patch).forEach(k=>{ was[k]=o[k]; }); Object.assign(o,patch); acRefresh();
+    const r=await sb.from("person_outcomes").update(Object.assign({},patch,{updated_at:new Date().toISOString()})).eq("id",id).select("id");
+    if(r.error||!(r.data||[]).length){ Object.assign(o,was); acRefresh(); fail(r.error&&r.error.message||"permission"); return false; }
+    sync(); return true;
+  }
+  window.octStatus=function(ev,id){
+    const o=OCT.rows.find(x=>x.id===id); if(!o) return;
+    bfPop(ev,`<div class="bf-menu" style="min-width:170px">${RES.map(s=>`<div class="bf-mi" onclick="bfPopClose();octSet('${id}','${s}')"><span>${s}</span>${o.result===s?'<i class="ti ti-check" style="margin-left:auto"></i>':""}</div>`).join("")}<div class="bf-msep"></div><div class="bf-mi" onclick="bfPopClose();octSet('${id}','')"><span>Not set</span></div></div>`,true);
+  };
+  window.octSet=(id,s)=>upd(id,{result:s||null});
+  window.octMenu=function(ev,id){
+    const o=OCT.rows.find(x=>x.id===id); if(!o) return;
+    bfPop(ev,`<div class="bf-menu" style="min-width:180px"><div class="bf-mi" onclick="bfPopClose();octEdit('${id}')"><i class="ti ti-pencil"></i><span>Edit</span></div><div class="bf-mi" onclick="bfPopClose();octPick(event,'${id}')"><i class="ti ti-users"></i><span>Change people</span></div><div class="bf-msep"></div>`
+      +RES.map(s=>`<div class="bf-mi" onclick="bfPopClose();octSet('${id}','${s}')"><span>Mark ${s}</span>${o.result===s?'<i class="ti ti-check" style="margin-left:auto"></i>':""}</div>`).join("")
+      +`<div class="bf-msep"></div><div class="bf-mi" style="color:var(--acc)" onclick="bfPopClose();OCT.del='${id}';octRemove('${id}')"><i class="ti ti-trash"></i><span>Remove</span></div></div>`,true);
+  };
+  window.octEdit=id=>{ const o=OCT.rows.find(x=>x.id===id); if(!o) return; OCT.open.add(id); OCT.edit={id,title:o.title||"",due:o.due||""}; acList(); setTimeout(()=>{ const i=document.getElementById("oct-et"); if(i) i.focus(); },30); };
+  window.octEditSave=async function(){
+    const e=OCT.edit; if(!e) return;
+    const t=String((document.getElementById("oct-et")||{}).value||"").trim(); if(!t){ toast("Write what should be achieved","err"); return; }
+    const due=(document.getElementById("oct-ed")||{}).value||null, body=(document.getElementById("oct-eb")||{}).innerHTML||"";
+    OCT.edit=null; if(await upd(e.id,{title:t,due,body})) toast("Outcome saved");
+  };
+  let delT=null;
+  window.octRemove=async function(id){
+    if(OCT.del!==id||!delT){ OCT.del=id; clearTimeout(delT); delT=setTimeout(()=>{ OCT.del=null; delT=null; if(on()) acList(); },4000); OCT.open.add(id); acList(); return; }
+    clearTimeout(delT); delT=null; OCT.del=null;
+    const r=await sb.from("person_outcomes").delete().eq("id",id).select("id");
+    if(r.error||!(r.data||[]).length){ fail(r.error&&r.error.message||"permission"); return; }
+    OCT.rows=OCT.rows.filter(x=>x.id!==id); OCT.open.delete(id); sync(); toast("Outcome removed"); acRefresh();
+  };
+  /* people and groups — the same picker as the Overview section */
+  const cur=oid=>oid==="draft"?(OCT.draft?OCT.draft.people:[]):(()=>{ const o=OCT.rows.find(x=>x.id===oid); return o?ids(o):[]; })();
+  window.octPick=async function(ev,oid){
+    if(ev) ev.stopPropagation(); const anchor=ev; await oc72Groups(); OCT.pick=oid;
+    const box=bfPop(anchor,`<div class="bf-pick oc72p" style="min-width:290px"><input class="q" placeholder="Type a name or a group…" oninput="octPickQ(this.value)"><div id="oct-pl">${pickRows("")}</div></div>`);
+    const i=box&&box.querySelector("input"); if(i) i.focus();
+  };
+  function pickRows(q){
+    const c=new Set(cur(OCT.pick)), qq=String(q||"").trim().toLowerCase();
+    const gs=(OC72.groups||[]).filter(g=>!qq||g.label.toLowerCase().includes(qq)).map(g=>({...g,add:g.ids.filter(id=>!c.has(id))})).filter(g=>g.add.length);
+    const ps=oc72Staff().filter(p=>!qq||String(p.name||"").toLowerCase().includes(qq)||String(p.email||"").toLowerCase().includes(qq));
+    let h="";
+    if(gs.length) h+=`<div class="gh">Groups</div>`+gs.map(g=>`<div class="t" onclick="octAddGroup('${A(g.key)}')"><span class="gi"><i class="ti ti-users-group"></i></span><span class="nm">${E(g.label)}</span><span class="n2">+${g.add.length}</span></div>`).join("");
+    if(ps.length) h+=`<div class="gh">People</div>`+ps.map(p=>`<div class="t${c.has(p.id)?" on":""}" onclick="octToggle('${p.id}')"><span class="ck">${c.has(p.id)?"✓":""}</span><span class="nm">${acEmoji(p)} ${E(p.name||p.email)}</span></div>`).join("");
+    if(c.size) h+=`<div class="bf-msep"></div><div class="t clr" onclick="octSetPeople([])"><span class="nm">Clear: keep it unassigned</span></div>`;
+    return h||`<div class="none">No one matches.</div>`;
+  }
+  window.octPickQ=q=>{ const el=document.getElementById("oct-pl"); if(el) el.innerHTML=pickRows(q); };
+  window.octToggle=id=>{ const c=cur(OCT.pick); octSetPeople(c.includes(id)?c.filter(x=>x!==id):[...c,id]); };
+  window.octAddGroup=key=>{ const g=(OC72.groups||[]).find(x=>x.key===key); if(!g) return; const c=cur(OCT.pick); octSetPeople([...c,...g.ids.filter(id=>!c.includes(id))]); };
+  window.octSetPeople=async function(list){
+    const oid=OCT.pick, q=(document.querySelector("#bf-pop .q")||{}).value||"";
+    if(oid==="draft"){ if(OCT.draft) OCT.draft.people=list; acList(); }
+    else await upd(oid,{people:list,user_id:list[0]||null});
+    octPickQ(q);
+  };
+  /* the Overview section's "See all" opens this tab; the strip on the Overview gets the tab too */
+  const rm=rvdMore; rvdMore=function(k){ if(k==="oc"&&may()){ acTab("outs"); acGo(); return; } return rm.apply(this,arguments); };
+  try{ window.rvdMore=rvdMore; }catch(e){}
+  const rp=rvdPaint; rvdPaint=function(){ const r=rp.apply(this,arguments); try{ addTab(); }catch(e){} return r; };
+  rvPaint=function(){ rvdPaint(); };
+})();
+</script>
 </body>
 </html>
