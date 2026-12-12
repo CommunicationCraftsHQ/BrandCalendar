@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.1 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.2 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.1 Cappadocia";
+const TOOL_VERSION="V122.2 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -69702,5 +69702,32 @@ body.dc-on #rvd-cust .sr .g{display:none}
 #rvd-s-pd .rvx-t:not(.hd){min-height:44px;box-sizing:border-box}
 #rvd-s-pd .rvx-t.hd{min-height:34px;height:34px;box-sizing:border-box}
 </style>
+<script id="v12202-js">
+/* V122.2 Cappadocia — Chirag, 12 Dec: "if you change the length of a card in one view, it changes in every view; each view
+   should keep its own". How many rows a section shows (Load more / Show less) and its brand list now ride on the section
+   itself (`n`, `b`), so they are saved with the person's layout and inside each saved view. */
+(function(){
+  const sec=k=>(RVD.p&&RVD.p.sections||[]).find(s=>s.k===k);
+  const okN=v=>{ v=+v; return v>10&&v<=500?Math.round(v):undefined; };
+  /* rows shown: kept on the section */
+  try{ window.DC.n=new Proxy({},{get:(t,k)=>{ const s=sec(k); return s&&s.n||undefined; },
+    set:(t,k,v)=>{ const s=sec(k); if(s){ const n=okN(v); if(n) s.n=n; else delete s.n; try{ rvdPrefsSave(); }catch(e){} } return true; }}); }catch(e){}
+  try{ Object.defineProperty(RVD,"pdN",{configurable:true,get(){ const s=sec("pd"); return s&&s.n||undefined; },
+    set(v){ const s=sec("pd"); if(s){ const n=okN(v); if(n) s.n=n; else delete s.n; try{ rvdPrefsSave(); }catch(e){} } }}); }catch(e){}
+  /* through every read of the prefs */
+  try{ const n0=rvdNorm; rvdNorm=function(p){ const r=n0.apply(this,arguments);
+    try{ const src=new Map(((p&&p.sections)||[]).filter(Boolean).map(s=>[s.k,s])); r.sections.forEach(s=>{ const o=src.get(s.k); const n=o&&okN(o.n); if(n) s.n=n; }); }catch(e){}
+    return r; }; }catch(e){}
+  try{ if(RVD.loaded&&RVD.p) RVD.p=rvdNorm(RVD.p); }catch(e){}
+  /* and inside saved views: saving a view keeps them, picking a view puts them back */
+  try{ const nw=SVA.review.now, pt=SVA.review.put;
+    SVA.review.now=function(){ const r=nw.apply(this,arguments);
+      try{ r.dash.sections.forEach(x=>{ const s=sec(x.k); if(!s) return; if(s.n) x.n=s.n; if(Array.isArray(s.b)) x.b=s.b.slice(); }); }catch(e){} return r; };
+    SVA.review.put=function(v){ const r=pt.apply(this,arguments);
+      try{ if(v&&v.dash&&Array.isArray(v.dash.sections)){ v.dash.sections.forEach(x=>{ const s=sec(x.k); if(!s) return; const n=okN(x.n); if(n) s.n=n; else delete s.n; s.b=Array.isArray(x.b)?x.b.slice():null; }); rvdPrefsSave(); } }catch(e){}
+      return r; };
+  }catch(e){}
+})();
+</script>
 </body>
 </html>
