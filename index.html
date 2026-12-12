@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.97 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.98 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.97 Cappadocia";
+const TOOL_VERSION="V120.98 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -67448,6 +67448,8 @@ const CC_DELIVERABLES = {
   function defOn(p){
     try{
       if(p==="tasks"){ const n=bfavNorm(bfavNow()); return !n.f.length&&!n.q; }
+      /* V120.98 — on the Dashboard the page is "All" only when every section and column shows */
+      if(p==="review") return !!(window.RVD&&RVD.p&&(RVD.p.sections||[]).every(x=>x.on&&!(x.c&&x.c.length)));
       const now=SVA[p].now(), d=defSpec(p);
       if((now.f||[]).length||String(now.q||"").trim()) return false;
       if(d.pv) return !now.pv.st&&!now.pv.fm&&!!now.pv.sum;
@@ -69040,6 +69042,19 @@ body.dc-on #rvd-cust .sr .g{display:none}
   /* V120.96 — coming back to the Dashboard shows it as it was left: a view is put on only when a person clicks it */
   const dirty=()=>{ try{ return localStorage.getItem("cc-rvd-dirty-"+(ME&&ME.id||""))==="1"; }catch(e){ return false; } };
   const byHand=()=>{ try{ const e=window.event; return !!(e&&e.isTrusted); }catch(x){ return false; } };
+  /* V120.98 — saved views: Rename keeps its box open while the panel moves it; Remove takes the row away at once */
+  try{ let renV=SVX.ren, renAt=0;
+    Object.defineProperty(SVX,"ren",{configurable:true,get(){ return renV; },set(v){ renV=v; if(v) renAt=Date.now(); }});
+    const rn1=svxRename; svxRename=function(page,id,v){
+      const i=document.getElementById("sv-ren"), x=(SVX.rows||[]).find(y=>y.id===id);
+      if(i&&i.isConnected&&document.activeElement!==i&&Date.now()-renAt<1500&&x&&String(v||"").trim()===x.name){ setTimeout(()=>{ try{ const j=document.getElementById("sv-ren"); if(j){ j.focus(); j.select(); } }catch(e){} },0); return; }
+      return rn1.apply(this,arguments); };
+    const rm1=svxRemove; svxRemove=async function(page,id){ const r=await rm1.apply(this,arguments);
+      try{ if(!(SVX.rows||[]).some(y=>y.id===id)){ document.querySelectorAll(`#sd-views [data-fav="${CSS.escape(String(id))}"]`).forEach(n=>n.remove());
+        try{ if(localStorage.getItem("cc-rvd-view-"+(ME&&ME.id||""))===id) localStorage.removeItem("cc-rvd-view-"+(ME&&ME.id||"")); }catch(e){}
+        try{ svSide(page); }catch(e){} } }catch(e){}
+      return r; };
+  }catch(e){}
   const clean=()=>{ try{ localStorage.removeItem("cc-rvd-dirty-"+(ME&&ME.id||"")); }catch(e){} };
   /* V120.97 — picking a view on the Dashboard: a view already on stays on (no switching off, no reload); the page redraws without a reload */
   try{ const pk0=svxPick; svxPick=function(page,id){ if(page==="review"&&ON()){ if(!byHand()&&dirty()) return;
