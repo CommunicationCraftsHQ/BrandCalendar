@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V121.2 Cappadocia"/>
+<meta name="cc-tool-version" content="V121.3 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V121.2 Cappadocia";
+const TOOL_VERSION="V121.3 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -69219,6 +69219,66 @@ body.dc-on #rvd-cust .sr .g{display:none}
   const lf=rvdLoad; rvdLoad=async function(){ const r=await lf.apply(this,arguments); try{ finLoad(); }catch(e){} return r; };
   setTimeout(()=>{ try{ finLoad(); }catch(e){} },6000);
   setInterval(()=>{ try{ finLoad(); }catch(e){} },300000);
+})();
+</script>
+
+<style id="v12103-css">
+#rvx-bp .dc-my{display:flex;align-items:center;gap:10px;margin:2px 10px 6px;padding:9px 10px;border-radius:10px;background:#FAF9F7;border:1px solid #F1EFEB;cursor:pointer}
+#rvx-bp .dc-my .t{flex:1;min-width:0}#rvx-bp .dc-my b{display:block;font-size:13px;font-weight:700}#rvx-bp .dc-my small{display:block;color:#8A867E;font-size:11.5px;line-height:1.35}
+#rvx-bp .dc-tg2{width:34px;height:20px;border-radius:10px;background:#D9D5CD;position:relative;flex:none}
+#rvx-bp .dc-tg2:after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .12s}
+#rvx-bp .dc-tg2.on{background:#D23B2B}#rvx-bp .dc-tg2.on:after{left:16px}
+#rvx-bp .dc-bh{padding:8px 16px 4px;font-size:10.5px;font-weight:800;letter-spacing:.1em;color:#8A867E;text-transform:uppercase}
+#rvx-bp .dc-tm{margin-left:auto;font-size:11px;color:#8A867E;flex:none}
+</style>
+<script id="v12103-js">
+/* V121.3 — the Digital marketing brand picker: "My team's brands", and each role sees the brands
+   People & Access › Permissions › "Dashboard · which brands" allows */
+(function(){
+  const TEAM="__team", live=b=>!!brands[b];
+  const team=()=>((RVD&&RVD.team)||[]).filter(live);
+  function scope(){
+    try{ if(can("dash_brands_all")) return null;
+      if(can("dash_brands_open")) return new Set(Object.keys(brands).filter(b=>live(b)&&(typeof isOnBrand!=="function"||isOnBrand(b))));
+      return new Set(team()); }catch(e){ return null; }
+  }
+  window.dcBrandScope=scope;
+  try{ const sm0=window.rvxSmBrands; window.rvxSmBrands=function(){ const s=sm0.apply(this,arguments), sc=scope(); if(!sc) return s;
+    const base=s||new Set(Object.keys(brands).filter(live)); return new Set([...base].filter(b=>sc.has(b))); }; }catch(e){}
+  const myOn=()=>Array.isArray(RVD.p.fol)&&RVD.p.fol.indexOf(TEAM)>-1;
+  const pick=()=>((RVD.p.fol?RVD.p.fol:(RVD.p.brands||[]))||[]).filter(live);
+  const myTeam=()=>{ let s=null; try{ s=rvxSmBrands(); }catch(e){} return team().filter(b=>!s||s.has(b)); };
+  const setFol=(list,on)=>{ RVD.p.fol=[...new Set(list)].filter(live).slice(0,60).concat(on?[TEAM]:[]); };
+  const idOf=r=>((r.getAttribute("onclick")||"").match(/rvxBpFlip\('([^']+)'\)/)||[])[1];
+  function deco(){
+    const m=document.getElementById("rvx-bp"); if(!m) return;
+    const T=new Set(myTeam()), q=m.querySelector(".rvx-q");
+    let box=m.querySelector(".dc-my");
+    if(!box){ box=document.createElement("div"); box.className="dc-my"; box.setAttribute("onclick","dcMyTeam()"); if(q) q.after(box); else m.prepend(box); }
+    box.innerHTML=`<span class="t"><b>My team's brands</b><small>${T.size?T.size+(T.size===1?" brand":" brands")+" you are in the team of · new ones join on their own":"You are not in the team of any brand yet"}</small></span><span class="dc-tg2${myOn()?" on":""}"></span>`;
+    m.querySelectorAll(".dc-bh").forEach(x=>x.remove());
+    const rows=[...m.querySelectorAll(".brow")], mine=rows.filter(r=>T.has(idOf(r))), rest=rows.filter(r=>!T.has(idOf(r)));
+    mine.forEach(r=>{ if(!r.querySelector(".dc-tm")) r.insertAdjacentHTML("beforeend",'<span class="dc-tm">your team</span>'); });
+    const h=t=>{ const d=document.createElement("div"); d.className="dc-bh"; d.textContent=t; return d; };
+    let at=box;
+    if(mine.length){ const h1=h("Your team's brands"); at.after(h1); at=h1; mine.forEach(r=>{ at.after(r); at=r; }); }
+    if(rest.length&&mine.length){ const h2=h("Other brands"); at.after(h2); at=h2; }
+    rest.forEach(r=>{ at.after(r); at=r; });
+  }
+  let rt=null;
+  window.dcMyTeam=function(){
+    const on=!myOn(), T=myTeam(), cur=pick();
+    setFol(on?cur.concat(T):cur.filter(b=>T.indexOf(b)<0), on);
+    rvdPrefsSave(); rvdPaint(); clearTimeout(rt); rt=setTimeout(()=>{ RVD.at=0; try{ rvdLoad(true); }catch(e){} },500);
+    const q=document.querySelector("#rvx-bp .rvx-q"); try{ rvxBpQ(q?q.value:""); }catch(e){}
+  };
+  try{ const f0=window.rvxBpFlip; window.rvxBpFlip=function(b){ const was=myOn(), r=f0.apply(this,arguments);
+    try{ const cur=pick(), off=team().indexOf(b)>-1&&cur.indexOf(b)<0; setFol(cur,was&&!off); rvdPrefsSave(); }catch(e){} try{ deco(); }catch(e){} return r; }; }catch(e){}
+  ["rvxBpOpen","rvxBpQ","rvxBpReset"].forEach(f=>{ const o=window[f]; if(typeof o!=="function") return; window[f]=function(){ const r=o.apply(this,arguments); try{ deco(); }catch(e){} return r; }; });
+  /* a brand you join later is added on its own while the switch is on */
+  try{ const l0=rvdLoad; rvdLoad=async function(){ const r=await l0.apply(this,arguments);
+    try{ if(myOn()){ const cur=pick(), add=myTeam().filter(b=>cur.indexOf(b)<0); if(add.length){ setFol(cur.concat(add),true); rvdPrefsSave(); RVD.at=0; l0(true).then(()=>{ try{ rvdPaint(); }catch(e){} }); } } }catch(e){}
+    return r; }; }catch(e){}
 })();
 </script>
 
