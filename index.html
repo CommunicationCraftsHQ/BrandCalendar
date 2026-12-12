@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.2 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.3 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.2 Cappadocia";
+const TOOL_VERSION="V122.3 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -69727,6 +69727,33 @@ body.dc-on #rvd-cust .sr .g{display:none}
       try{ if(v&&v.dash&&Array.isArray(v.dash.sections)){ v.dash.sections.forEach(x=>{ const s=sec(x.k); if(!s) return; const n=okN(x.n); if(n) s.n=n; else delete s.n; s.b=Array.isArray(x.b)?x.b.slice():null; }); rvdPrefsSave(); } }catch(e){}
       return r; };
   }catch(e){}
+})();
+</script>
+<script id="v12203-js">
+/* V122.3 Cappadocia — Chirag, 12 Dec: "every time I load Deliveries, it shifts two or three times for the first seconds".
+   The Deliveries rows arrived in two goes while the Dashboard loaded (a first partial list, then the full one), and each
+   go redrew the section. Now, while the Dashboard is loading, Deliveries keeps showing what it showed last time
+   (kept in this browser), and redraws once when everything has arrived. */
+(function(){
+  let loading=0;
+  const key=()=>"cc-dl-last-"+((window.ME&&ME.id)||"");
+  const sig=()=>{ try{ const s=(RVD.p.sections||[]).find(x=>x.k==="dl"); return JSON.stringify(s||{})+"|"+(DC&&DC.n&&DC.n.dl||""); }catch(e){ return ""; } };
+  const read=()=>{ try{ const o=JSON.parse(localStorage.getItem(key())||"null"); return o&&o.sig===sig()?o.h:null; }catch(e){ return null; } };
+  const write=h=>{ try{ localStorage.setItem(key(),JSON.stringify({sig:sig(),h})); }catch(e){} };
+  const l0=rvdLoad;
+  rvdLoad=async function(){
+    loading++;
+    try{ return await l0.apply(this,arguments); }
+    finally{ loading--; if(!loading){ try{ if(view==="review"){ const c=document.getElementById("rvd-s-dl"); if(c) rvdPaint(); } }catch(e){} } }
+  };
+  const s0=rvdSec;
+  rvdSec=function(k){
+    if(k!=="dl") return s0.apply(this,arguments);
+    if(loading){ const h=read(); if(h) return h; }
+    const h=s0.apply(this,arguments);
+    if(!loading) write(h);
+    return h;
+  };
 })();
 </script>
 </body>
