@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.9 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.10 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.9 Cappadocia";
+const TOOL_VERSION="V122.10 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -69953,7 +69953,10 @@ body.dc-on #rvd-cust .sr .g{display:none}
    One-to-one, text and links only (SQL 202). A Chats row sits above the account block where the version line was;
    the version is the last row of the account menu. Clicking Chats opens a light-green card that grows upward from the
    button, only as tall as the chats need (6 rows, then it scrolls); clicking Chats again closes it. The panel itself
-   keeps its colour. A chat opens as a clean window beside the panel. */
+   keeps its colour. A chat opens as a clean window beside the panel.
+   V122.10 (mockups 08/09, picks N1 + U1): rows show only the name and the time, on one line; a long name ends with …
+   and shows in full on hover; while a chat is unread the red count takes the time's place. Names are the display
+   name from Your profile (else the sign-in name tidied), photos where uploaded — the same as @tags. */
 body.cht-has #cc-ver{display:none!important}
 #cht-row{display:flex;align-items:center;gap:8px;margin:8px 0 8px;padding:8px 10px;border:1px solid var(--div,#E7E5E0);background:#fff;border-radius:9px;
   font:inherit;font-size:13px;font-weight:600;color:var(--text,#0D0D0D);cursor:pointer;width:100%;box-sizing:border-box;text-align:left;flex:none}
@@ -69976,16 +69979,15 @@ body.cht-has #cc-ver{display:none!important}
 .cht-it{display:flex;gap:8px;align-items:center;padding:6px 6px;border-radius:9px;cursor:pointer;margin-bottom:2px}
 .cht-it:hover{background:rgba(46,125,79,.07)}
 .cht-it.on{background:#D8EADF}
-.cht-it .mid{flex:1;min-width:0}
-.cht-it .n{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cht-it .p{font-size:11.5px;color:var(--muted,#6B675F);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cht-it.un .n{font-weight:800}.cht-it.un .p{color:var(--text,#0D0D0D)}
-.cht-it .r{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:10.5px;color:var(--subtle,#A8A49B);flex:none}
+.cht-it .n{flex:1;min-width:0;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cht-it.un .n{font-weight:800}
+.cht-it .r{display:flex;align-items:center;gap:4px;font-size:10.5px;color:var(--subtle,#A8A49B);flex:none}
 .cht-it .r b{background:var(--acc,#D62828);color:#fff;border-radius:999px;padding:0 5px;font-size:10.5px;line-height:16px;min-width:16px;text-align:center;box-sizing:border-box}
 .cht-it .r i{font-size:12px}
 .cht-sub{font-size:10.5px;font-weight:800;letter-spacing:.08em;color:#2E7D4F;margin:8px 6px 4px}
 .cht-none{font-size:12px;color:var(--muted,#6B675F);padding:10px 6px}
 .cht-av{width:26px;height:26px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:14px;background:#fff;position:relative}
+.cht-av img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
 .cht-av.on::after{content:"";position:absolute;right:-1px;bottom:-1px;width:8px;height:8px;border-radius:50%;background:#2E9E5B;border:2px solid #fff}
 /* rail: only the icon and the count */
 @media(min-width:769px){
@@ -70048,8 +70050,11 @@ body.cht-has #cc-ver{display:none!important}
   const E=s=>escHtml(String(s==null?"":s)), A=s=>escAttr(String(s==null?"":s));
   const may=()=>{ try{ return !!(ME&&ME.id&&ME.role!=="client"&&typeof pageOpen==="function"&&pageOpen("page_chat")); }catch(e){ return false; } };
   const pp=id=>{ try{ return personById(id); }catch(e){ return null; } };
-  const nm=id=>{ const p=pp(id); return p?(p.name||String(p.email||"").split("@")[0]):"Someone"; };
-  const av=(id,cls)=>{ const p=pp(id); return `<div class="cht-av${CH.online.has(id)?" on":""}${cls?" "+cls:""}">${p&&p.emoji?E(p.emoji):"·"}</div>`; };
+  /* the name a person chose in Your profile, else the sign-in handle tidied ("ekanshi.p" → "Ekanshi P") — as @tags do */
+  const nm=id=>{ const p=pp(id); if(!p) return "Someone"; const d=String(p.dname||"").trim(); if(d) return d;
+    const h=String(p.name||String(p.email||"").split("@")[0]||"Someone"); return h.replace(/[._-]+/g," ").replace(/\b\w/g,c=>c.toUpperCase()).trim(); };
+  const face=id=>{ const p=pp(id); try{ if(p&&p.photo&&typeof pfUrl==="function"){ const u=pfUrl(p.photo); if(u) return `<img src="${A(u)}" alt="">`; } }catch(e){} return p&&p.emoji?E(p.emoji):"·"; };
+  const av=(id,cls)=>`<div class="cht-av${CH.online.has(id)?" on":""}${cls?" "+cls:""}">${face(id)}</div>`;
   const day=d=>{ const x=new Date(d), t=new Date(); const y=new Date(t); y.setDate(t.getDate()-1);
     if(x.toDateString()===t.toDateString()) return "Today"; if(x.toDateString()===y.toDateString()) return "Yesterday";
     return x.toLocaleDateString("en-GB",{day:"numeric",month:"short"}); };
@@ -70115,16 +70120,17 @@ body.cht-has #cc-ver{display:none!important}
     if(CH.err) return `<div class="cht-none">${E(CH.err)}</div>`;
     if(!CH.ok) return `<div class="cht-none">Loading…</div>`;
     const q=CH.q.trim().toLowerCase();
-    const rows=CH.pick?[]:CH.list.filter(c=>!q||nm(c.other).toLowerCase().includes(q));
-    let h=rows.map(c=>{ const prev=c.last_deleted?"Message deleted":(c.last_sender===ME.id?"You: ":"")+String(c.last_body||"");
-      return `<div class="cht-it${c.unread?" un":""}${CH.open===c.thread_id&&winOn()?" on":""}" onclick="chtOpen('${A(c.thread_id)}')">${av(c.other)}<div class="mid"><div class="n">${E(nm(c.other))}</div><div class="p">${E(prev)}</div></div>
-        <div class="r"><span>${E(when(c.last_at))}</span>${c.unread?`<b>${c.unread}</b>`:c.muted?`<i class="ti ti-bell-off" title="Muted"></i>`:""}</div></div>`; }).join("");
+    const hay=id=>{ const p=pp(id)||{}; return (nm(id)+" "+(p.name||"")+" "+(p.email||"")).toLowerCase(); };
+    const rows=CH.pick?[]:CH.list.filter(c=>!q||hay(c.other).includes(q));
+    let h=rows.map(c=>{ const n=nm(c.other);
+      return `<div class="cht-it${c.unread?" un":""}${CH.open===c.thread_id&&winOn()?" on":""}" onclick="chtOpen('${A(c.thread_id)}')" title="${A(n)}">${av(c.other)}<div class="n">${E(n)}</div>
+        <div class="r">${c.unread?`<b>${c.unread>99?"99+":c.unread}</b>`:`${c.muted?`<i class="ti ti-bell-off" title="Muted"></i>`:""}<span>${E(when(c.last_at))}</span>`}</div></div>`; }).join("");
     if(CH.pick||q){
       const has=new Set(CH.list.map(c=>c.other));
       const ppl=(typeof PEOPLE!=="undefined"?PEOPLE:[]).filter(p=>p.id&&p.id!==ME.id&&p.role!=="client"&&(p.role==="admin"||p.role==="team"||!p.role)&&!has.has(p.id))
-        .filter(p=>!q||String(p.name||"").toLowerCase().includes(q)||String(p.email||"").toLowerCase().includes(q))
-        .sort((a,b)=>String(a.name).localeCompare(String(b.name))).slice(0,80);
-      if(ppl.length) h+=`<div class="cht-sub">${CH.pick&&!q?"START A CHAT":"OTHER PEOPLE"}</div>`+ppl.map(p=>`<div class="cht-it" onclick="chtStart('${A(p.id)}')">${av(p.id)}<div class="mid"><div class="n">${E(p.name)}</div></div></div>`).join("");
+        .filter(p=>!q||hay(p.id).includes(q))
+        .sort((a,b)=>nm(a.id).localeCompare(nm(b.id))).slice(0,80);
+      if(ppl.length) h+=`<div class="cht-sub">${CH.pick&&!q?"START A CHAT":"OTHER PEOPLE"}</div>`+ppl.map(p=>`<div class="cht-it" onclick="chtStart('${A(p.id)}')" title="${A(nm(p.id))}">${av(p.id)}<div class="n">${E(nm(p.id))}</div></div>`).join("");
     }
     if(!h) h=`<div class="cht-none">${q?"Nobody matches.":"No chats yet. Start one with New chat."}</div>`;
     return h;
