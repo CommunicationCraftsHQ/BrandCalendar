@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V121.8 Cappadocia"/>
+<meta name="cc-tool-version" content="V121.9 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V121.8 Cappadocia";
+const TOOL_VERSION="V121.9 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -65552,7 +65552,9 @@ body.cvc .d-vers .more{display:none!important}
     const M=[2,1,0].map(k=>{ const d=new Date(now.getFullYear(),now.getMonth()-k,1); return {ym:ym(d),l:d.toLocaleDateString("en-GB",{month:"short"}),cur:k===0}; });
     const byB=new Map(); (ACX.pr.months||[]).forEach(m=>{ if(!live(m.brand_id)) return; if(!byB.has(m.brand_id)) byB.set(m.brand_id,{}); byB.get(m.brand_id)[String(m.month_start).slice(0,7)]=m; });
     const xs=[...byB.keys()].map(b=>{ const t=ACX.pr.tot[b]||{}; const com=t.committed_over||0, done=t.shots_done||0; return {b,com,done,owe:com-done,ms:byB.get(b)}; })
-      .filter(x=>x.com||x.done).sort((a,b)=>b.owe-a.owe||String(brands[a.b].name).localeCompare(String(brands[b.b].name))).slice(0,10);
+      .filter(x=>x.com||x.done||Object.values(x.ms).some(m=>m.committed)).sort((a,b)=>b.owe-a.owe||String(brands[a.b].name).localeCompare(String(brands[b.b].name)));
+    /* V121.9 — every picked brand, ten at a time, as in the other sections (it stopped at ten and left out contracts that began this month) */
+    const PN=Math.max(10,RVD.pdN||10), left=Math.max(0,xs.length-PN), all0=xs; const shown=xs.slice(0,PN);
     const C="minmax(70px,1fr) 92px 40px 68px";
     const row=(cells,cls,go)=>`<div class="rvx-t${cls?" "+cls:""}" style="grid-template-columns:${C}"${go?` onclick="${go}"`:""}>${cells.join("")}</div>`;
     const box=(b,mm)=>{ const m=mm.ms[b.ym]; if(!m) return `<span class="acx-mb"></span>`; const d=m.shots_done||0, p=m.shots_scheduled||0, c=!!m.committed;
@@ -65562,7 +65564,8 @@ body.cvc .d-vers .more{display:none!important}
       if(c) return `<span class="acx-mb ${b.cur?"plan":"miss"}" title="${b.cur?"Due this month":"Committed, no shoot"}"></span>`;
       return `<span class="acx-mb"></span>`; };
     return head(all)+(xs.length?row(["<span>Brand</span>",`<span class="acx-mo">${M.map(b=>b.cur?`<b>${b.l}</b>`:`<span>${b.l}</span>`).join("")}</span>`,"<span>Done</span>",'<span class="r">Balance</span>'],"hd")
-      +xs.map(x=>row([`<span class="b">${E(String(brands[x.b].name))}</span>`,`<span class="acx-mo">${M.map(b=>box(b,x)).join("")}</span>`,`<span class="x" style="font-size:12px">${x.done} / ${x.com}</span>`,`<span class="r ${x.owe>0?"dn":x.owe<0?"bl":"up"}">${x.owe>0?x.owe+" owed":x.owe<0?(-x.owe)+" ahead":"On track"}</span>`],"go",`goToBrandTab('${A(x.b)}')`)).join("")
+      +shown.map(x=>row([`<span class="b">${E(String(brands[x.b].name))}</span>`,`<span class="acx-mo">${M.map(b=>box(b,x)).join("")}</span>`,`<span class="x" style="font-size:12px">${x.done} / ${x.com}</span>`,`<span class="r ${x.owe>0?"dn":x.owe<0?"bl":"up"}">${x.owe>0?x.owe+" owed":x.owe<0?(-x.owe)+" ahead":!x.com&&!x.done?"New":"On track"}</span>`],"go",`goToBrandTab('${A(x.b)}')`)).join("")
+      +((left>0||PN>10)?`<div class="dc-ft">${left>0?`<span class="fa" onclick="RVD.pdN=${PN+10};rvdPaint()">Load more <em>· next ${Math.min(left,10)} of ${left}</em></span>`:""}${left>0&&PN>10?'<span class="fd"></span>':""}${PN>10?`<span class="fa" onclick="RVD.pdN=10;rvdPaint()">Show less <em>· back to 10</em></span>`:""}</div>`:"")
       :`<div class="rvd-e">No productions committed.</div>`);
   }
   const s0=rvdSec;
