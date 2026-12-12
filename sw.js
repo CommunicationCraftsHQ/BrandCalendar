@@ -13,6 +13,10 @@
      Reply (opens the conversation, keyboard up) and Mark as read
        (clears it without opening)
      the count on the app icon; a white calendar in the status bar
+
+   V122.11 (12 Dec 2026): team chat alerts. A chat alert is skipped while
+   the Calendar is open and in front — the page shows its own pop-up then.
+   Mark as read on a chat alert marks that chat read.
    ═══════════════════════════════════════════════════════════════════ */
 const ICON  = 'icons/marketing-calendar/favicon-192x192.png?v=champagneF7';
 const BADGE = 'icons/marketing-calendar/badge-96.png?v=1';
@@ -54,6 +58,14 @@ self.addEventListener('push', (e) => {
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: 'Mkt Cal', body: e.data ? e.data.text() : '' }; }
   const url = new URL(d.url || 'index.html', self.registration.scope).href;
   e.waitUntil((async () => {
+    if (d.chat) {
+      const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const home = new URL(self.registration.scope).pathname;
+      const front = wins.some((w) => { try { const u = new URL(w.url);
+        return u.origin === self.location.origin && (u.pathname === home || u.pathname === home + 'index.html')
+          && w.focused && w.visibilityState === 'visible'; } catch (x) { return false; } });
+      if (front) return;
+    }
     let prev = null;
     if (d.tag && self.registration.getNotifications) {
       try { prev = (await self.registration.getNotifications({ tag: d.tag }))[0] || null; } catch (x) { prev = null; }

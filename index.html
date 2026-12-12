@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.10 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.11 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.10 Cappadocia";
+const TOOL_VERSION="V122.11 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -69956,7 +69956,10 @@ body.dc-on #rvd-cust .sr .g{display:none}
    keeps its colour. A chat opens as a clean window beside the panel.
    V122.10 (mockups 08/09, picks N1 + U1): rows show only the name and the time, on one line; a long name ends with …
    and shows in full on hover; while a chat is unread the red count takes the time's place. Names are the display
-   name from Your profile (else the sign-in name tidied), photos where uploaded — the same as @tags. */
+   name from Your profile (else the sign-in name tidied), photos where uploaded — the same as @tags.
+   V122.11 (mockup 10, pick M1): messages that come in while you are on another tab or app wait for you — on your
+   return they show as pop-ups at the top right, one per person, up to 3 (then "and N more · Open chats"), and stay
+   until you close them or reply. A link ?chat=<id> (used by Mac/Windows/phone alerts) opens that chat. */
 body.cht-has #cc-ver{display:none!important}
 #cht-row{display:flex;align-items:center;gap:8px;margin:8px 0 8px;padding:8px 10px;border:1px solid var(--div,#E7E5E0);background:#fff;border-radius:9px;
   font:inherit;font-size:13px;font-weight:600;color:var(--text,#0D0D0D);cursor:pointer;width:100%;box-sizing:border-box;text-align:left;flex:none}
@@ -70030,11 +70033,12 @@ body.cht-has #cc-ver{display:none!important}
 .cht-comp textarea::-webkit-scrollbar{width:6px}.cht-comp textarea::-webkit-scrollbar-thumb{background:#CFCBC2;border-radius:999px}
 .cht-comp textarea:focus{outline:none;border-color:#CFCBC2}
 .cht-go{width:36px;height:36px;border-radius:50%;background:#0D0D0D;color:#fff;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none;font-size:16px;margin-bottom:1px}
-#cht-toast{position:fixed;right:18px;top:64px;width:340px;z-index:460;background:#fff;border:1px solid var(--div,#E7E5E0);border-radius:12px;
-  box-shadow:0 14px 40px rgba(0,0,0,.18);padding:12px 14px;display:none;gap:10px;font-size:13.5px}
-#cht-toast.on{display:flex}
-#cht-toast .t{font-size:12px;color:var(--subtle,#A8A49B)}
-#cht-toast .x{border:0;background:none;color:var(--subtle,#A8A49B);cursor:pointer;font-size:15px;align-self:flex-start}
+#cht-toast{position:fixed;right:18px;top:64px;width:340px;z-index:460;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.cht-pop{pointer-events:auto;background:#fff;border:1px solid var(--div,#E7E5E0);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.16);padding:10px 12px;display:flex;gap:10px;font-size:13.5px}
+.cht-pop .t{font-size:11.5px;color:var(--subtle,#A8A49B)}.cht-pop .t b{color:var(--text,#0D0D0D)}
+.cht-pop .m{overflow-wrap:anywhere;margin-top:1px}
+.cht-pop .x{border:0;background:none;color:var(--subtle,#A8A49B);cursor:pointer;font-size:15px;align-self:flex-start;padding:0 2px}
+.cht-more{pointer-events:auto;background:#0D0D0D;color:#fff;border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:600;display:flex;justify-content:space-between;gap:10px;cursor:pointer}
 .cht-b{border:1px solid var(--div,#E7E5E0);background:#fff;border-radius:8px;padding:5px 10px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;color:var(--text,#0D0D0D);display:inline-flex;align-items:center;gap:5px}
 #cht-ver-row .bnm{color:var(--subtle,#A8A49B);font-size:12px}
 </style>
@@ -70045,7 +70049,9 @@ body.cht-has #cc-ver{display:none!important}
    Live via realtime on chat_messages and chat_reads; "active now" via realtime presence. A pop-up inside the
    Calendar for a new message (not for muted chats, not for the chat already open). Mac/phone alerts: later. */
 (function(){
-  const CH={mode:false,list:[],ok:false,err:"",open:null,msgs:{},q:"",pick:false,edit:null,menu:null,chan:null,pres:null,online:new Set(),toastT:0,draft:{}};
+  const CH={mode:false,list:[],ok:false,err:"",open:null,msgs:{},q:"",pick:false,edit:null,menu:null,chan:null,pres:null,online:new Set(),draft:{},stack:[],snap:null};
+  /* a link from a Mac/Windows/phone alert: ?chat=<thread> — kept until the chat button is ready */
+  try{ const q=new URLSearchParams(location.search), c=q.get("chat"); if(c) sessionStorage.setItem("cc_chat_open",c); }catch(e){}
   window.CHT=CH;
   const E=s=>escHtml(String(s==null?"":s)), A=s=>escAttr(String(s==null?"":s));
   const may=()=>{ try{ return !!(ME&&ME.id&&ME.role!=="client"&&typeof pageOpen==="function"&&pageOpen("page_chat")); }catch(e){ return false; } };
@@ -70088,8 +70094,16 @@ body.cht-has #cc-ver{display:none!important}
     }
     if(!document.getElementById("cht-win")) document.body.insertAdjacentHTML("beforeend",`<div id="cht-side" onclick="event.stopPropagation()"></div><div id="cht-win" onclick="event.stopPropagation()"></div><div id="cht-toast" onclick="event.stopPropagation()"></div>`);
     verRow();
-    if(!CH.chan){ loadList(); listen(); presence(); }
+    if(!CH.chan){ listen(); presence(); loadList().then(deepOpen); }
   }
+  function deepOpen(){
+    let tid=""; try{ tid=sessionStorage.getItem("cc_chat_open")||""; sessionStorage.removeItem("cc_chat_open"); }catch(e){}
+    try{ const u=new URL(location.href); if(u.searchParams.has("chat")){ u.searchParams.delete("chat"); u.searchParams.delete("reply"); history.replaceState(history.state,"",u.pathname+(u.search||"")+u.hash); } }catch(e){}
+    if(tid&&CH.list.find(c=>c.thread_id===tid)) chtOpen(tid);
+  }
+  /* the alert helper, when the Calendar is already open, sends the link instead of reloading */
+  try{ if(navigator.serviceWorker) navigator.serviceWorker.addEventListener("message",e=>{ const d=e.data||{}; if(d.type!=="cc-open"||!d.url) return;
+    try{ const t=new URL(d.url).searchParams.get("chat"); if(t){ try{ sessionStorage.setItem("cc_chat_open",t); }catch(x){} loadList().then(deepOpen); } }catch(x){} }); }catch(e){}
   /* the version line leaves the panel and becomes the last row of the account menu (still opens data status) */
   function verRow(){
     const m=document.getElementById("acct-menu"); if(!m) return;
@@ -70103,7 +70117,7 @@ body.cht-has #cc-ver{display:none!important}
     if(on){ CH.q=""; CH.pick=false; loadList(); drawSide(); } else chtClose();
     place();
   }
-  window.chtToggle=function(e){ if(e) e.stopPropagation(); chtToastX(); setMode(!CH.mode); };
+  window.chtToggle=function(e){ if(e) e.stopPropagation(); setMode(!CH.mode); };
   /* a click elsewhere closes the card, but not while a chat window is open */
   document.addEventListener("click",e=>{ if(!CH.mode||winOn()) return; const t=e.target; if(t.closest&&t.closest("#cht-side,#cht-row,#cht-win,#cht-toast")) return; setMode(false); });
   function drawSide(){
@@ -70158,7 +70172,7 @@ body.cht-has #cc-ver{display:none!important}
   }
   window.addEventListener("resize",()=>{ if(CH.mode||winOn()) place(); });
   window.chtOpen=function(tid){
-    try{ chtToastX(); }catch(e){}
+    try{ unpop(tid); }catch(e){}
     if(!CH.mode) setMode(true);
     CH.open=tid; CH.edit=null; CH.menu=null;
     const w=document.getElementById("cht-win"); if(!w) return; w.classList.add("on"); place();
@@ -70264,21 +70278,51 @@ body.cht-has #cc-ver{display:none!important}
     const here=winOn()&&CH.open===m.thread_id;
     if(here) refreshBody();
     if(p.eventType==="INSERT"&&m.sender!==ME.id){
-      if(here&&document.visibilityState==="visible") markRead(m.thread_id);
-      else { const c=CH.list.find(x=>x.thread_id===m.thread_id); if(!(c&&c.muted)) pop(m); }
+      if(here&&!away()) markRead(m.thread_id);
+      else if(!away()){ const c=CH.list.find(x=>x.thread_id===m.thread_id); if(!(c&&c.muted)) pop({tid:m.thread_id,sender:m.sender,body:m.body,at:m.created_at,n:1},false); }
+      /* away: nothing pops now — the return check below picks it up */
     }
     soonList();
   }
   function onRead(p){ const r=p.new||{}; if(r.user_id&&r.user_id!==ME.id){ const c=CH.list.find(x=>x.thread_id===r.thread_id); if(c){ c.other_read_at=r.read_at; if(winOn()&&CH.open===r.thread_id) keepScroll(drawBody); } } }
-  function pop(m){
-    const t=document.getElementById("cht-toast"); if(!t) return;
-    t.innerHTML=`${av(m.sender)}<div style="flex:1;min-width:0"><div class="t">${E(nm(m.sender))} · now</div><div style="overflow-wrap:anywhere">${E(String(m.body||"").slice(0,160))}</div>
-      <div style="margin-top:6px;display:flex;gap:6px"><button class="cht-b" onclick="chtToastGo('${A(m.thread_id)}')">↵ Reply</button></div></div>
-      <button class="x" onclick="chtToastX()" title="Close">×</button>`;
-    t.classList.add("on"); clearTimeout(CH.toastT); CH.toastT=setTimeout(chtToastX,7000);
+  /* ── pop-ups: one per person, newest at the bottom. A live one closes itself after 7 s; one you missed while
+     away stays until you close it or reply ── */
+  const away=()=>document.visibilityState!=="visible"||!document.hasFocus();
+  function pop(it,sticky){
+    const old=CH.stack.find(x=>x.tid===it.tid);
+    if(old){ clearTimeout(old.timer); CH.stack=CH.stack.filter(x=>x!==old); it.sticky=sticky||old.sticky; if(!sticky&&old.sticky) it.n=(old.n||1)+1; } else it.sticky=!!sticky;
+    CH.stack.push(it);
+    if(!it.sticky) it.timer=setTimeout(()=>unpop(it.tid),7000);
+    drawPops();
   }
-  window.chtToastX=()=>{ const t=document.getElementById("cht-toast"); if(t) t.classList.remove("on"); };
-  window.chtToastGo=tid=>{ chtToastX(); chtOpen(tid); };
+  function unpop(tid){ const o=CH.stack.find(x=>x.tid===tid); if(o) clearTimeout(o.timer); CH.stack=CH.stack.filter(x=>x.tid!==tid); drawPops(); }
+  function drawPops(){
+    const t=document.getElementById("cht-toast"); if(!t) return;
+    const show=CH.stack.slice(-3), more=CH.stack.length-show.length;
+    t.innerHTML=show.map(it=>`<div class="cht-pop">${av(it.sender)}<div style="flex:1;min-width:0"><div class="t"><b>${E(nm(it.sender))}</b> · ${it.sticky?E(when(it.at)):"now"}${it.n>1?` · ${it.n} new`:""}</div>
+      <div class="m">${E(String(it.body||"").slice(0,160))}</div>
+      <div style="margin-top:6px"><button class="cht-b" onclick="chtToastGo('${A(it.tid)}')">↵ Reply</button></div></div>
+      <button class="x" onclick="chtPopX('${A(it.tid)}')" title="Close">×</button></div>`).join("")
+      +(more>0?`<div class="cht-more" onclick="chtMoreGo()"><span>and ${more} more while you were away</span><span>Open chats →</span></div>`:"");
+  }
+  window.chtPopX=tid=>unpop(tid);
+  window.chtToastX=()=>{ CH.stack.filter(x=>!x.sticky).forEach(x=>unpop(x.tid)); };
+  window.chtToastGo=tid=>{ unpop(tid); chtOpen(tid); };
+  window.chtMoreGo=()=>{ CH.stack.forEach(x=>clearTimeout(x.timer)); CH.stack=[]; drawPops(); if(!CH.mode) setMode(true); };
+  /* leaving: note how many unread each chat had. Coming back: every chat with more now gets a pop-up that stays.
+     Works even if the browser held back the live messages while the tab was in the background. */
+  function leave(){ if(CH.snap||!CH.ok) return; CH.snap={}; CH.list.forEach(c=>{ CH.snap[c.thread_id]=c.unread||0; }); }
+  async function back(){
+    if(!CH.snap||away()) return; const snap=CH.snap; CH.snap=null;
+    await loadList();
+    CH.list.filter(c=>c.unread>(snap[c.thread_id]||0)&&!c.muted&&c.last_sender!==ME.id&&!(winOn()&&CH.open===c.thread_id))
+      .sort((a,b)=>String(a.last_at).localeCompare(String(b.last_at)))
+      .forEach(c=>pop({tid:c.thread_id,sender:c.other,body:c.last_deleted?"Message deleted":c.last_body,at:c.last_at,n:c.unread},true));
+    if(winOn()&&CH.open) markRead(CH.open);
+  }
+  document.addEventListener("visibilitychange",()=>{ if(!document.getElementById("cht-row")) return; if(away()) leave(); else back(); });
+  window.addEventListener("blur",()=>{ if(document.getElementById("cht-row")) leave(); });
+  window.addEventListener("focus",()=>{ if(document.getElementById("cht-row")) setTimeout(back,50); });
   /* start once the person and the page rights are known; re-check now and then in case the panel was redrawn */
   let started=false;
   setInterval(()=>{ try{ if(typeof sb==="undefined"||!ME||!ME.id||!may()) return; mount();
