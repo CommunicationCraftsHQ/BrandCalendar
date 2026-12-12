@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.12 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.13 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.12 Cappadocia";
+const TOOL_VERSION="V122.13 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -69960,7 +69960,9 @@ body.dc-on #rvd-cust .sr .g{display:none}
    V122.11 (mockup 10, pick M1): messages that come in while you are on another tab or app wait for you — on your
    return they show as pop-ups at the top right, one per person, up to 3 (then "and N more · Open chats"), and stay
    until you close them or reply. A link ?chat=<id> (used by Mac/Windows/phone alerts) opens that chat.
-   V122.12: the same pop-ups also appear when the Calendar opens (or reloads) and chats are still unread. */
+   V122.12: the same pop-ups also appear when the Calendar opens (or reloads) and chats are still unread.
+   V122.13: a click anywhere outside the chat window closes it (and the chat list); live pop-ups last 5 s;
+   pop-ups slide in from the right and slide out. */
 body.cht-has #cc-ver{display:none!important}
 #cht-row{display:flex;align-items:center;gap:8px;margin:8px 0 8px;padding:8px 10px;border:1px solid var(--div,#E7E5E0);background:#fff;border-radius:9px;
   font:inherit;font-size:13px;font-weight:600;color:var(--text,#0D0D0D);cursor:pointer;width:100%;box-sizing:border-box;text-align:left;flex:none}
@@ -70039,6 +70041,9 @@ body.cht-has #cc-ver{display:none!important}
 .cht-pop .t{font-size:11.5px;color:var(--subtle,#A8A49B)}.cht-pop .t b{color:var(--text,#0D0D0D)}
 .cht-pop .m{overflow-wrap:anywhere;margin-top:1px}
 .cht-pop .x{border:0;background:none;color:var(--subtle,#A8A49B);cursor:pointer;font-size:15px;align-self:flex-start;padding:0 2px}
+@keyframes cht-in{from{transform:translateX(calc(100% + 24px));opacity:0}to{transform:none;opacity:1}}
+.cht-pop,.cht-more{animation:cht-in .28s cubic-bezier(.2,.8,.2,1)}
+.cht-pop.out,.cht-more.out{transition:transform .26s ease-in,opacity .26s ease-in;transform:translateX(calc(100% + 24px));opacity:0;pointer-events:none}
 .cht-more{pointer-events:auto;background:#0D0D0D;color:#fff;border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:600;display:flex;justify-content:space-between;gap:10px;cursor:pointer}
 .cht-b{border:1px solid var(--div,#E7E5E0);background:#fff;border-radius:8px;padding:5px 10px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;color:var(--text,#0D0D0D);display:inline-flex;align-items:center;gap:5px}
 #cht-ver-row .bnm{color:var(--subtle,#A8A49B);font-size:12px}
@@ -70126,7 +70131,9 @@ body.cht-has #cc-ver{display:none!important}
   }
   window.chtToggle=function(e){ if(e) e.stopPropagation(); setMode(!CH.mode); };
   /* a click elsewhere closes the card, but not while a chat window is open */
-  document.addEventListener("click",e=>{ if(!CH.mode||winOn()) return; const t=e.target; if(t.closest&&t.closest("#cht-side,#cht-row,#cht-win,#cht-toast")) return; setMode(false); });
+  /* a press anywhere outside the chat parts closes the window and the list (pressed, not released, so selecting
+     text in the window and letting go outside does not close it) */
+  document.addEventListener("mousedown",e=>{ if(!CH.mode&&!winOn()) return; const t=e.target; if(t.closest&&t.closest("#cht-side,#cht-row,#cht-win,#cht-toast")) return; setMode(false); },true);
   function drawSide(){
     const el=document.getElementById("cht-side"); if(!el) return;
     const keepFocus=document.activeElement&&document.activeElement.classList.contains("cht-find");
@@ -70299,19 +70306,31 @@ body.cht-has #cc-ver{display:none!important}
     const old=CH.stack.find(x=>x.tid===it.tid);
     if(old){ clearTimeout(old.timer); CH.stack=CH.stack.filter(x=>x!==old); it.sticky=sticky||old.sticky; if(!sticky&&old.sticky) it.n=(old.n||1)+1; } else it.sticky=!!sticky;
     CH.stack.push(it);
-    if(!it.sticky) it.timer=setTimeout(()=>unpop(it.tid),7000);
+    if(!it.sticky) it.timer=setTimeout(()=>unpop(it.tid),5000);
     drawPops();
   }
   function unpop(tid){ const o=CH.stack.find(x=>x.tid===tid); if(o) clearTimeout(o.timer); CH.stack=CH.stack.filter(x=>x.tid!==tid); drawPops(); }
+  /* each pop-up keeps its own box, so only a new one slides in and only a closing one slides out */
   function drawPops(){
     const t=document.getElementById("cht-toast"); if(!t) return;
-    const show=CH.stack.slice(-3), more=CH.stack.length-show.length;
-    t.innerHTML=show.map(it=>`<div class="cht-pop">${av(it.sender)}<div style="flex:1;min-width:0"><div class="t"><b>${E(nm(it.sender))}</b> · ${it.sticky?E(when(it.at)):"now"}${it.n>1?` · ${it.n} new`:""}</div>
-      <div class="m">${E(String(it.body||"").slice(0,160))}</div>
-      <div style="margin-top:6px"><button class="cht-b" onclick="chtToastGo('${A(it.tid)}')">↵ Reply</button></div></div>
-      <button class="x" onclick="chtPopX('${A(it.tid)}')" title="Close">×</button></div>`).join("")
-      +(more>0?`<div class="cht-more" onclick="chtMoreGo()"><span>and ${more} more while you were away</span><span>Open chats →</span></div>`:"");
+    const show=CH.stack.slice(-3), more=CH.stack.length-show.length, keep=new Set(show.map(x=>x.tid));
+    t.querySelectorAll(".cht-pop:not(.out)").forEach(el=>{ if(!keep.has(el.dataset.tid)) gone(el); });
+    show.forEach((it,i)=>{
+      const html=`${av(it.sender)}<div style="flex:1;min-width:0"><div class="t"><b>${E(nm(it.sender))}</b> · ${it.sticky?E(when(it.at)):"now"}${it.n>1?` · ${it.n} new`:""}</div>
+        <div class="m">${E(String(it.body||"").slice(0,160))}</div>
+        <div style="margin-top:6px"><button class="cht-b" onclick="chtToastGo('${A(it.tid)}')">↵ Reply</button></div></div>
+        <button class="x" onclick="chtPopX('${A(it.tid)}')" title="Close">×</button>`;
+      let el=[...t.querySelectorAll(".cht-pop:not(.out)")].find(x=>x.dataset.tid===it.tid);
+      if(!el){ el=document.createElement("div"); el.className="cht-pop"; el.dataset.tid=it.tid; t.appendChild(el); }
+      if(el.dataset.h!==html){ el.innerHTML=html; el.dataset.h=html; }
+      el.style.order=i;
+    });
+    let m=t.querySelector(".cht-more:not(.out)");
+    if(more>0){ if(!m){ m=document.createElement("div"); m.className="cht-more"; m.onclick=()=>chtMoreGo(); t.appendChild(m); }
+      m.style.order=9; m.innerHTML=`<span>and ${more} more while you were away</span><span>Open chats →</span>`; }
+    else if(m) gone(m);
   }
+  function gone(el){ el.classList.add("out"); setTimeout(()=>el.remove(),280); }
   window.chtPopX=tid=>unpop(tid);
   window.chtToastX=()=>{ CH.stack.filter(x=>!x.sticky).forEach(x=>unpop(x.tid)); };
   window.chtToastGo=tid=>{ unpop(tid); chtOpen(tid); };
