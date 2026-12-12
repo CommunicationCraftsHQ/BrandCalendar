@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V120.96 Cappadocia"/>
+<meta name="cc-tool-version" content="V120.97 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14987,7 +14987,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V120.96 Cappadocia";
+const TOOL_VERSION="V120.97 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -67434,7 +67434,7 @@ const CC_DELIVERABLES = {
     else{
       if(!dr){ box.insertAdjacentHTML("afterbegin",`<div class="mdb-trow bfav" data-fav="__default" onclick="sdDefPick()"><span class="bfav-st">★</span><span class="nm">All</span><span class="ct"></span></div>`); dr=box.firstElementChild; }
       const other=rows.some(r=>r!==dr&&r.classList.contains("on"));
-      dr.classList.toggle("on",!other&&defOn(TOP));
+      dr.classList.toggle("on",!other&&defOn(TOP)&&(TOP!=="review"||!(window.RVD&&RVD.p&&RVD.p.sections)||RVD.p.sections.every(x=>x.on&&!(x.c&&x.c.length))));   /* V120.97 — on the Dashboard "All" is lit only when everything shows */
     }
   }
   /* the page as it opens: nothing filtered, nothing searched, the usual switches */
@@ -69040,8 +69040,20 @@ body.dc-on #rvd-cust .sr .g{display:none}
   /* V120.96 — coming back to the Dashboard shows it as it was left: a view is put on only when a person clicks it */
   const dirty=()=>{ try{ return localStorage.getItem("cc-rvd-dirty-"+(ME&&ME.id||""))==="1"; }catch(e){ return false; } };
   const byHand=()=>{ try{ const e=window.event; return !!(e&&e.isTrusted); }catch(x){ return false; } };
-  try{ const pk0=svxPick; svxPick=function(page,id){ if(page==="review"&&ON()){ if(!byHand()&&dirty()) return; if(byHand()){ try{ localStorage.removeItem("cc-rvd-dirty-"+(ME&&ME.id||"")); }catch(e){} } } return pk0.apply(this,arguments); }; }catch(e){}
-  try{ const dp0=window.sdDefPick; if(typeof dp0==="function") window.sdDefPick=function(){ if(view==="review"&&ON()){ if(!byHand()&&dirty()) return; if(byHand()){ try{ localStorage.removeItem("cc-rvd-dirty-"+(ME&&ME.id||"")); }catch(e){} } } return dp0.apply(this,arguments); }; }catch(e){}
+  const clean=()=>{ try{ localStorage.removeItem("cc-rvd-dirty-"+(ME&&ME.id||"")); }catch(e){} };
+  /* V120.97 — picking a view on the Dashboard: a view already on stays on (no switching off, no reload); the page redraws without a reload */
+  try{ const pk0=svxPick; svxPick=function(page,id){ if(page==="review"&&ON()){ if(!byHand()&&dirty()) return;
+      try{ const x=svMine("review").find(y=>y.id===id); if(x&&svMatch(x.spec,SVA.review.now())){ if(byHand()){ clean(); try{ localStorage.setItem("cc-rvd-view-"+(ME&&ME.id||""),id); }catch(e){} } try{ rvSidebar(); }catch(e){} return; } }catch(e){}
+      if(byHand()) clean(); }
+    return pk0.apply(this,arguments); }; }catch(e){}
+  /* V120.97 — "All" on the Dashboard is every section switched on, every column shown */
+  try{ const dp0=window.sdDefPick; if(typeof dp0==="function") window.sdDefPick=function(){ if(view==="review"&&ON()){ if(!byHand()&&dirty()) return;
+      if(byHand()) clean();
+      (RVD.p.sections||[]).forEach(s=>{ s.on=true; delete s.c; });
+      try{ localStorage.removeItem("cc-rvd-view-"+(ME&&ME.id||"")); }catch(e){}
+      try{ rvdPrefsSave(); }catch(e){} rvdPaint(); try{ rvSidebar(); }catch(e){} try{ load(true); }catch(e){} return; }
+    return dp0.apply(this,arguments); }; }catch(e){}
+  try{ const re0=SVA.review.re; SVA.review.re=function(){ if(!ON()) return re0.apply(this,arguments); rvdPaint(); try{ rvSidebar(); }catch(e){} try{ RVD.at=0; rvdLoad(false); }catch(e){} }; }catch(e){}
   const OWN={tk:tkSec,mt:mtSec,dl:dlSec,fo:dmSec,pay:paySec,rn:rnSec};
   const s0=rvdSec;
   rvdSec=function(k){ if(ON()&&OWN[k]){ try{ return OWN[k](); }catch(e){ try{ console.warn("dc",k,e); }catch(x){} } } return s0.apply(this,arguments); };
