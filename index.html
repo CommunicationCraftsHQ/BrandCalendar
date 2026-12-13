@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.36 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.37 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14990,7 +14990,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.36 Cappadocia";
+const TOOL_VERSION="V122.37 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -71241,7 +71241,7 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
 </script>
 
 <style id="cps-css">
-/* V122.36 Cappadocia — Strategy · Content production strategy (Chirag, 13 Dec 2026; mockup "Atul Bakery content
+/* V122.37 Cappadocia — Strategy · Content production strategy (Chirag, 13 Dec 2026; mockup "Atul Bakery content
    production strategy", drawn in the live Strategy page look). SQL 209 makes the tables. */
 .cps-card .fin-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:4px 0 14px}
 .cps-card .fin-sc{background:#fff;border:1px solid var(--div);border-radius:10px;padding:11px 13px;min-width:0}
@@ -71849,6 +71849,181 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
         const opts=`<option value="">Not linked</option>`+cats().map(c=>`<optgroup label="${A(KL[c.kind]||c.kind)}"><option value="c:${c.id}"${cur==="c:"+c.id?" selected":""}>${H(KL[c.kind]||c.kind)} — category only</option>${subsOf(c.id).map(s=>`<option value="s:${s.id}"${cur==="s:"+s.id?" selected":""}>${H(s.name||"")}</option>`).join("")}</optgroup>`).join("");
         const ft=`<div class="cps-mlk" onclick="event.stopPropagation()"><span class="k">Linked to</span><select class="cc-stsel${cur?" on":""}" ${may()?"":"disabled"} onchange="cpsLinkTo('${x.id}',this.value)">${opts}</select></div>`;
         return h.replace(/<\/div>\s*$/,ft+"</div>");
+      }catch(e){ return h; }
+    };
+  }
+})();
+</script>
+
+<style id="bfa-css">
+/* V122.37 · files in the task brief (Chirag, 13 Dec 2026, mockup "02 - Brief file attach") */
+.bfz{margin-top:10px}
+.bfz:empty{display:none}
+.bfz .mpchip .cn{cursor:pointer}
+.bfz .mpchip .dl{cursor:pointer;color:var(--subtle,#A8A49B)}
+.bfz .mpchip .dl:hover{color:var(--ink,#0D0D0D)}
+.br-pin .bfz{margin:8px 0 2px}
+</style>
+<script id="bfa-js">
+/* ══ V122.37 CAPPADOCIA · A FILE CAN SIT IN THE BRIEF ══════════════════
+   The brief's writing bar is the chat's bar; its paperclip was switched
+   off for the brief. It is on now (data-att="brief"). A file picked there,
+   or dropped on the brief, is stored like a chat file with owner_kind
+   'task_brief' and the task as owner (SQL 212, team only). No message is
+   posted. The files show under the brief while editing and in the pinned
+   brief above the conversation. A new task keeps its picked files until
+   it is saved, then they go up. */
+(function(){
+  const K="task_brief";
+  const H=s=>(typeof escHtml==="function"?escHtml(s==null?"":String(s)):String(s==null?"":s));
+  const A=s=>(typeof escAttr==="function"?escAttr(s==null?"":String(s)):String(s==null?"":s));
+  const BFA={loading:{},up:{}};
+  const key=id=>assetKey(K,id);
+  const list=id=>id?(ASSETS[key(id)]||[]).filter(a=>!a.deleted_at):[];
+  const known=id=>ASSETS[key(id)]!==undefined;
+  const mayE=()=>{ try{ return typeof canEdit==="function"&&!!canEdit(); }catch(e){ return false; } };
+  function ensure(id,after){
+    if(!id||known(id)||BFA.loading[id]) return;
+    BFA.loading[id]=1;
+    loadAssetsFor(K,[id]).then(()=>{ if(!known(id)) ASSETS[key(id)]=[]; delete BFA.loading[id]; try{ after&&after(); }catch(e){} });
+  }
+  function icon(a){
+    try{ const k=typeof mpFileKind==="function"?mpFileKind(a):"file", ic=(MP_KIND_ICON[k]||MP_KIND_ICON.file); return `<i class="ti ${ic[0]}" style="color:${ic[1]}"></i>`; }
+    catch(e){ return `<i class="ti ti-file"></i>`; }
+  }
+  function chip(a,rm,tid){
+    return `<span class="mpchip" title="${A(a.filename||"")}">${icon(a)}<span class="cn" onclick="bfaOpen('${A(a.id)}')">${H(a.filename||"file")}</span>`
+      +(a.bytes&&typeof kbmb==="function"?`<span class="sz">${H(kbmb(a.bytes))}</span>`:"")
+      +`<i class="ti ti-download dl" title="Download" onclick="bfaGet('${A(a.id)}')"></i>`
+      +(rm?`<i class="ti ti-x rm" title="Remove from the brief" onclick="bfaRemove('${A(a.id)}','${A(tid)}')"></i>`:"")+`</span>`;
+  }
+  const upChips=()=>Object.values(BFA.up).map(u=>`<span class="mpchip up"><i class="ti ti-loader"></i><span class="cn">${H(u.name)}</span><span class="sz">${u.state==="failed"?"not uploaded":(u.pct||0)+"%"}</span></span>`).join("");
+  function editHtml(){
+    if(typeof BT!=="object"||!BT) return "";
+    const id=BT.id, rm=mayE();
+    if(id) ensure(id,redraw);
+    const pend=(BT._bfp||[]).map((f,i)=>`<span class="mpchip" title="Goes up when the task is saved"><i class="ti ti-file"></i><span class="cn">${H(f.name)}</span><span class="sz">on save</span>${rm?`<i class="ti ti-x rm" title="Remove" onclick="bfaPendRm(${i})"></i>`:""}</span>`).join("");
+    return `<div class="mpchips bfz" id="bt-bfiles">${list(id).map(a=>chip(a,rm,id)).join("")}${pend}${upChips()}</div>`;
+  }
+  function redraw(){
+    const el=document.getElementById("bt-bfiles"); if(el) el.outerHTML=editHtml();
+  }
+  function repaintPin(){
+    try{
+      const ed=document.getElementById("bt-brief");
+      if(ed&&document.activeElement===ed) return;
+      if(view==="branding"&&typeof render==="function") render();
+    }catch(e){}
+  }
+  async function upload(tid,files){
+    if(!tid||!files.length) return;
+    const ids=[];
+    try{
+      await uploadMany(files,{ownerKind:K,ownerId:tid,brandId:activeBrand,master:true,taskId:tid,
+        onTick:(id,u)=>{ if(ids.indexOf(id)<0) ids.push(id); BFA.up[id]=u; redraw(); }});
+    }catch(e){ toast("The file did not upload — "+H(e&&e.message||e),"err"); }
+    const failed=ids.filter(i=>BFA.up[i]&&BFA.up[i].state==="failed");
+    ids.forEach(i=>{ delete BFA.up[i]; });
+    if(failed.length) toast(failed.length===1?"One file was not uploaded":"Some files were not uploaded","err");
+    delete ASSETS[key(tid)];
+    await new Promise(res=>ensure(tid,res));
+    redraw(); repaintPin();
+  }
+  function take(files){
+    files=[...(files||[])]; if(!files.length||typeof BT!=="object"||!BT) return;
+    if(!mayE()){ toast("View-only account","err"); return; }
+    if(BT.id) upload(BT.id,files);
+    else{ BT._bfp=(BT._bfp||[]).concat(files); redraw(); }
+  }
+  function pick(){
+    let inp=document.getElementById("bfa-file");
+    if(!inp){ inp=document.createElement("input"); inp.type="file"; inp.id="bfa-file"; inp.multiple=true; inp.style.display="none"; document.body.appendChild(inp);
+      inp.addEventListener("change",()=>{ const f=[...inp.files]; inp.value=""; take(f); }); }
+    inp.click();
+  }
+  window.bfaOpen=async function(id){
+    let a=null; for(const k of Object.keys(ASSETS)){ const f=(ASSETS[k]||[]).find(x=>x.id===id); if(f){ a=f; break; } }
+    if(!a) return;
+    if((a.view_path||a.thumb_path||a.poster_path||(typeof isPdf==="function"&&isPdf(a)))&&typeof openLightbox==="function"){ openLightbox(id,list(a.owner_id)); return; }
+    return bfaGet(id);
+  };
+  window.bfaGet=async function(id){
+    let a=null; for(const k of Object.keys(ASSETS)){ const f=(ASSETS[k]||[]).find(x=>x.id===id); if(f){ a=f; break; } }
+    if(!a) return;
+    const u=await originalUrl(a);
+    if(u) window.open(u,"_blank","noopener"); else toast("This file is not available","err");
+  };
+  window.bfaRemove=async function(id,tid){
+    if(!mayE()) return;
+    const a=list(tid).find(x=>x.id===id); if(!a) return;
+    if(!confirm('Remove "'+(a.filename||"this file")+'" from the brief?\n\nThe file is deleted immediately and cannot be recovered.')) return;
+    if(await deleteAsset(id,K,tid)){ toast("Removed"); redraw(); repaintPin(); }
+  };
+  window.bfaPendRm=function(i){ if(BT&&BT._bfp){ BT._bfp.splice(i,1); redraw(); } };
+
+  /* the bar's paperclip on the brief */
+  if(typeof mpAttachOpen==="function"){
+    const mo=mpAttachOpen;
+    mpAttachOpen=function(ev){
+      const f=typeof wBarField==="function"?wBarField():null;
+      if(f&&f.dataset&&f.dataset.att==="brief"){ if(ev){ ev.preventDefault(); ev.stopPropagation(); } pick(); return false; }
+      return mo.apply(this,arguments);
+    };
+  }
+  /* a file dropped on the brief box */
+  document.addEventListener("dragover",e=>{ const b=e.target.closest&&e.target.closest("#bt-brief,.brbox,#bt-bfiles"); if(!b||!e.dataTransfer||[...(e.dataTransfer.types||[])].indexOf("Files")<0) return; e.preventDefault(); },true);
+  document.addEventListener("drop",e=>{ const b=e.target.closest&&e.target.closest("#bt-brief,.brbox,#bt-bfiles"); if(!b||!e.dataTransfer||!e.dataTransfer.files||!e.dataTransfer.files.length) return; e.preventDefault(); e.stopPropagation(); take(e.dataTransfer.files); },true);
+
+  /* the pop-up editor (New task, Duplicate, a promotion-less edit) */
+  if(typeof brRenderEditor==="function"){
+    const rbe=brRenderEditor;
+    brRenderEditor=function(){
+      const o=rbe.apply(this,arguments);
+      try{
+        const body=document.getElementById("br-task-body"), ed=body&&body.querySelector("#bt-brief");
+        if(ed){ ed.dataset.att="brief"; const bx=ed.closest(".brbox")||ed; if(!body.querySelector("#bt-bfiles")) bx.insertAdjacentHTML("afterend",editHtml()); }
+      }catch(e){ console.warn("[bfa]",e); }
+      return o;
+    };
+  }
+  /* the Brief tab's form */
+  if(typeof btfHtml==="function"){
+    const bh=btfHtml;
+    btfHtml=function(t){
+      let h=bh.apply(this,arguments);
+      try{
+        h=h.replace('id="bt-brief"','id="bt-brief" data-att="brief"');
+        const m='<div class="btf-f">', i=h.lastIndexOf(m);
+        if(i>=0) h=h.slice(0,i)+editHtml()+h.slice(i);
+      }catch(e){}
+      return h;
+    };
+  }
+  /* a new task: its picked files go up once it has an id */
+  if(typeof brSaveTask==="function"){
+    const bst=brSaveTask;
+    brSaveTask=async function(){
+      const pend=(typeof BT==="object"&&BT&&!BT.id&&BT._bfp)?BT._bfp.slice():[];
+      const before=new Set((BR.tasks||[]).map(t=>t.id));
+      const out=await bst.apply(this,arguments);
+      if(pend.length){
+        const nt=(BR.tasks||[]).find(t=>!before.has(t.id));
+        if(nt){ ASSETS[key(nt.id)]=[]; upload(nt.id,pend); }
+      }
+      return out;
+    };
+  }
+  /* the pinned brief above the conversation */
+  if(typeof brBriefPin==="function"){
+    const bp=brBriefPin;
+    brBriefPin=function(t){
+      const h=bp.apply(this,arguments);
+      try{
+        if(!h||!t||t._promo||t._creative||!t.id) return h;
+        if(!known(t.id)){ ensure(t.id,()=>{ if(list(t.id).length&&view==="branding"&&BR_OPEN===t.id) repaintPin(); }); return h; }
+        const L=list(t.id); if(!L.length) return h;
+        const at=h.lastIndexOf('</div><div class="br-start">'); if(at<0) return h;
+        return h.slice(0,at)+`<div class="mpchips bfz">${L.map(a=>chip(a,false,t.id)).join("")}</div>`+h.slice(at);
       }catch(e){ return h; }
     };
   }
