@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.24 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.25 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14990,7 +14990,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.24 Cappadocia";
+const TOOL_VERSION="V122.25 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -70769,8 +70769,12 @@ body.cht-has #cc-ver{display:none!important}
 #ac-list .bh-card .none{color:#9A968E}
 #ac-list .bh-sub{font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#8A867E;margin:14px 0 8px}
 #ac-list .bh-det .hx-det{margin:0;padding:0;border:0;background:none}
-#ac-bar .fb-end{margin-left:auto}
-#ac-bar .fb-end>.ac-tabs{margin:0 2px 0 0}
+#ac-bar>.fb-end,#rv-bar>.fb-end{margin-left:auto}
+#ac-bar .fb-end>.ac-tabs,#rv-bar .fb-end>.ac-tabs{margin:0}
+/* V122.25 — as on Promotions: after the tabs, one slot of the same width on every Dashboard tab, so the tabs never move */
+.dh-slot{width:172px!important;flex:none!important;display:flex;justify-content:flex-end;min-width:0}
+.dh-slot>button{width:100%;box-sizing:border-box;min-width:0;overflow:hidden;white-space:nowrap}
+.dh-slot>button .fb-val{overflow:hidden;text-overflow:ellipsis;min-width:0}
 #ac-list .bh-list{overflow-x:auto}
 #ac-list .bh-list .bh-r{min-width:var(--bh-min,0)}
 #ac-list .bh-list .bh-det{min-width:var(--bh-min,0);box-sizing:border-box}
@@ -70961,7 +70965,11 @@ body.cht-has #cc-ver{display:none!important}
     const bar=document.getElementById("ac-bar"); if(!bar||view!=="accounts") return;
     const tabs=bar.querySelector(".ac-tabs"), end=bar.querySelector(".fb-end");
     const sw=end&&end.querySelector(":scope>.fb-sortw");
-    if(tabs&&end&&(tabs.parentElement!==end||(sw&&tabs.nextElementSibling!==sw))) end.insertBefore(tabs,sw||end.firstChild);
+    /* V122.25 — mockup "03 - Brand Health header": the tab's own buttons (e.g. + Add outcome) go left, after Filter;
+       on the right only the tabs and the Sort slot, which is the same width on every tab */
+    if(end){ [...end.children].forEach(c=>{ if(c===tabs||c===sw||c.id==="ac-cnt") return; bar.insertBefore(c,end); });
+      if(tabs&&(tabs.parentElement!==end||tabs.nextElementSibling!==(sw||null))) end.insertBefore(tabs,sw||null);
+      if(sw) sw.classList.add("dh-slot"); }
     const bt=tabs&&tabs.querySelector('[data-tab="dlb"]');
     if(bt){ if(bt.textContent!=="Brand Health") bt.textContent="Brand Health"; bt.classList.toggle("on",AC.tab==="bh"); }
     if(tabs) tabs.querySelectorAll('[data-tab="health"],[data-tab="people"]').forEach(x=>{ x.style.display="none"; });
@@ -70969,7 +70977,10 @@ body.cht-has #cc-ver{display:none!important}
   /* the Overview tab: no search there, so the tabs simply join Refresh and Sections on the right */
   const rp=window.rvdPaint;
   if(typeof rp==="function") rvdPaint=function(){ const r=rp.apply(this,arguments);
-    try{ const b=document.getElementById("rv-bar"), t=b&&b.querySelector(":scope>.ac-tabs"), e=b&&b.querySelector(":scope>.fb-end"); if(t&&e) e.insertBefore(t,e.firstChild); }catch(x){}
+    try{ const b=document.getElementById("rv-bar"), e=b&&b.querySelector(":scope>.fb-end"), t=b&&b.querySelector(".ac-tabs");
+      if(e){ const secs=[...e.children].find(c=>c.classList.contains("fb-w")&&/Sections/.test(c.textContent));   /* V122.25 — Sections takes the slot, Refresh goes left */
+        [...e.children].forEach(c=>{ if(c===t||c===secs) return; b.insertBefore(c,e); });
+        if(t) e.insertBefore(t,secs||null); if(secs) secs.classList.add("dh-slot"); } }catch(x){}
     return r; };
   const ab=acBar; acBar=function(){ const r=ab.apply(this,arguments); try{ bhBar(); }catch(e){} return r; };
   const tb=window.rvxTabsHtml;
