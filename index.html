@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.32 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.33 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14990,7 +14990,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.32 Cappadocia";
+const TOOL_VERSION="V122.33 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -71241,7 +71241,7 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
 </script>
 
 <style id="cps-css">
-/* V122.32 Cappadocia — Strategy · Content production strategy (Chirag, 13 Dec 2026; mockup "Atul Bakery content
+/* V122.33 Cappadocia — Strategy · Content production strategy (Chirag, 13 Dec 2026; mockup "Atul Bakery content
    production strategy", drawn in the live Strategy page look). SQL 209 makes the tables. */
 .cps-card .fin-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:4px 0 14px}
 .cps-card .fin-sc{background:#fff;border:1px solid var(--div);border-radius:10px;padding:11px 13px;min-width:0}
@@ -71314,6 +71314,26 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
 .cps-mlk .k{display:block;font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--subtle);margin-bottom:3px}
 .cps-mlk select{width:100%;height:28px;border:1px solid var(--div);border-radius:7px;padding:0 24px 0 8px;font:inherit;font-size:12px;background-color:#fff}
 .cps-mlk select.on{border-color:#2E7D4F;color:#2E7D4F;font-weight:600}
+
+/* V122.33 — mockup "02 - Content production open row": no Assets box, category + Link in the row, full-width sub-types, drag to move */
+.cps-hd{color:#C9C5BD;font-size:15px;cursor:grab;visibility:hidden;margin-left:-4px;flex:none}
+.cps-card tr:hover>td .cps-hd{visibility:visible}
+.cps-below{color:var(--subtle);font-size:12px;font-style:italic}
+.cps-mref{display:flex;align-items:center;gap:6px}
+.cps-lk.sm{height:30px;padding:0 9px}
+.cps-open>td{padding:0 0 12px!important}
+.cps-st{margin-top:0;table-layout:fixed;min-width:0}
+.cps-st th{padding:8px 6px 7px;background:#FAF9F6}
+.cps-st td{vertical-align:top;background:#FAF9F6}
+.cps-st tr:last-child td{border-bottom:0}
+.cps-st th.s-in{width:28px}.cps-st th.s-code{width:54px}.cps-st th.s-nm{width:19%}.cps-st th.s-rf{width:170px}.cps-st th.s-x{width:64px}
+.cps-st .vb-ce.code{color:var(--acc,#D62828);font-weight:700}
+.cps-addsub{padding:8px 6px 0 34px}
+.cps-addsub .vb-ce{border:1px dashed #D8D7D2;background:#fff}
+.cps-t th.c-x{width:64px}
+.cps-dragging>td{opacity:.4}
+.cps-dropb>td{box-shadow:inset 0 2px 0 var(--acc,#D62828)}
+.cps-dropa>td{box-shadow:inset 0 -2px 0 var(--acc,#D62828)}
 </style>
 <script id="cps-js">
 /* ── V122.30 · STRATEGY · CONTENT PRODUCTION STRATEGY ────────────────────────────────────────────
@@ -71391,35 +71411,60 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
   function rowHtml(c,i,n){
     const ss=subsOf(c.id), o=!!CPS.open[c.id], ed=may(), arm=CPS.arm===c.id;
     const fr=FREQ.map(([k,l])=>`<option value="${k}"${(c.frequency||"")===k?" selected":""}${k===""?" disabled":""}>${l}</option>`).join("");
-    let h=`<tr class="cps-row${o?" open":""}" data-cpsrow="${c.id}">
-      <td><div class="cps-cn"><span class="no">${i+1}</span><b style="min-width:0">${H(KL[c.kind]||c.kind)}</b></div></td>
+    const chips=o?`<span class="cps-below">${ss.length} sub-type${ss.length===1?"":"s"} below</span>`
+      :(ss.map(s=>`<span class="cps-chip" title="${A(s.name)}">${s.code?`<em>${H(s.code)}</em>`:""}${H(s.name||"Untitled")}</span>`).join("")||`<span class="cps-none">No sub-types yet</span>`);
+    let h=`<tr class="cps-row${o?" open":""}" data-cpsrow="${c.id}" data-cpsdrag="c">
+      <td><div class="cps-cn">${ed?`<i class="ti ti-grip-vertical cps-hd" title="Drag to move"></i>`:""}<span class="no">${i+1}</span><b style="min-width:0">${H(KL[c.kind]||c.kind)}</b></div></td>
       <td>${ed?`<input class="vb-ce" data-cpsf="place" data-id="${c.id}" value="${A(c.place)}" placeholder="Where">`:H(c.place||"—")}</td>
-      <td><div class="cps-chips">${ss.map(s=>`<span class="cps-chip" title="${A(s.name)}">${s.code?`<em>${H(s.code)}</em>`:""}${H(s.name||"Untitled")}</span>`).join("")||`<span class="cps-none">No sub-types yet</span>`}</div></td>
+      <td><div class="cps-chips">${chips}</div></td>
       <td>${ed?`<select class="vb-ce vb-sel cc-stsel" data-cpsf="frequency" data-id="${c.id}">${fr}</select>`:H((FREQ.find(f=>f[0]===c.frequency)||["",""])[1]||"—")}</td>
       <td>${ed?`<input class="vb-ce" data-cpsf="pieces" data-id="${c.id}" value="${A(c.pieces)}" placeholder="e.g. 4-5">`:H(c.pieces||"—")}</td>
-      <td>${thumbs(refsOfCat(c.id))}</td>
-      <td><div class="cps-acts">${ed?`<i class="ti ti-arrow-up${i===0?" off":""}" data-cps="cup" data-v="${c.id}" title="Move up"></i><i class="ti ti-arrow-down${i===n-1?" off":""}" data-cps="cdown" data-v="${c.id}" title="Move down"></i><i class="ti ti-x${arm?" arm":""}" data-cps="cdel" data-v="${c.id}" title="${arm?"Click again to remove":"Remove"}"></i>`:""}<i class="ti ti-chevron-${o?"down":"right"}" data-cps="open" data-v="${c.id}" title="${o?"Close":"Open"}"></i></div></td></tr>`;
+      <td><div class="cps-mref">${refsOfCat(c.id).length?thumbs(refsOfCat(c.id)):""}${ed?`<button type="button" class="cps-lk sm" data-cps="pick" data-v="c:${c.id}" title="Link pictures to ${A(KL[c.kind]||"")}">+ Link</button>`:(refsOfCat(c.id).length?"":`<span class="cps-none">—</span>`)}</div></td>
+      <td><div class="cps-acts">${ed?`<i class="ti ti-x${arm?" arm":""}" data-cps="cdel" data-v="${c.id}" title="${arm?"Click again to remove":"Remove"}"></i>`:""}<i class="ti ti-chevron-${o?"down":"right"}" data-cps="open" data-v="${c.id}" title="${o?"Close":"Open"}"></i></div></td></tr>`;
     if(o){
-      const catOnly=refs().filter(r=>r.category_id===c.id&&!r.subtype_id);
       h+=`<tr class="cps-open"><td colspan="7">
-        <div class="cps-lbl">Assets in calendar</div>
-        ${ed?`<textarea class="cps-assets" rows="2" data-cpsf="assets" data-id="${c.id}" placeholder="What the calendar needs before this shoot…">${H(c.assets)}</textarea>`:`<div>${H(c.assets||"—")}</div>`}
-        <div class="cps-sub"><table class="vb-t"><thead><tr><th class="s-code">Code</th><th class="s-nm">Name</th><th>What we shoot</th><th>Needs</th><th>Output</th><th class="s-rf">References</th><th class="s-x"></th></tr></thead><tbody>
-        ${ss.map((s,j)=>{ const sa=CPS.arm===s.id; return `<tr>
+        <table class="vb-t cps-st"><thead><tr><th class="s-in"></th><th class="s-code">Code</th><th class="s-nm">Name</th><th>What we shoot</th><th>Needs</th><th>Output</th><th class="s-rf">References</th><th class="s-x"></th></tr></thead><tbody>
+        ${ss.map(s=>{ const sa=CPS.arm===s.id; return `<tr data-cpssub="${s.id}" data-cpsdrag="s" data-cat="${c.id}">
+          <td>${ed?`<i class="ti ti-grip-vertical cps-hd" title="Drag to move"></i>`:""}</td>
           <td>${ed?`<input class="vb-ce code" data-cpss="code" data-id="${s.id}" value="${A(s.code)}">`:H(s.code)}</td>
           <td>${ed?`<textarea class="vb-ce vb-nm cps-ta" rows="1" data-cpss="name" data-id="${s.id}" placeholder="Name">${H(s.name)}</textarea>`:H(s.name)}</td>
           <td>${ed?`<textarea class="vb-ce cps-ta" rows="1" data-cpss="what" data-id="${s.id}" placeholder="What we shoot">${H(s.what)}</textarea>`:H(s.what)}</td>
           <td>${ed?`<textarea class="vb-ce cps-ta" rows="1" data-cpss="needs" data-id="${s.id}" placeholder="Needs">${H(s.needs)}</textarea>`:H(s.needs)}</td>
           <td>${ed?`<textarea class="vb-ce cps-ta" rows="1" data-cpss="output" data-id="${s.id}" placeholder="Output">${H(s.output)}</textarea>`:H(s.output)}</td>
           <td>${refCells(refsOfSub(s.id),"s:"+s.id)}</td>
-          <td><div class="cps-acts">${ed?`<i class="ti ti-arrow-up${j===0?" off":""}" data-cps="sup" data-v="${s.id}" title="Move up"></i><i class="ti ti-arrow-down${j===ss.length-1?" off":""}" data-cps="sdown" data-v="${s.id}" title="Move down"></i><i class="ti ti-x${sa?" arm":""}" data-cps="sdel" data-v="${s.id}" title="${sa?"Click again to remove":"Remove"}"></i>`:""}</div></td></tr>`; }).join("")}
-        ${ed?`<tr class="vb-new"><td colspan="7"><input class="vb-ce" data-cps-newsub="${c.id}" placeholder="Add a sub-type…"></td></tr>`:""}
-        </tbody></table></div>
-        <div class="cps-catref"><span class="cps-lbl" style="margin:0">Linked to ${H(KL[c.kind]||"")} only</span>${refCells(catOnly,"c:"+c.id)}</div>
+          <td><div class="cps-acts">${ed?`<i class="ti ti-x${sa?" arm":""}" data-cps="sdel" data-v="${s.id}" title="${sa?"Click again to remove":"Remove"}"></i>`:""}</div></td></tr>`; }).join("")}
+        </tbody></table>
+        ${ed?`<div class="cps-addsub"><input class="vb-ce" data-cps-newsub="${c.id}" placeholder="Add a sub-type…"></div>`:""}
       </td></tr>`;
     }
     return h;
   }
+  /* V122.33 — drag a row by its handle to move it (categories, or sub-types inside one category) */
+  let DRG=null;
+  document.addEventListener("mousedown",e=>{ const hd=e.target.closest&&e.target.closest(".cps-card .cps-hd"); if(!hd) return; const tr=hd.closest("tr[data-cpsdrag]"); if(tr) tr.draggable=true; },true);
+  document.addEventListener("mouseup",()=>{ document.querySelectorAll('.cps-card tr[draggable="true"]').forEach(t=>{ if(!DRG) t.draggable=false; }); },true);
+  document.addEventListener("dragstart",e=>{ const tr=e.target.closest&&e.target.closest(".cps-card tr[data-cpsdrag]"); if(!tr) return;
+    DRG={kind:tr.dataset.cpsdrag,id:tr.dataset.cpsrow||tr.dataset.cpssub,cat:tr.dataset.cat||null}; tr.classList.add("cps-dragging");
+    try{ e.dataTransfer.effectAllowed="move"; e.dataTransfer.setData("text/plain",DRG.id); }catch(x){} },true);
+  const dropTarget=e=>{ if(!DRG) return null; const tr=e.target.closest&&e.target.closest(".cps-card tr[data-cpsdrag]"); if(!tr||tr.dataset.cpsdrag!==DRG.kind) return null;
+    if(DRG.kind==="s"&&tr.dataset.cat!==DRG.cat) return null; return tr; };
+  document.addEventListener("dragover",e=>{ const tr=dropTarget(e); if(!tr) return; e.preventDefault();
+    document.querySelectorAll(".cps-card .cps-dropb,.cps-card .cps-dropa").forEach(x=>x.classList.remove("cps-dropb","cps-dropa"));
+    const r=tr.getBoundingClientRect(); tr.classList.add(e.clientY<r.top+r.height/2?"cps-dropb":"cps-dropa"); },true);
+  document.addEventListener("dragend",()=>{ DRG=null; document.querySelectorAll(".cps-card .cps-dragging,.cps-card .cps-dropb,.cps-card .cps-dropa").forEach(x=>x.classList.remove("cps-dragging","cps-dropb","cps-dropa"));
+    document.querySelectorAll('.cps-card tr[draggable="true"]').forEach(t=>t.draggable=false); },true);
+  document.addEventListener("drop",async e=>{ const tr=dropTarget(e); if(!tr) return; e.preventDefault();
+    const d=DRG; DRG=null; const r=tr.getBoundingClientRect(), before=e.clientY<r.top+r.height/2;
+    const tid=tr.dataset.cpsrow||tr.dataset.cpssub; if(tid===d.id){ paint(); return; }
+    const list=d.kind==="c"?cats():subsOf(d.cat), table=d.kind==="c"?"cps_categories":"cps_subtypes";
+    const moving=list.find(x=>x.id===d.id); if(!moving){ paint(); return; }
+    const rest=list.filter(x=>x.id!==d.id); let at=rest.findIndex(x=>x.id===tid); if(!before) at++;
+    rest.splice(at,0,moving);
+    const changed=rest.filter((x,k)=>x.sort_order!==k+1); rest.forEach((x,k)=>{ x.sort_order=k+1; });
+    paint();
+    const res=await Promise.all(changed.map(x=>sb.from(table).update({sort_order:x.sort_order,updated_at:nowIso()}).eq("id",x.id)));
+    if(res.some(x=>x&&x.error)) toast("The new order was not saved","err");
+  },true);
   function cardHtml(){
     const used=new Set(cats().map(c=>c.kind));
     const free=KINDS.filter(k=>!used.has(k[0]));
