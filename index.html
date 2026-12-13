@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.21 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.22 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14990,7 +14990,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.21 Cappadocia";
+const TOOL_VERSION="V122.22 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -70525,11 +70525,12 @@ body.cht-has #cc-ver{display:none!important}
   const MS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   const S={open:"",tab:0}, CX={key:"",data:null,err:"",busy:""};
   window.DU18=S;
-  const bn=id=>E((brands[id]||{}).name||"A brand");
+  const NAMES={};   /* V122.22 — names of past brands, which the Calendar does not load */
+  const bn=id=>E((brands[id]||{}).name||NAMES[id]||"A brand");
   const sum=(xs,k)=>(xs||[]).reduce((s,x)=>s+(+x[k]||0),0);
   const cap1=s=>{ s=String(s||""); return s?s.charAt(0).toUpperCase()+s.slice(1):""; };
   const pc=(a,b)=>b>0?Math.max(0,Math.min(100,a/b*100)):0;
-  const toB=(id,v)=>`pickBrand('${A(id)}');setView('${v}')`;
+  const toB=(id,v)=>brands[id]?`pickBrand('${A(id)}');setView('${v}')`:"";   /* past brands are not loaded: no jump */
   const dshort=s=>{ const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||"")); return m?(+m[3])+" "+MS[+m[2]-1]:""; };
   const WINS=[["today","Today"],["yest","Yesterday"],["tw","This week"],["lw","Last week"],["tm","This month"],["lm","Last month"]];
   const winL=k=>(WINS.find(w=>w[0]===k)||WINS[1])[1];
@@ -70564,6 +70565,11 @@ body.cht-has #cc-ver{display:none!important}
       if(DU.key!==key) return;
       if(r.error){ CX.err=r.error.message; CX.data=null; } else { CX.err=""; CX.data=r.data||{}; }
       CX.key=key;
+      try{ const ids=new Set(), add=id=>{ if(id&&typeof id==="string"&&!brands[id]&&!NAMES[id]) ids.add(id); }, X=(CX.data&&CX.data.detail)||{};
+        Object.values(X).forEach(a=>(a||[]).forEach(x=>add(x.b)));
+        Object.values(DU.data||{}).forEach(a=>Array.isArray(a)&&a.forEach(x=>add(x&&x.brand_id)));
+        ["posts","tasks","payments"].forEach(g=>{ const o=CX.data&&CX.data[g]; if(o) Object.values(o).forEach(a=>Array.isArray(a)&&a.forEach(x=>add(x&&(x.brand_id||x)))); });
+        if(ids.size){ const q=await sb.from("brands").select("id,name").in("id",[...ids]); (q.data||[]).forEach(b=>{ NAMES[b.id]=b.name; }); } }catch(e){}
     }catch(e){ CX.err=String(e&&e.message||e); CX.key=key; }
     finally{ if(CX.busy===key) CX.busy=""; }
     try{ if(view==="review") rvdPaint(); }catch(e){}
@@ -70580,7 +70586,7 @@ body.cht-has #cc-ver{display:none!important}
   const one=()=>{ const sp=du18Span(); return +sp.from===+sp.to; };
   const pcx=(name,n,cls,go)=>`<span class="du18-pc${cls?" "+cls:""}" onclick="${go}">${name}${n!=null?`<em>${n}</em>`:""}</span>`;
   const grp=(t,n,red,chips)=>`<div class="du18-grp"><div class="du18-gh"><b>${t}</b><span${red&&n?' class="r"':""}>${n}</span></div>${n?`<div class="du18-chips">${chips}</div>`:""}</div>`;
-  const nm=id=>String((brands[id]||{}).name||"A brand");
+  const nm=id=>String((brands[id]||{}).name||NAMES[id]||"A brand");
   const byName=(a,b)=>nm(a.b).localeCompare(nm(b.b));
   const legend=xs=>`<div class="du18-leg">${xs.map(([c,t])=>c==="tick"?`<span><i style="width:2px;height:12px;background:#0D0D0D;border-radius:0"></i>${t}</span>`:`<span><i class="${c}"></i>${t}</span>`).join("")}</div>`;
   const mrow=(id,parts,mx,tick,right,tag,v)=>`<div class="du18-mr" onclick="${toB(id,v)}"><b>${bn(id)}</b><div class="du18-mb">${parts.map(([c,n])=>n>0?`<i class="${c}" style="width:${pc(n,mx).toFixed(2)}%"></i>`:"").join("")}${tick!=null?`<u style="left:${pc(tick,mx).toFixed(2)}%"></u>`:""}</div><span class="n">${right}</span>${tag||"<span></span>"}</div>`;
@@ -70612,7 +70618,7 @@ body.cht-has #cc-ver{display:none!important}
   const ctMonth=X=>X.map(x=>row(bn(x.b),ch(x.nm||"Contract")+ch("Ends "+dshort(x.e))+(x.r?ch("Renewed","g"):ch("Not renewed yet","a")),null,{href:CLI}));
   const ppMonth=X=>X.map(x=>row(E(x.cl||"A client"),dch(x.d)+ch(x.s==="issued"?"Issued":"Draft",x.s==="issued"?"g":"b"),null,null));
   const row=(b,chips,n,act)=>{
-    const inner=`<b>${b}</b><span class="t">${chips||""}</span><span class="n">${n==null?"":n}${act?" ›":""}</span>`;
+    const inner=`<b>${b}</b><span class="t">${chips||""}</span><span class="n">${n==null?"":n}${act&&(act.go||act.href)?" ›":""}</span>`;
     if(act&&act.href) return `<a class="du18-r go" href="${act.href}" target="_blank" rel="noopener">${inner}</a>`;
     if(act&&act.go) return `<div class="du18-r go" onclick="${act.go}">${inner}</div>`;
     return `<div class="du18-r">${inner}</div>`;
