@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.15 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.17 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14990,7 +14990,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.15 Cappadocia";
+const TOOL_VERSION="V122.17 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -63475,7 +63475,8 @@ svwFit=function(page){
     if(all.length>1&&good.length<2) return;
     good.forEach(it=>it.forEach((c,j)=>c.classList.toggle("sv-nc",nc.has(keyOf(j)))));
     const text=new Array(N).fill(false);
-    good.slice(0,8).forEach(it=>it.forEach((c,j)=>{ if(text[j]) return;
+    /* V122.17 — the heading row is not a sample: its labels are all built to be cut, which marked every column as text */
+    good.filter(it=>it[0]&&it[0].parentElement!==hd).slice(0,8).forEach(it=>it.forEach((c,j)=>{ if(text[j]) return;
       if(getComputedStyle(c).textOverflow==="ellipsis"){ text[j]=true; return; }
       const inner=c.querySelectorAll("*"); for(let n=0;n<inner.length&&n<12;n++){ if(getComputedStyle(inner[n]).textOverflow==="ellipsis"){ text[j]=true; break; } } }));
     box.classList.add("svw-m");
@@ -63496,14 +63497,18 @@ svwFit=function(page){
       const take=Math.min(over,room); tier.forEach(j=>{ W[j]-=Math.floor(take*(W[j]-fl(j))/room); }); over-=take; };
     const idx=[...Array(N-T).keys()].filter(j=>j>=fixN);
     shrink(idx.filter(j=>text[j]&&j>=L&&!nc.has(keyOf(j))));
-    shrink(idx.filter(j=>text[j]&&(j<L||nc.has(keyOf(j)))));
-    shrink(idx.filter(j=>j>=L&&C.keep[keyOf(j)]),64);
-    shrink(idx.filter(j=>text[j]),44);
+    shrink(idx.filter(j=>text[j]&&(j<L||nc.has(keyOf(j)))),150);   /* V122.17 — the name keeps at least 150px */
+    /* V122.17 — bars and text stubs give way only if that makes it fit; if the row still cannot fit, the list scrolls sideways instead */
+    { const keepW=W.slice(), keepO=over;
+      shrink(idx.filter(j=>j>=L&&C.keep[keyOf(j)]),64);
+      shrink(idx.filter(j=>text[j]&&j>=L&&!nc.has(keyOf(j))),44);
+      if(over>0){ keepW.forEach((x,j)=>{ W[j]=x; }); over=keepO; } }
     const pre=C.pre||"", rs=C.rows.split(",").map(s=>s.trim());
     const tpl=T>0?W.map((x,j)=>j===N-T?"minmax("+x+"px,1fr)":x+"px").join(" "):W.map(x=>x+"px").join(" ");
     const sel=rs.map(s=>pre+"."+cls+" "+s).join(",");
     const spring=T>0?rs.map(s=>pre+"."+cls+" "+s+">:nth-last-child("+T+")").join(",")+"{justify-self:end;}":"";
-    svwCss(page,`@media(min-width:769px){${sel}{grid-template-columns:${tpl}!important;}${spring}}`);
+    const scroll=over>0?`${pre}.${cls}{overflow-x:auto!important;}${sel}{min-width:max-content;}`:"";   /* V122.17 — last resort: side scroll, never overlap */
+    svwCss(page,`@media(min-width:769px){${sel}{grid-template-columns:${tpl}!important;}${spring}${scroll}}`);
   }catch(e){}
 };
 /* ── the Columns button for these pages, in the black bar as on Trash ─ */
@@ -70403,6 +70408,40 @@ body.cht-has #cc-ver{display:none!important}
     try{ AC.f=[]; AC.q=""; }catch(e){}
     acTab(t);
   };
+})();
+</script>
+<script id="svw-spread-js">
+/* V122.16 CAPPADOCIA · SPARE WIDTH IS SHARED, NOT LEFT EMPTY (Chirag, 13 Dec 2026, on Brands › Health:
+   "Why the columns are all squeezed with so much space to spare on the right?").
+   The measuring pass sizes every column to what its rows need. When the page is wider than that, the space
+   left over used to sit empty on the right (an earlier rule kept it from going to one column). Now it is
+   shared out evenly between the columns, so the table fills the page and no single column balloons.
+   Applies to every list the measuring pass sizes: Tasks, Promotions, Numbers, Brands/Ac Mgmt pages, Trash. */
+(function(){
+  if(typeof svwFit!=="function"||typeof SVW!=="object") return;
+  function spread(page){
+    try{
+      const C=SVW[page]; if(!C) return;
+      const st=document.getElementById("svw-css-"+page); if(!st||!st.textContent) return;
+      const css=st.textContent, m=/grid-template-columns:([^!]+)!important/.exec(css); if(!m) return;
+      const box=C.box(); if(!box) return;
+      const hd=[...box.querySelectorAll(C.rows)].find(r=>r.offsetParent!==null&&r.matches(".brl-hd,.prhd,.prmomhd,.acx-r.hd")); if(!hd) return;
+      const tr=svwTracks(m[1].trim()); if(tr.length<3) return;
+      const hs=getComputedStyle(hd), gap=parseFloat(hs.columnGap)||0;
+      const avail=hd.clientWidth-(parseFloat(hs.paddingLeft)||0)-(parseFloat(hs.paddingRight)||0)-gap*(tr.length-1);
+      const px=t=>{ const a=/^minmax\(([\d.]+)px/.exec(t); return a?parseFloat(a[1]):parseFloat(t)||0; };
+      const used=tr.reduce((a,t)=>a+px(t),0), spare=Math.floor(avail-used);
+      if(spare<24) return;
+      /* who grows: every real column (not the thin colour bar, not the arrow, not the stretchy last track) */
+      const grow=tr.map((t,j)=>!/^minmax/.test(t)&&px(t)>=40);
+      const k=grow.filter(Boolean).length; if(!k) return;
+      const add=Math.floor(spare/k);
+      const out=tr.map((t,j)=>grow[j]?(px(t)+add)+"px":t).join(" ");
+      const next=css.replace(m[1],out);
+      if(next!==css) st.textContent=next;
+    }catch(e){}
+  }
+  const f=svwFit; svwFit=function(page){ const r=f.apply(this,arguments); spread(page); return r; };
 })();
 </script>
 </body>
