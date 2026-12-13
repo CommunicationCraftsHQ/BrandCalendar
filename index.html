@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.27 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.28 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14990,7 +14990,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.27 Cappadocia";
+const TOOL_VERSION="V122.28 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -54496,22 +54496,23 @@ function mbgPick(id){
     const sm=document.getElementById("sb-months"); if(!sm) return;
     if(MDB.board) baseSide.apply(this,arguments);
     else { const st=document.getElementById("sb-stats"); if(st) st.innerHTML=""; sm.innerHTML=""; }
-    const rows=mbgSorted().map(b=>{
+    const rowOf=b=>{
       const mine=mbgMine(b), on=b.id===MDB.board, m=MBG.menu===b.id;
       if(MBG.ren===b.id) return `<div class="mdb-trow menu" onclick="event.stopPropagation()"><input class="mdb-ren" id="mbg-ren" value="${escAttr(b.name)}"
           onkeydown="if(event.key==='Enter'){event.preventDefault();mbgRename('${b.id}',this.value);}if(event.key==='Escape'){MBG.ren=null;buildMoodSidebar();}"
           onblur="mbgRename('${b.id}',this.value)"></div>`;
       const who=mine?"":` · ${escAttr(mdbWho(b.owner_id))}`;
       return `<div class="mdb-trow mbg-row${on?" on":""}${m?" menu":""}" data-board="${b.id}" onclick="mbgPick('${b.id}')" title="${b.is_public?"Public — everyone on the team":"Private — only you"}${who}">
-        <i class="ti ${b.is_public?"ti-world":"ti-lock"} vis"></i><span class="nm">${escHtml(b.name)}</span>
+        <span class="nm">${escHtml(b.name)}</span>
         <button class="mdb-tmb" title="Board options" onclick="mbgMenu(event,'${b.id}')"><i class="ti ti-dots"></i></button>
         ${m?mbgMenuHtml(b):""}</div>`;
-    }).join("");
+    };
+    const rows=mbgGroupsHtml(rowOf);   /* V122.28 — Public and Private, each folds */
     const add=MBG.newOpen?`<div class="mdb-trow menu" onclick="event.stopPropagation()"><input class="mdb-ren" id="mbg-new" placeholder="Board name"
         onkeydown="if(event.key==='Enter'){event.preventDefault();mbgCreate(this.value);}if(event.key==='Escape'){MBG.newOpen=false;buildMoodSidebar();}"
         onblur="setTimeout(()=>{ if(MBG.newOpen){ MBG.newOpen=false; buildMoodSidebar(); } },150)"></div>`:"";
     const head=`<div class="mbg-side"><div class="s-lbl sb-head"><span>Mood boards</span><button class="mdb-tmb sb-plus" title="New board" onclick="mbgNewOpen(event)"><i class="ti ti-plus"></i></button></div>
-      ${rows}${add}${!rows&&!add?`<div class="mdb-trow" style="color:var(--subtle);cursor:default">No boards yet</div>`:""}</div>`;
+      ${add}${rows}${!rows&&!add?`<div class="mdb-trow" style="color:var(--subtle);cursor:default">No boards yet</div>`:""}</div>`;
     const up=sm.querySelector(".mdb-up");
     if(up) up.outerHTML=head+'<div style="height:16px"></div>'; else sm.insertAdjacentHTML("afterbegin",head);
     const r=document.getElementById("mbg-ren")||document.getElementById("mbg-new"); if(r){ r.focus(); if(r.select) r.select(); }
@@ -54541,12 +54542,12 @@ function mbgNewOpen(e){
 async function mbgCreate(v){
   v=String(v||"").trim(); MBG.newOpen=false;
   if(!v){ buildMoodSidebar(); return; }
-  const row={id:crypto.randomUUID(),name:v,owner_id:ME.id,is_public:false};
+  const row={id:crypto.randomUUID(),name:v,owner_id:ME.id,is_public:true};   /* V122.28 — a new board is public; Make private is in its ⋯ menu */
   const r=await sb.from("mood_boards").insert([row]).select("*");
   if(r.error){ toast("The board was not made — "+escHtml(r.error.message),"err"); buildMoodSidebar(); return; }
   const b=((r.data||[]).find(x=>x&&x.id===row.id))||Object.assign({created_at:new Date().toISOString()},row);
   MBG.list.push(b); MBG.names[b.id]=b.name;
-  toast(`“${escHtml(v)}” made — private, only you can see it`);
+  toast(`“${escHtml(v)}” made — public, everyone on the team can see it`);
   mbgPick(b.id);
 }
 async function mbgRename(id,v){
@@ -71180,6 +71181,56 @@ html body.cht-has #cht-ver-row,html body.cht-has #cht-ver-sep{display:none!impor
     if(id!=="accounts"||!f||f.k!=="status") return h;
     return h.split('<div class="fb-opt').map((seg,n)=>n&&seg.indexOf('<span class="nm">Current · ')>=0?' fb-sub'+seg:seg).join('<div class="fb-opt');
   };
+})();
+</script>
+
+<style id="mbg28-css">
+/* V122.28 — mood board side panel, mockup "01 - Mood board side panel" option B without search (Chirag, 13 Dec 2026) */
+.mbg-grp{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--muted,#6B675F);padding:6px 6px;border-radius:8px;cursor:pointer;margin-top:2px;user-select:none}
+.mbg-grp:hover{background:rgba(13,13,13,.04)}
+.mbg-grp .ct{margin-left:auto;font-weight:600;color:var(--subtle,#A8A49B)}
+.mbg-grp .chev{font-size:14px;color:var(--subtle,#A8A49B);transition:transform .15s}
+.mbg-grp.closed .chev{transform:rotate(-90deg)}
+.mbg-grp .gi{font-size:15px}
+.mbg-in .mbg-row{padding-left:30px}
+.mbg-in .mbg-row::before{content:"";position:absolute;left:14px;top:0;bottom:0;border-left:1.5px solid var(--div,#E7E5E0)}
+.mbg-in .mbg-row.on::before{display:none}
+/* the version line rests above Chats and stays put while the list scrolls */
+html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 0}
+</style>
+<script id="mbg28-js">
+/* ── V122.28 · MOOD BOARD SIDE PANEL ─────────────────────────────────────────
+   Chirag, 13 Dec 2026, option B of mockup "01 - Mood board side panel", without the search box:
+   Public boards and Private boards in two groups that fold (remembered per browser); the globe /
+   lock sits on the group heading; a new board is public for whoever makes it. The version line moves
+   out of the scrolling list to sit right above Chats, so it no longer scrolls away on a small screen. */
+(function(){
+  const LS="cc-mbg-fold";
+  let fold={}; try{ fold=JSON.parse(localStorage.getItem(LS)||"{}")||{}; }catch(e){}
+  window.mbgFold=function(k){ fold[k]=!fold[k]; try{ localStorage.setItem(LS,JSON.stringify(fold)); }catch(e){} buildMoodSidebar(); };
+  window.mbgGroupsHtml=function(rowOf){
+    const by=(a,b)=>String(a.name).localeCompare(String(b.name));
+    const pub=MBG.list.filter(b=>b.is_public).sort(by), pri=MBG.list.filter(b=>!b.is_public).sort(by);
+    const grp=(k,icon,label,list)=>{
+      if(!list.length) return "";
+      const shut=!!fold[k];
+      const body=(shut?list.filter(b=>b.id===MDB.board):list).map(rowOf).join("");   /* the board you are on still shows when its group is folded */
+      return `<div class="mbg-grp${shut?" closed":""}" title="${k==="pri"?"Only you can see these":"Everyone on the team can see these"}" onclick="mbgFold('${k}')"><i class="ti ti-chevron-down chev"></i><i class="ti ${icon} gi"></i>${label}<span class="ct">${list.length}</span></div>`
+        +(body?`<div class="mbg-in">${body}</div>`:"");
+    };
+    return grp("pub","ti-world","Public",pub)+grp("pri","ti-lock","Private",pri);
+  };
+  /* the version line: right above Chats, outside the scrolling list */
+  if(typeof ensureVersionBadge==="function"){
+    const ev=ensureVersionBadge;
+    ensureVersionBadge=function(){
+      const r=ev.apply(this,arguments);
+      try{ const v=document.getElementById("cc-ver"), c=document.getElementById("cht-row");
+        if(v&&c&&c.parentNode&&v.nextElementSibling!==c) c.parentNode.insertBefore(v,c); }catch(e){}
+      return r;
+    };
+    try{ ensureVersionBadge(); }catch(e){}
+  }
 })();
 </script>
 
