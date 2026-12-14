@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.38 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.39 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -14990,7 +14990,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.38 Cappadocia";
+const TOOL_VERSION="V122.39 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -69009,20 +69009,37 @@ body.dc-on #rvd-cust .sr .g{display:none}
     return {t:L||"Bill",s:sub(no,raised)};
   }
   const dueW=d=>d==null?["Billed","n"]:d<0?[(-d)+" days overdue","r"]:d===0?["Due today","a"]:["Due in "+d+" days","n"];
+  /* V122.39 — Chirag, 14 Dec (mockup "01 - Pending payments age labels", option C): days since the bill
+     was raised, its payment terms and its status, each in its own column. "days" when the section is
+     half or full width, "d" when it is narrower; one word form across the whole card. */
   function paySec(){
     const src=DC.billsOk?DC.bills:((window.RVX&&RVX.pay)||[]), by=new Map();
-    src.forEach(r=>{ let c=by.get(r.client_id); if(!c){ c={id:r.client_id,name:r.client_name||"Client",bills:[],days:null}; by.set(r.client_id,c); }
-      const d=r.due?dd(r.due):null; c.bills.push({...r,d}); if(d!=null&&(c.days==null||d<c.days)) c.days=d; });
+    const s0=sec("pay"), wide=!s0||(+s0.w||2)>=3, U=wide?" days":" d";
+    const day=x=>new Date(String(x).slice(0,10)+"T00:00:00");
+    const agOf=r=>r.raised_on?Math.max(0,-dd(r.raised_on)):null;
+    const tmOf=r=>(r.raised_on&&r.due)?Math.round((day(r.due)-day(r.raised_on))/864e5):null;
+    const stW=d=>d==null?["Billed","n"]:d<0?[(-d)+U+" overdue","r"]:d===0?["Due today","a"]:["Due in "+d+U,"n"];
+    src.forEach(r=>{ let c=by.get(r.client_id); if(!c){ c={id:r.client_id,name:r.client_name||"Client",bills:[],days:null,ag:null,tms:new Set()}; by.set(r.client_id,c); }
+      const d=r.due?dd(r.due):null, ag=agOf(r), tm=tmOf(r); c.bills.push({...r,d,ag,tm}); if(tm!=null) c.tms.add(tm);
+      if(d!=null&&(c.days==null||d<c.days)) c.days=d; if(ag!=null&&(c.ag==null||ag>c.ag)) c.ag=ag; });
     const cs=[...by.values()].sort((a,b)=>((a.days??9999)-(b.days??9999))||a.name.localeCompare(b.name));
-    const cols=COLS.pay=[{k:"c",l:"Client",w:"minmax(140px,1fr)",lock:1},{k:"nb",l:"Bills",w:"130px"},{k:"st",l:"Oldest",w:"120px"}];
+    const cols=COLS.pay=[{k:"c",l:"Client",w:"minmax(140px,1fr)",lock:1},{k:"nb",l:"Bills",w:wide?"84px":"66px"},{k:"ag",l:"Since raised",w:wide?"108px":"70px",num:1},{k:"tm",l:"Terms",w:wide?"84px":"56px",num:1},{k:"st",l:"Status",w:wide?"150px":"118px"}];
+    const vis=k=>cols.some(c=>c.k===k&&(c.lock||!hid("pay",k)));
+    const num=v=>`<span class="dc-num">${v==null?'<span class="d">—</span>':v+U}</span>`;
+    const tmTxt=set=>{ const a=[...set].sort((x,y)=>x-y); return a.length?a.join(", ")+U:null; };
     const FIN="https://communicationcraftshq.github.io/BrandCalendar/portfolio/#finance";
     const nb=src.length;
     return head("pay","Pending payments",{n:nb,red:true,sub:nb+(nb===1?" bill":" bills")+" across "+cs.length+(cs.length===1?" client":" clients"),page:`window.open('${FIN}','_blank','noopener')`})+table("pay",{cols,rows:cs,key:c=>c.id,empty:"No payments are pending.",
       cell:(c,x)=>{ if(c==="c") return `<span class="bn dc-cn"><span class="dc-car">›</span> ${E(x.name)}${DC.ledOk?`<span class="dc-rdot" title="Ledger" onclick="event.stopPropagation();dcLedMenu(event,'${A(x.id)}')">⋯</span>`:""}</span>`;
         if(c==="nb") return `<span class="d">${x.bills.length} bill${x.bills.length===1?"":"s"}${DC.led[x.id]?' <span class="dc-lgd">· ledger requested</span>':""}</span>`;
-        const w=dueW(x.days); return pl(w[0].replace(" days"," d"),w[1]); },
-      kids:x=>x.bills.slice().sort((a,b)=>((b.d==null?-9999:-b.d)-(a.d==null?-9999:-a.d))).map(b=>{ const w=billWords(b), s=dueW(b.d);
-        return `<div class="dc-r dc-kid" style="grid-template-columns:minmax(0,1fr) 150px"><span class="two"><span><b>${E(w.t.split(" · ")[0])}</b>${w.t.indexOf(" · ")>-1?" · "+E(w.t.split(" · ").slice(1).join(" · ")):""}</span>${w.s?`<small>${E(w.s)}</small>`:""}</span>${pl(s[0],s[1])}</div>`; }).join("")});
+        if(c==="ag") return num(x.ag);
+        if(c==="tm"){ const t=tmTxt(x.tms); return `<span class="dc-num"><span class="d">${t?E(t):"—"}</span></span>`; }
+        const w=stW(x.days); return pl(w[0],w[1]); },
+      kids:x=>{ const gt="minmax(0,1fr)"+(vis("ag")?" "+cols[2].w:"")+(vis("tm")?" "+cols[3].w:"")+(vis("st")?" "+cols[4].w:"");
+        return x.bills.slice().sort((a,b)=>((b.d==null?-9999:-b.d)-(a.d==null?-9999:-a.d))).map(b=>{ const w=billWords(b), s=stW(b.d);
+          const small=[w.s,(!vis("tm")&&b.tm!=null)?b.tm+"-day terms":""].filter(Boolean).join(" · ");
+          return `<div class="dc-r dc-kid" style="grid-template-columns:${gt}"><span class="two"><span><b>${E(w.t.split(" · ")[0])}</b>${w.t.indexOf(" · ")>-1?" · "+E(w.t.split(" · ").slice(1).join(" · ")):""}</span>${small?`<small>${E(small)}</small>`:""}</span>`
+            +(vis("ag")?num(b.ag):"")+(vis("tm")?`<span class="dc-num"><span class="d">${b.tm!=null?b.tm+U:"—"}</span></span>`:"")+(vis("st")?pl(s[0],s[1]):"")+`</div>`; }).join(""); }});
   }
   /* ── Renewals: one row per client ── */
   function renewals(){
@@ -71241,7 +71258,7 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
 </script>
 
 <style id="cps-css">
-/* V122.38 Cappadocia — Strategy · Content production strategy (Chirag, 13 Dec 2026; mockup "Atul Bakery content
+/* V122.39 Cappadocia — Strategy · Content production strategy (Chirag, 13 Dec 2026; mockup "Atul Bakery content
    production strategy", drawn in the live Strategy page look). SQL 209 makes the tables. */
 .cps-card .fin-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:4px 0 14px}
 .cps-card .fin-sc{background:#fff;border:1px solid var(--div);border-radius:10px;padding:11px 13px;min-width:0}
