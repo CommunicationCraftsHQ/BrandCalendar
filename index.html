@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.43 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.45 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -2844,6 +2844,11 @@ select.em2-ce{font-weight:700;font-size:11px;-webkit-appearance:none;appearance:
 .brl-tr.drag{opacity:.4}
 .brl-tr.ova{box-shadow:inset 0 2px 0 0 var(--acc)}
 .brl-tr.ovb{box-shadow:inset 0 -2px 0 0 var(--acc)}
+/* V122.45 — projects drag in the left panel and the grouped list */
+.mdb-trow[draggable="true"],.brl-ph[draggable="true"]{cursor:grab}
+.mdb-trow.drag,.brl-ph.drag{opacity:.4}
+.mdb-trow.ova,.brl-ph.ova{box-shadow:inset 0 2px 0 0 var(--acc)}
+.mdb-trow.ovb,.brl-ph.ovb{box-shadow:inset 0 -2px 0 0 var(--acc)}
 /* LUCERN — reopen and archive, on the rows where they mean something */
 .brl-act{display:flex;gap:5px;padding-left:6px;}
 .brl-act i{font-style:normal;width:26px;height:26px;border-radius:6px;border:1px solid var(--div);
@@ -11470,7 +11475,7 @@ let brGroup=false;   /* flat, by default */
 let brDlvView=false;   /* V118.94 — the third view: Deliveries */
 function brSetGroup(v){ v=Number(v); brDlvView=false; brGroup=(v===1); closeAllPops(); render(); }
 /* V118.122 — Grouped is a switch in the Projects panel; All | Deliveries is the switch on the bar */
-function brToggleGrouped(){ const on=!brGroup; brDlvView=false; brGroup=on; if(on&&brSort==="manual"){ brSort="due"; try{ localStorage.setItem(BR_SORT_LS,brSort); }catch(e){} } closeAllPops(); render(); }
+function brToggleGrouped(){ const on=!brGroup; brDlvView=false; brGroup=on; closeAllPops(); render(); }   /* V122.45 — Custom order stays on when grouped */
 function brSetView(dv){ brDlvView=false; closeAllPops(); render(); }   /* V118.182 — one list; the Deliveries view is gone */
 /* NAPLES - ONE ORDER CANNOT ALSO BE SEVEN. Group by project draws the
    list as one section per project, and a single stored order has nothing
@@ -11478,7 +11483,15 @@ function brSetView(dv){ brDlvView=false; closeAllPops(); render(); }   /* V118.1
    So Custom order leaves the grouped view rather than offering handles
    that would write an order the screen could not show. */
 let brDragId=null;
-function brMayReorder(){ return brSort==="manual" && !brGroup && !brCV() && can("task_reorder"); }
+/* V122.45 — Chirag, 16 Dec (Udaan Wings): custom order works while grouped; a task moves up or down inside its project */
+function brMayReorder(){ return brSort==="manual" && !brCV() && can("task_reorder"); }
+/* V122.45 — projects carry their own order (branding_projects.sort_order, SQL 221), the same for everyone on the brand */
+function brMayReorderProjects(){ return !!activeBrand && !brCV() && can("task_reorder"); }
+function brProjOrdered(){
+  const un=v=>v===null||v===undefined;
+  return (BR.projects||[]).slice().sort((a,b)=>(un(a.sort_order)?1:0)-(un(b.sort_order)?1:0)||(Number(a.sort_order)||0)-(Number(b.sort_order)||0)||String(a.name||"").localeCompare(String(b.name||"")));
+}
+function brPjDragAttrs(id){ return brMayReorderProjects()?` draggable="true" ondragstart="brPjDragStart(event,'${id}')" ondragover="brPjDragOver(event)" ondrop="brPjDrop(event,'${id}')" ondragend="brPjDragEnd()"`:""; }
 
 /* ══ LYON · THE ORDER OF THE TASK LIST ═══════════════════════
    One fixed order — soonest delivery first — answered one question, and
@@ -11513,8 +11526,7 @@ let brSort="due";
 try{ const s=localStorage.getItem(BR_SORT_LS); if(s&&BR_SORT[s]) brSort=s; }catch(e){}
 function brSetSort(k){
   if(!BR_SORT[k]) return;
-  if(k==="manual") brGroup=false;
-  brSort=k;
+  brSort=k;   /* V122.45 — Custom order no longer leaves the grouped view */
   try{ localStorage.setItem(BR_SORT_LS,k); }catch(e){}
   render();
 }
@@ -12554,17 +12566,81 @@ async function brDrop(e,overId){
   /* brVisible(), NOT filtered(). `filtered` is the MONTH filter and takes
      a month; called with nothing it hands back an empty list, so the drop
      silently did nothing. The gate caught it on its first run. */
-  const order=brVisible().map(t=>t.id);
+  const vis=brVisible();
+  /* V122.45 — GROUPED, THE ORDER IS THE ONE ON SCREEN: projects in their
+     order, each project's tasks, then the tasks in no project. One number
+     per task across the brand, so the plain list and the grouped list
+     agree about every pair of tasks in the same project. */
+  const pjOf=t=>(t&&t.project_id&&(BR.projects||[]).some(p=>p.id===t.project_id))?t.project_id:null;
+  let seq=vis;
+  if(brGroup){ const seen=new Set(); seq=[];
+    brProjOrdered().forEach(p=>vis.forEach(t=>{ if(t.project_id===p.id){ seq.push(t); seen.add(t.id); } }));
+    vis.forEach(t=>{ if(!seen.has(t.id)) seq.push(t); }); }
+  const order=seq.map(t=>t.id);
   const from=order.indexOf(moved), to=order.indexOf(overId);
   if(from<0||to<0) return;
+  const mt=vis.find(t=>t.id===moved), ot=vis.find(t=>t.id===overId);
+  let newPj;   /* undefined = the task keeps its project */
+  if(brGroup&&pjOf(mt)!==pjOf(ot)){
+    /* Dropped inside another project: it moves there. Dropped among the
+       tasks in no project: nothing — taking a task out of its project is
+       done from its Project field, never by a slip of the mouse. */
+    if(!pjOf(ot)){ toast("To take a task out of its project, change its Project","err"); return; }
+    newPj=pjOf(ot);
+  }
   order.splice(to,0,order.splice(from,1)[0]);
   /* Ten apart, so a later insert between two rows has room without
      renumbering the whole list. */
   const want=new Map(order.map((id,i)=>[id,i*10]));
-  const diff=BR.tasks.filter(t=>want.has(t.id)&&t.sort_order!==want.get(t.id));
+  const diff=BR.tasks.filter(t=>want.has(t.id)&&(t.sort_order!==want.get(t.id)||(t.id===moved&&newPj!==undefined)));
   for(const t of diff){
-    const r=await sb.from("branding_tasks")
-      .update({sort_order:want.get(t.id),updated_at:new Date().toISOString()}).eq("id",t.id);
+    const set={sort_order:want.get(t.id),updated_at:new Date().toISOString()};
+    if(t.id===moved&&newPj!==undefined) set.project_id=newPj;
+    const r=await sb.from("branding_tasks").update(set).eq("id",t.id);
+    if(r.error){ dbErr(r); break; }
+  }
+  if(newPj!==undefined){ const p=(BR.projects||[]).find(x=>x.id===newPj); toast(`Moved to ${p?p.name:"the project"}`); }
+  await loadBranding(activeBrand); render();
+}
+/* ══ V122.45 · THE ORDER OF PROJECTS ═══════════════════════════════════
+   Chirag, 16 Dec (Udaan Wings): projects can be dragged into an order, in
+   the left panel and in the grouped list. Saved per brand on the project
+   row (sort_order), so it is the same for everyone. Projects never
+   ordered sit below the ordered ones, A–Z. Who may: the same right as
+   ordering the task list. Every change lands in History & restore. */
+let brPjDragId=null;
+function brPjDragStart(e,id){
+  e.stopPropagation();
+  brPjDragId=id;
+  try{ e.dataTransfer.effectAllowed="move"; e.dataTransfer.setData("text/plain","pj:"+id); }catch(_){}
+  const el=e.currentTarget; if(el) el.classList.add("drag");
+}
+function brPjDragOver(e){
+  if(!brPjDragId) return;
+  e.preventDefault(); e.stopPropagation();
+  try{ e.dataTransfer.dropEffect="move"; }catch(_){}
+  const el=e.currentTarget; if(!el||el.classList.contains("drag")) return;
+  const box=el.getBoundingClientRect(), below=(e.clientY-box.top)>box.height/2;
+  el.classList.toggle("ovb",below); el.classList.toggle("ova",!below);
+}
+function brPjDragEnd(){
+  brPjDragId=null;
+  document.querySelectorAll(".mdb-trow.drag,.mdb-trow.ova,.mdb-trow.ovb,.brl-ph.drag,.brl-ph.ova,.brl-ph.ovb")
+    .forEach(r=>r.classList.remove("drag","ova","ovb"));
+}
+async function brPjDrop(e,overId){
+  e.preventDefault(); e.stopPropagation();
+  const moved=brPjDragId; brPjDragEnd();
+  if(!moved||moved===overId) return;
+  if(!brMayReorderProjects()){ toast("Only the Ac Manager reorders projects","err"); return; }
+  const order=brProjOrdered().map(p=>p.id);
+  const from=order.indexOf(moved), to=order.indexOf(overId);
+  if(from<0||to<0) return;
+  order.splice(to,0,order.splice(from,1)[0]);
+  const want=new Map(order.map((id,i)=>[id,i*10]));
+  const diff=(BR.projects||[]).filter(p=>want.has(p.id)&&p.sort_order!==want.get(p.id));
+  for(const p of diff){
+    const r=await sb.from("branding_projects").update({sort_order:want.get(p.id),updated_at:new Date().toISOString()}).eq("id",p.id);
     if(r.error){ dbErr(r); break; }
   }
   await loadBranding(activeBrand); render();
@@ -12661,7 +12737,7 @@ function buildBrandingSidebar(){
         onkeydown="if(event.key==='Enter'){event.preventDefault();btsRename('${kind}','${x.id}',this.value);}if(event.key==='Escape'){BTS.ren=null;buildBrandingSidebar();}"
         onblur="btsRename('${kind}','${x.id}',this.value)"></div>`;
     const m=BTS.menu===x.id;
-    return `<div class="mdb-trow${on?" on":""}${m?" menu":""}" data-${kind}="${x.id}" onclick="btsPick(event,'${kind}','${x.id}')">
+    return `<div class="mdb-trow${on?" on":""}${m?" menu":""}" data-${kind}="${x.id}"${kind==="project"?brPjDragAttrs(x.id):""} onclick="btsPick(event,'${kind}','${x.id}')">
       ${kind==="project"?`<span class="sb-dot" style="background:${escAttr(x.colour||"#7C3AED")}"></span>`:""}<span class="nm">${escHtml(x.name)}</span><span class="ct${may?" hasm":""}">${c}</span>
       ${may?`<button class="mdb-tmb" title="${escAttr(x.name)} options" onclick="btsMenu(event,'${x.id}')"><i class="ti ti-dots"></i></button>`:""}
       ${m?btsMenuHtml(kind,x,c):""}</div>`;
@@ -12670,7 +12746,7 @@ function buildBrandingSidebar(){
         onkeydown="if(event.key==='Enter'){event.preventDefault();btsAdd('${kind}',this.value);}if(event.key==='Escape'){BTS.add=null;buildBrandingSidebar();}"
         onblur="if(!this.value.trim()){BTS.add=null;buildBrandingSidebar();}"></div>`:"";
   const head=(kind,title)=>`<div class="s-lbl sb-head" style="margin-top:18px"><span>${title}</span>${may?`<button class="mdb-tmb sb-plus" title="New ${kind}" onclick="btsAddOpen(event,'${kind}')"><i class="ti ti-plus"></i></button>`:""}</div>`;
-  const projects=(BR.projects||[]).slice().sort((a,b)=>(pc.get(b.id)||0)-(pc.get(a.id)||0)||a.name.localeCompare(b.name));
+  const projects=brProjOrdered();   /* V122.45 — the brand's project order, the same as the grouped list */
   const tags=(BR.tags||[]).slice().sort((a,b)=>(tc.get(b.id)||0)-(tc.get(a.id)||0)||a.name.localeCompare(b.name));
   /* V118.139 — Chirag, 2 Nov: Favourites go on top (the Tasks panel is the standard for every listing page) */
   sm.innerHTML=bfavHtml()+
@@ -14160,11 +14236,11 @@ function renderBranding(){
          "Not part of a project" is a title over the normal case, which
          makes the exception look like the rule. They simply follow. */
       const seen=new Set();
-      BR.projects.forEach(p=>{
+      brProjOrdered().forEach(p=>{   /* V122.45 — in the brand's project order */
         const mine=rows.filter(t=>t.project_id===p.id);
         if(!mine.length) return;
         mine.forEach(t=>seen.add(t.id));
-        rowsHtml+=`<div class="brl-ph"><div class="brl-sp" style="background:${escAttr(p.colour||"#7C3AED")};min-height:34px"></div>
+        rowsHtml+=`<div class="brl-ph" data-pj="${p.id}"${brPjDragAttrs(p.id)}><div class="brl-sp" style="background:${escAttr(p.colour||"#7C3AED")};min-height:34px"></div>
           <div class="pl"><span class="brl-pj" style="color:${escAttr(p.colour||"#7C3AED")}">◧ ${escHtml(p.name)}</span>
           <small>${mine.length} task${mine.length===1?"":"s"} · one brief</small></div></div>`;
         mine.forEach(t=>{ rowsHtml+=brRowHtml(t,false); if(BR_OPEN===t.id) rowsHtml+=brOpenPanelHtml(t); });
@@ -14990,7 +15066,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.43 Cappadocia";
+const TOOL_VERSION="V122.45 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -29473,7 +29549,8 @@ function histDayLabel(iso){
   if(day(d)===day(new Date(now.getTime()-864e5))) return "Yesterday · "+d.toLocaleDateString([], {weekday:"long",day:"numeric",month:"long"});
   return d.toLocaleDateString([], {weekday:"long",day:"numeric",month:"long"});
 }
-const histWhoName=r=>(r.actor_email||"").split("@")[0]||"someone";
+/* V122.44 · a change made through the CC Suite connector says so (SQL 220 fills change_log.via) */
+const histWhoName=r=>((r.actor_email||"").split("@")[0]||"someone")+(r.via==="connector"?" via Claude":"");
 
 /* What moved, without opening anything. */
 function histChangedKeys(r){
@@ -51271,10 +51348,12 @@ var SS={bid:null,ok:false,busy:false,err:"",rows:[],may:null,doing:false};
 const SS_SEC={competitor:"Competitor",competitor_creator:"Competitor's creator",creator:"Influencer",link:"Link",segment:"Target group"};
 const SS_F={name:"Name",kind:"Kind",strengths:"Strengths",adopt:"What we should adopt",links:"Links",handle:"Handle",who:"Who",
   posted:"Posted",post_links:"Post links",strategy:"Strategy",for_us:"For us",platform:"Platform",followers:"Followers",
-  category:"Category",status:"Status",label:"Label",url:"Address",talking_points:"Talking points"};
+  category:"Category",status:"Status",label:"Label",url:"Address",talking_points:"Talking points",objective_keys:"Objectives"};
 function ssVal(k,v){
   if(v==null||v==="") return "—";
   if(k==="links"&&Array.isArray(v)) return v.map(l=>l&&l.url?l.url:"").filter(Boolean).join("\n")||"—";
+  /* V122.44 · a target group's objectives, by their names */
+  if(k==="objective_keys"&&Array.isArray(v)) return v.map(x=>{ try{ return prObjLabel(x); }catch(e){ return String(x).replace(/_/g," "); } }).join("\n")||"—";
   if(Array.isArray(v)) return v.join("\n")||"—";
   if(k==="followers"&&!isNaN(v)) return Number(v).toLocaleString("en-IN");
   return String(v);
@@ -63632,7 +63711,6 @@ svxPage=function(){ return Object.keys(SVA).find(p=>SVA[p].view===view&&(!SVA[p]
   const bp=bfavPick; bfavPick=function(id){
     try{ const x=bfavAll().find(y=>y.id===id);
       if(x&&x.spec&&x.spec.grp!=null&&bfavOnId()!==id){ brDlvView=false; brGroup=!!x.spec.grp;
-        if(brGroup&&brSort==="manual"&&!(x.spec.sort&&x.spec.sort!=="manual")){ brSort="due"; try{ localStorage.setItem(BR_SORT_LS,brSort); }catch(e){} }
         /* if Grouped was the only difference the view is on now; picking it again must not switch it off */
         if(bfavOnId()===id){ BFAV.menu=null; btsRefresh(); return; } } }catch(e){}
     return bp.apply(this,arguments);
@@ -71258,7 +71336,7 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
 </script>
 
 <style id="cps-css">
-/* V122.43 Cappadocia — Strategy · Content production strategy (Chirag, 13 Dec 2026; mockup "Atul Bakery content
+/* V122.45 Cappadocia — Strategy · Content production strategy (Chirag, 13 Dec 2026; mockup "Atul Bakery content
    production strategy", drawn in the live Strategy page look). SQL 209 makes the tables. */
 .cps-card .fin-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:4px 0 14px}
 .cps-card .fin-sc{background:#fff;border:1px solid var(--div);border-radius:10px;padding:11px 13px;min-width:0}
