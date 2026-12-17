@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.46 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.47 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -15066,7 +15066,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.46 Cappadocia";
+const TOOL_VERSION="V122.47 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -70893,14 +70893,17 @@ body.cht-has #cc-ver{display:none!important}
   const adm=()=>{ try{ return typeof acxHlMay==="function"&&acxHlMay(); }catch(e){ return false; } };
   const HLK=["keyac","stage","pay","age","renew","rapport","bh_adopt"];
   const SVK=["bh_am","bh_team"].concat(ACX_SOGRP.map(c=>c[0])).concat(["bh_see"]);
-  const LBL={bh_am:"Account managers",bh_team:"Team",bh_see:"Can see",keyac:"Key AC",stage:"Status",pay:"Payments",age:"Ageing",
+  const RPK=["rp_lvl","rp_rel","rp_spd","rp_cre","rp_ins","rp_imp","rp_score","rp_by"];   /* V122.47 — Client rapport */
+  const LBL={rp_lvl:"Level",rp_rel:"Relationship",rp_spd:"Speed",rp_cre:"Creativity",rp_ins:"Insight",rp_imp:"Impact",rp_score:"Score",rp_by:"Scored",bh_am:"Account managers",bh_team:"Team",bh_see:"Can see",keyac:"Key AC",stage:"Status",pay:"Payments",age:"Ageing",
     renew:"Renewal",rapport:"Client rapport",bh_adopt:"Calendar adoption"};
   ACX_SOGRP.forEach(([k,l])=>{ LBL[k]=l; });
   const W={bh_am:"minmax(180px,1.4fr)",bh_team:"56px",bh_see:"64px",keyac:"74px",stage:"188px",pay:"108px",age:"84px",renew:"140px",
-    rapport:"164px",bh_adopt:"minmax(150px,1fr)"};
+    rapport:"164px",bh_adopt:"minmax(150px,1fr)",
+    rp_lvl:"150px",rp_rel:"minmax(66px,1fr)",rp_spd:"minmax(66px,1fr)",rp_cre:"minmax(66px,1fr)",rp_ins:"minmax(66px,1fr)",rp_imp:"minmax(66px,1fr)",rp_score:"60px",rp_by:"100px"};
   ACX_SOGRP.forEach(([k])=>{ W[k]="minmax(96px,1fr)"; });
-  window.ACX_BHCOLS=SVK.concat(HLK).map(k=>[k,LBL[k]]);
-  const PRE={health:{order:HLK.concat(SVK),hide:SVK,sort:"adopt"},services:{order:SVK.concat(HLK),hide:HLK,sort:"name"}};
+  window.ACX_BHCOLS=SVK.concat(HLK).concat(RPK).map(k=>[k,LBL[k]]);
+  const PRE={health:{order:HLK.concat(SVK).concat(RPK),hide:SVK.concat(RPK),sort:"adopt"},services:{order:SVK.concat(HLK).concat(RPK),hide:HLK.concat(RPK),sort:"name"},
+    rapport:{order:["bh_am"].concat(RPK).concat(SVK.filter(k=>k!=="bh_am")).concat(HLK),hide:SVK.filter(k=>k!=="bh_am").concat(HLK),sort:"name"}};
   const BH={view:null,open:null};
   window.BH22=BH;
   /* the column list joins the saved-views machinery (order, hide, Columns button, Save view) */
@@ -70913,7 +70916,7 @@ body.cht-has #cc-ver{display:none!important}
   /* a view: which columns show, in what order, and the sort */
   window.bhPick=function(v,auto){
     BH.auto=!!auto;   /* V122.24 — picked by the page, not by the person: may move to Health once we know they are an admin */
-    if(v!=="health"&&v!=="services") v=adm()?"health":"services";
+    if(v!=="health"&&v!=="services"&&v!=="rapport") v=adm()?"health":"services";
     if(v==="health"&&!adm()) v="services";
     const P=PRE[v];
     BH.view=v; BH.open=null; AC.tab="bh";
@@ -70928,6 +70931,7 @@ body.cht-has #cc-ver{display:none!important}
   function bhData(){
     try{ if(!ACX.so.ok&&!ACX.so.busy&&typeof acxSoLoad==="function") Promise.resolve(acxSoLoad()).then(()=>{ if(view==="accounts"&&AC.tab==="bh") acRefresh(); }); }catch(e){}
     try{ if(adm()&&typeof hxLoad==="function") hxLoad(); }catch(e){}
+    try{ if(typeof rapLoad==="function") rapLoad(); }catch(e){}   /* V122.47 */
   }
   /* the tab and old links: Brands / Setup / Health all open this table */
   const t0=acTab;
@@ -71003,7 +71007,8 @@ body.cht-has #cc-ver{display:none!important}
     const minW=parts.reduce((s,p)=>s+(parseFloat((p.match(/(\d+(?:\.\d+)?)px/)||[])[1])||0),0)+12*(parts.length-1)+36;
     const num=k=>k==="bh_team"||k==="bh_see";
     const hd=`<div class="bh-r hd"><span>Brand</span>${cols.map(([k,l])=>`<span class="${num(k)?"bh-num":""}" title="${A(l)}">${E(l)}</span>`).join("")}<span></span></div>`;
-    const cell=(b,k)=>{ const src=(HLK.indexOf(k)>-1?H.out:S.out)[b]; const el=src&&src[k];
+    const cell=(b,k)=>{ if(RPK.indexOf(k)>-1){ try{ return rapCell(b,k); }catch(e){ return `<span class="acx-na">·</span>`; } }
+      const src=(HLK.indexOf(k)>-1?H.out:S.out)[b]; const el=src&&src[k];
       if(el) return el.outerHTML;
       if(HLK.indexOf(k)<0&&!S.ok) return `<span class="acx-na">…</span>`;
       return `<span class="acx-na">·</span>`; };
@@ -71029,8 +71034,10 @@ body.cht-has #cc-ver{display:none!important}
       hl=`<div class="bh-sub">Health</div><div class="bh-cards">${f("pay","Payments")}${f("age","Ageing")}${f("renew","Renewal")}${f("rapport","Client rapport")}${f("bh_adopt","Calendar adoption")}</div>`
         +(H.det[b]?`<div class="bh-sub">Calendar use</div>${H.det[b]}`:"");
     }
+    let rp=""; try{ if(typeof rapDetail==="function") rp=rapDetail(b); }catch(e){}   /* V122.47 — Client rapport: first in the Rapport view, last elsewhere */
+    const sv=`<div class="bh-cards">${cards}${rest}</div>`;
     return `<div class="bh-det" onclick="event.stopPropagation()"><div class="bh-dh"><b>${E(brands[b].name)}</b><span class="who">${E(who)}</span><span class="go" onclick="acJump('${A(b)}')">Open brand ›</span></div>`
-      +`<div class="bh-cards">${cards}${rest}</div>${hl}</div>`;
+      +(BH.view==="rapport"?rp+`<div class="bh-sub">Services</div>`+sv+hl:sv+hl+rp)+`</div>`;
   }
   window.bhToggle=function(e,b){
     const t=e&&e.target; if(t&&t.closest&&t.closest("select,input,button,a,.may,.ac-hp,.hx-tm,.hx-may,.rvx-ams,.rvx-tm,[data-col]")) return;
@@ -71055,11 +71062,15 @@ body.cht-has #cc-ver{display:none!important}
     if(page!=="accounts"||AC.tab!=="bh") return h;
     const mineOn=/class="mdb-trow bfav on/.test(h||"");
     const row=(id,v,nm)=>`<div class="mdb-trow bfav${BH.view===v&&!mineOn?" on":""}" data-fav="${id}" onclick="bhPick('${v}')"><span class="bfav-st">★</span><span class="nm">${nm}</span><span class="ct"></span></div>`;
-    const mine=(adm()?row("__bh_health","health","Health"):"")+row("__bh_services","services","Services");
+    const mine=(adm()?row("__bh_health","health","Health"):"")+row("__bh_services","services","Services")+row("__bh_rapport","rapport","Rapport");
     const head=`<div class="s-lbl sb-head" data-sv-head><span>Saved views</span></div>`;
     if(!h) return head+mine;
     return h.startsWith(head)?head+mine+h.slice(head.length):mine+h;
   };
+  /* V122.47 — a person's own Brand Health view, saved before the Rapport columns existed, keeps them hidden */
+  const rpOld=c=>!!c&&!((c.order||[]).concat(c.hide||[])).some(k=>RPK.indexOf(k)>-1);
+  try{ const cs=svColsSet; svColsSet=function(page,c){ if(page==="accounts"&&AC.tab==="bh"&&rpOld(c)) c=Object.assign({},c,{hide:(c.hide||[]).concat(RPK)}); return cs.call(this,page,c); }; }catch(e){}
+  try{ const ce=svColsEq; svColsEq=function(a,b){ if(AC.tab==="bh"&&rpOld(a)&&b){ const f=x=>(x||[]).filter(k=>RPK.indexOf(k)<0); b=Object.assign({},b,{hide:f(b.hide),order:f(b.order)}); } return ce.call(this,a,b); }; }catch(e){}
   /* picking one of a person's own views leaves the built-in ones */
   try{ const pu=SVA.accounts.put; SVA.accounts.put=function(s){ if(AC.tab==="bh") BH.view=null; return pu.apply(this,arguments); }; }catch(e){}
   /* ── the header row: Search, Filter · tabs, Sort ── */
@@ -71090,6 +71101,286 @@ body.cht-has #cc-ver{display:none!important}
   try{ if(view==="accounts"&&(AC.tab==="dlb"||AC.tab==="health"||AC.tab==="bh")) acRefresh(); }catch(e){}
 })();
 </script>
+
+<style id="rap-css">
+/* V122.47 — Client rapport on Brand Health (mockup "06 - Client rapport on Brand Health", Chirag 17 Dec 2026) */
+#ac-list .rp-lad{display:inline-flex;gap:3px;align-items:center;vertical-align:middle}
+#ac-list .rp-lad i{display:block;width:16px;height:7px;border-radius:3px;background:#E6E3DD}#ac-list .rp-lad i.on{background:#0D0D0D}
+#ac-list .rp-lv{font-size:12px;font-weight:700;margin-left:7px;white-space:nowrap}
+.rp-bar{display:inline-block;width:calc(100% - 30px);max-width:110px;height:8px;border-radius:4px;background:#EEEBE5;overflow:hidden;vertical-align:middle}
+.rp-bar i{display:block;height:100%}.rp-bar i.g{background:#2E8B45}.rp-bar i.a{background:#E08A1E}.rp-bar i.r{background:#D64535}
+.rp-bv{display:inline-block;width:26px;text-align:right;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+#ac-list .rp-sc{font-weight:800;font-size:14.5px}#ac-list .rp-sc small{font-weight:600;color:#9A968E;font-size:11px}
+#ac-list .rp-by{font-size:12px;color:#55524C;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ac-list .rp-det{display:grid;grid-template-columns:1.25fr 1fr;gap:10px}
+#ac-list .rp-det .bh-card{font-size:12.5px}
+#ac-list .rp-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+#ac-list .rp-hd b{font-size:14px}
+.rp-btn{height:30px;padding:0 12px;border-radius:8px;border:1px solid #0D0D0D;background:#0D0D0D;color:#fff;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.rp-btn.l{background:#fff;color:#0D0D0D;border-color:#E2DFD9}
+#ac-list .rp-det{max-width:calc(100vw - 300px)}
+#ac-list .bh-list span:has(>.rp-lad){display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+#ac-list .bh-list span:has(>.rp-lad) .rp-lv{margin-left:0;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#ac-list .rp-pr{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:10px;align-items:center;padding:4px 0}
+#ac-list .rp-pr .q{font-size:10px;color:#9A968E;font-weight:800;margin-left:4px;letter-spacing:.04em}
+#ac-list .rp-nt{grid-column:1/-1;font-size:11.5px;color:#8A867E;margin:-2px 0 2px}
+#ac-list .rp-tm{display:grid;grid-template-columns:minmax(90px,1fr) 1fr;gap:10px;align-items:center;padding:6px 0;border-top:1px solid #F3F1ED}
+#ac-list .rp-tm:first-of-type{border-top:0}
+#ac-list .rp-tm .rl{font-size:11px;color:#8A867E}#ac-list .rp-tm .wk{grid-column:1/-1;font-size:11.5px;color:#C2412F;margin-top:-3px}
+@media (max-width:1100px){#ac-list .rp-det{grid-template-columns:1fr}}
+/* the scoring sheet */
+#rap-bx{position:fixed;inset:0;z-index:9100;background:rgba(20,18,16,.35);display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;overflow:auto}
+#rap-bx .bx{background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.2);width:980px;max-width:100%;overflow:hidden}
+#rap-bx .hd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid #F0EEEA;position:sticky;top:0;background:#fff;z-index:1}
+#rap-bx .hd .t{font-weight:800;font-size:15px}#rap-bx .hd .s{color:#8A867E;font-size:12.5px}
+#rap-bx .hd .tot{margin-left:auto;font-weight:800;font-size:18px}#rap-bx .hd .tot small{font-size:11px;color:#9A968E;font-weight:600}
+#rap-bx .hd .lv{font-size:12.5px;font-weight:700}
+#rap-bx .hd select.cc-stsel{height:32px;border:1px solid #E2DFD9;border-radius:8px;padding:0 26px 0 9px;font:inherit;font-size:13px;background-color:#fff}
+#rap-bx .grp{display:flex;gap:10px;align-items:center;padding:8px 18px 6px;font-size:11px;font-weight:800;letter-spacing:.08em;color:#8A867E;background:#FAF9F7;border-top:1px solid #F0EEEA}
+#rap-bx .grp .w{margin-left:auto;color:#C9A227}
+#rap-bx .grp .r1{background:#0D0D0D;color:#fff;border-radius:5px;padding:1px 6px;letter-spacing:0}
+#rap-bx .rw{display:grid;grid-template-columns:28px minmax(180px,270px) 250px 1fr;gap:14px;align-items:center;padding:10px 18px;border-top:1px solid #F3F1ED}
+#rap-bx .nm{width:24px;height:24px;border-radius:7px;background:#F1EFEA;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}
+#rap-bx .nm.p{border-radius:50%;background:#F1E3B5;color:#7A5B00;font-size:10px}
+#rap-bx .pn{font-weight:700;font-size:13.5px}#rap-bx .pq{font-size:12px;color:#8A867E;margin-top:2px}
+#rap-bx .sc{display:flex;gap:6px}
+#rap-bx .sc button{width:42px;height:30px;border-radius:8px;border:1.5px solid #E2DFD9;background:#fff;font:inherit;font-weight:800;color:#8A867E;font-size:13px;cursor:pointer}
+#rap-bx .sc button.on{background:#0D0D0D;border-color:#0D0D0D;color:#fff}
+#rap-bx .an{font-size:12px;color:#55524C;min-width:0}#rap-bx .an b{color:#0D0D0D}
+#rap-bx .lo{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+#rap-bx .lo span{background:#F4F2EE;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600}
+#rap-bx .an input{width:100%;box-sizing:border-box;margin-top:6px;height:28px;border:1px solid #E8E4DE;border-radius:7px;padding:0 8px;font:inherit;font-size:12px}
+#rap-bx .lg{display:flex;flex-wrap:wrap;gap:6px 16px;padding:9px 18px;font-size:11.5px;color:#55524C;background:#FAF9F7;border-top:1px solid #F0EEEA}
+#rap-bx .lg b{color:#0D0D0D}
+#rap-bx .em{padding:12px 18px;color:#8A867E;font-size:12.5px;border-top:1px solid #F3F1ED}
+#rap-bx .ft{display:flex;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid #F0EEEA}
+#rap-bx .ft .u{color:#8A867E;font-size:12.5px;margin-right:auto}
+#rap-bx .ft button:disabled{opacity:.45;cursor:default}
+@media (max-width:900px){#rap-bx .rw{grid-template-columns:28px 1fr}#rap-bx .rw>.sc,#rap-bx .rw>.an{grid-column:2}}
+</style>
+<script id="rap-js">
+/* V122.47 Cappadocia — CLIENT RAPPORT ON BRAND HEALTH (Chirag, 17 Dec 2026; mockup "06 - Client rapport on Brand Health", R1).
+   Strategic Growth Partner ladder: Generic Vendor → Dependable Expert → Trusted Collaborator → Strategic Growth Partner.
+   · Once a month, per brand, an account manager of the brand (or an admin) scores:
+     Relationship — every person in the brand's Client team (Strategy page), one score 1–5 each, worth 30 of 100;
+     ten parameters (Speed, Creativity, Insight, Impact), 1–5 each with an optional note, worth 70 of 100.
+     No Client team yet → the ten parameters count for the full 100.
+   · A Rapport saved view on Brand Health shows the level, the five bars, the score and who scored it.
+   · The opened row shows the month's scores, the Client team's scores and each team member's share (role map, SQL 224).
+   Data: brand_rapport and rapport_role_map (SQL 224). The database decides who may save. */
+(function(){
+  const E=escHtml, A=s=>escAttr(String(s==null?"":s));
+  const RAP={ok:false,busy:false,err:"",rows:{},map:null,ct:{}};
+  window.RAP47=RAP;
+  const PAR=[[1,"spd","Speed of communication","Replies, updates, nobody has to chase us"],
+    [2,"spd","Brief to finished output","How fast work goes from brief to delivery"],
+    [3,"spd","Changes turned around","Feedback rounds handled quickly and fully"],
+    [4,"cre","Idea against the benchmark","Is the idea as good as the best in the category?"],
+    [5,"cre","Craft and finish","Design, copy and motion quality of what ships"],
+    [6,"ins","Understood the unsaid need","We got what the client meant, not only what they said"],
+    [7,"ins","Our own research in the work","Market, audience, competitor thinking shows in the delivery"],
+    [8,"ins","Ideas the client did not ask for","We brought direction, not only execution"],
+    [9,"imp","Results against the client's own goal","Whatever success means for this client, set on its Strategy page"],
+    [10,"imp","Client sees us as a partner","They ask our view before deciding"]];
+  const GRP={spd:"SURPRISE · SPEED",cre:"SURPRISE · CREATIVITY",ins:"ENERGIZE · INSIGHT",imp:"ENERGIZE · IMPACT"};
+  const GSH={spd:"Speed",cre:"Creativity",ins:"Insight",imp:"Impact"};
+  const PANC={1:"Basic, only what was asked",2:"Below what we expect",3:"Fine",4:"Strong",5:"Shapes the client's direction"};
+  const RANC={1:"Stranger · formal, only transactions",2:"Known · cordial, through others",3:"Trusted · relies on our work and advice",
+    4:"Integrated · involves us early in plans",5:"Inner circle · treats us as their own team"};
+  /* the role map as seeded by SQL 224 (used until the table answers) — param: AM, copy, design, video, perf. marketer */
+  const MAP0={1:[3,0,0,0,1],2:[1,2,2,2,0],3:[1,2,2,2,0],4:[0,3,3,2,0],5:[0,2,3,3,0],6:[3,2,2,1,1],7:[2,3,1,0,2],8:[3,2,2,1,1],9:[3,0,0,0,3],10:[3,1,1,1,1]};
+  const MR=["account_manager","copy","design","video","performance_marketer"];
+  const ROLE={account_manager:"Account manager",creator:"Creator",performance_marketer:"Performance marketer",production_manager:"Production manager"};
+  const MON=["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const adm=()=>{ try{ return typeof acxHlMay==="function"&&acxHlMay(); }catch(e){ return false; } };
+
+  /* ── months: the sheet scores a month; the default is the month just gone ── */
+  function ist(){ return new Date(Date.now()+330*60000); }
+  function mKey(y,m){ return y+"-"+String(m+1).padStart(2,"0")+"-01"; }
+  function mPrev(n){ const d=ist(); let y=d.getUTCFullYear(), m=d.getUTCMonth()-n; while(m<0){ m+=12; y--; } return mKey(y,m); }
+  function mName(k,short){ const m=+String(k).slice(5,7)-1, n=MON[m]||k; return short?n.slice(0,3):n; }
+  function mFull(k){ return mName(k)+" "+String(k).slice(0,4); }
+
+  /* ── the numbers ── */
+  const avg=a=>{ const v=a.filter(x=>x>=1&&x<=5); return v.length?v.reduce((s,x)=>s+x,0)/v.length:null; };
+  function grpAvg(p,g){ return avg(PAR.filter(r=>r[1]===g).map(r=>+(p||{})[r[0]])); }
+  function totalOf(p,people){ const pa=avg(PAR.map(r=>+(p||{})[r[0]])); if(pa==null) return null;
+    const ra=avg(Object.values(people||{}).map(Number)); return ra==null?Math.round(100*pa/5):Math.round(30*ra/5+70*pa/5); }
+  function level(t){ if(t==null) return null; return t>=80?[4,"Strategic Growth Partner"]:t>=60?[3,"Trusted Collaborator"]:t>=40?[2,"Dependable Expert"]:[1,"Generic Vendor"]; }
+  const tone=v=>v>=4?"g":v>=3?"a":"r";
+  function bar(v){ if(v==null) return `<span class="acx-na">·</span>`; const n=+v;
+    return `<span class="rp-bar"><i class="${tone(n)}" style="width:${Math.max(4,Math.round(n/5*100))}%"></i></span><span class="rp-bv">${(Math.round(n*10)/10).toFixed(1)}</span>`; }
+  function lad(t){ const L=level(t); if(!L) return `<span class="acx-na">Not scored</span>`;
+    return `<span class="rp-lad">${[1,2,3,4].map(i=>`<i class="${i<=L[0]?"on":""}"></i>`).join("")}</span><span class="rp-lv">${E(L[1])}</span>`; }
+  function latest(b){ const r=RAP.rows[b]; return r&&r.length?r[0]:null; }
+  function rowFor(b,k){ return (RAP.rows[b]||[]).find(r=>r.month===k)||null; }
+
+  /* ── who may score: an admin, or an account manager on this brand (the database checks the same) ── */
+  window.rapMay=function(b){ try{ if(!ME||!ME.id||ME.role==="client") return false; if(adm()) return true;
+    return acAMsOf(b).some(t=>t.user_id===ME.id); }catch(e){ return false; } };
+
+  /* ── loading ── */
+  window.rapLoad=async function(force){
+    if(RAP.busy||(RAP.ok&&!force)) return;
+    RAP.busy=true;
+    try{
+      const r=await sb.from("brand_rapport").select("brand_id,month,params,notes,people,rel_avg,total,scored_by,updated_at").is("deleted_at",null).order("month",{ascending:false}).limit(5000);
+      if(r.error){ RAP.err=r.error.message||"error"; RAP.ok=false; }
+      else{ const by={}; (r.data||[]).forEach(x=>{ (by[x.brand_id]=by[x.brand_id]||[]).push(x); }); RAP.rows=by; RAP.ok=true; RAP.err=""; }
+      try{ const m=await sb.from("rapport_role_map").select("param,role,weight");
+        if(!m.error&&m.data&&m.data.length){ const o={}; m.data.forEach(x=>{ (o[x.param]=o[x.param]||{})[x.role]=+x.weight||0; }); RAP.map=o; } }catch(e){}
+    }catch(e){ RAP.err=String(e&&e.message||e); }
+    finally{ RAP.busy=false; }
+    try{ if(view==="accounts"&&AC.tab==="bh") acList(); }catch(e){}
+  };
+  function wOf(param,role){ if(RAP.map&&RAP.map[param]) return +RAP.map[param][role]||0; const i=MR.indexOf(role); return i>-1?(MAP0[param]||[])[i]||0:0; }
+  /* a creator's work covers copy, design and video: the weight is the average of the three */
+  function wMember(param,team_role){
+    if(team_role==="creator") return (wOf(param,"copy")+wOf(param,"design")+wOf(param,"video"))/3;
+    if(team_role==="account_manager"||team_role==="performance_marketer") return wOf(param,team_role);
+    return 0; }
+  async function ctLoad(b){
+    if(RAP.ct[b]&&RAP.ct[b]!=="err") return RAP.ct[b];
+    RAP.ct[b]="busy";
+    try{ const r=await sb.from("contacts").select("*").eq("brand_id",b).is("deleted_at",null);
+      if(r.error){ RAP.ct[b]="err"; return []; }
+      RAP.ct[b]=(r.data||[]).filter(c=>c&&c.name).sort((x,y)=>String(x.created_at||"").localeCompare(String(y.created_at||""))||String(x.name).localeCompare(String(y.name)))
+        .map(c=>({id:c.id,name:c.name,title:c.title||c.designation||""}));
+      return RAP.ct[b];
+    }catch(e){ RAP.ct[b]="err"; return []; }
+  }
+
+  /* ── the cells of the Rapport view ── */
+  window.rapCell=function(b,k){
+    if(!RAP.ok) return `<span class="acx-na">${RAP.busy||!RAP.err?"…":"·"}</span>`;
+    const r=latest(b);
+    if(k==="rp_lvl") return `<span>${lad(r?r.total:null)}</span>`;
+    if(!r) return `<span class="acx-na">·</span>`;
+    if(k==="rp_rel") return `<span>${r.rel_avg==null?`<span class="acx-na">No Client team</span>`:bar(r.rel_avg)}</span>`;
+    const g={rp_spd:"spd",rp_cre:"cre",rp_ins:"ins",rp_imp:"imp"}[k];
+    if(g) return `<span>${bar(grpAvg(r.params,g))}</span>`;
+    if(k==="rp_score") return `<span class="rp-sc">${r.total==null?"·":r.total}<small>/100</small></span>`;
+    if(k==="rp_by"){ const w=mName(r.month,true)+" · "+(r.scored_by?acName(r.scored_by):"—"); return `<span class="rp-by" title="${A(mFull(r.month)+" · "+w)}">${E(w)}</span>`; }
+    return `<span class="acx-na">·</span>`;
+  };
+
+  /* ── the opened row: this month's scores, the Client team, the team's share ── */
+  window.rapDetail=function(b){
+    let h=`<div class="bh-sub">Client rapport</div>`;
+    if(!RAP.ok){ return h+`<div class="bh-card"><span class="none">${RAP.err?"The database change for client rapport has not been run yet.":"Loading…"}</span></div>`; }
+    const r=latest(b), may=rapMay(b), pm=mPrev(1);
+    const btn=may?(rowFor(b,pm)?`<button class="rp-btn l" onclick="rapOpen('${A(b)}','${pm}')">Edit ${mName(pm)}</button>`:`<button class="rp-btn" onclick="rapOpen('${A(b)}','${pm}')">Score ${mName(pm)}</button>`):"";
+    if(!r) return h+`<div class="bh-card"><div class="rp-hd"><span class="none">Not scored yet.</span>${btn}</div></div>`;
+    const L=level(r.total);
+    const sc=PAR.map(([n,g,t])=>{ const v=+(r.params||{})[n]||null, nt=(r.notes||{})[n];
+      return `<div class="rp-pr"><span>${E(t)}<span class="q">${E(GSH[g].toUpperCase())}</span></span><span>${bar(v)}</span></div>${nt?`<div class="rp-nt">“${E(nt)}”</div>`:""}`; }).join("");
+    const left=`<div class="bh-card"><div class="rp-hd"><b>${E(mFull(r.month))} · ${r.total==null?"—":r.total}/100</b><span class="rp-lv">${L?E(L[1]):""}</span>${btn}</div>`
+      +`<div class="k">The ten parameters</div>${sc}</div>`;
+    /* the Client team (client people only — no CC names here) */
+    let ct=RAP.ct[b];
+    if(!ct){ ctLoad(b).then(()=>{ try{ if(view==="accounts"&&AC.tab==="bh"&&window.BH22&&BH22.open===b) acList(); }catch(e){} }); ct="busy"; }
+    const ppl=r.people||{}, ids=Object.keys(ppl);
+    let rel;
+    if(!ids.length) rel=`<span class="none">No Client team on the Strategy page when this was scored — the ten parameters counted for the full 100.</span>`;
+    else if(ct==="busy") rel=`<span class="none">Loading…</span>`;
+    else{ const known=Array.isArray(ct)?ct:[]; rel=ids.map(id=>{ const c=known.find(x=>x.id===id);
+        return `<div class="rp-pr"><span>${c?E(c.name):`<span class="none">Removed from the Client team</span>`}${c&&c.title?`<span class="q">${E(c.title)}</span>`:""}</span><span>${bar(ppl[id])}</span></div>`; }).join(""); }
+    const relBox=`<div class="bh-card"><div class="k">Relationship · the Client team${r.rel_avg!=null?" · "+(+r.rel_avg).toFixed(1)+" of 5":""}</div>${rel}</div>`;
+    /* each team member's share: the ten scores weighted by how much each parameter lands on their role */
+    const team=acTeamOf(b).filter(t=>ROLE[t.team_role]);
+    const tm=team.map(t=>{ let sw=0, s=0, weak=null;
+      PAR.forEach(([n,,nm])=>{ const v=+(r.params||{})[n], w=wMember(n,t.team_role); if(!(v>=1)||!w) return; sw+=w; s+=w*v;
+        if(w>=2&&v<=3&&(!weak||v<weak[1])) weak=[nm,v]; });
+      const v=sw?s/sw:null;
+      return `<div class="rp-tm"><span>${E(acName(t.user_id))}<div class="rl">${E(ROLE[t.team_role])}</div></span><span>${v==null?`<span class="acx-na">Not scored by these parameters</span>`:bar(v)}</span>${weak?`<div class="wk">Weakest: ${E(weak[0])} (${weak[1]})</div>`:""}</div>`; }).join("")
+      ||`<span class="none">No team on this brand yet.</span>`;
+    const tmBox=`<div class="bh-card"><div class="k">Team share</div>${tm}</div>`;
+    return h+`<div class="rp-det">${left}<div style="display:grid;gap:10px;align-content:start">${relBox}${tmBox}</div></div>`;
+  };
+
+  /* ── the scoring sheet ── */
+  let RS=null;
+  window.rapOpen=async function(b,month){
+    if(!rapMay(b)){ toast("Only an admin or this brand's account manager can score rapport.","err"); return; }
+    const k=month||mPrev(1), ex=rowFor(b,k);
+    RS={b,month:k,params:Object.assign({},ex&&ex.params),notes:Object.assign({},ex&&ex.notes),people:Object.assign({},ex&&ex.people),ct:null,saving:false};
+    rapPaint();
+    const ct=await ctLoad(b); if(!RS||RS.b!==b) return;
+    RS.ct=Array.isArray(ct)?ct:[];
+    /* people no longer in the Client team drop off this month's sheet */
+    Object.keys(RS.people).forEach(id=>{ if(!RS.ct.some(c=>c.id===id)) delete RS.people[id]; });
+    rapPaint();
+  };
+  window.rapClose=function(){ RS=null; const x=document.getElementById("rap-bx"); if(x) x.remove(); document.removeEventListener("keydown",rapKey,true); };
+  function rapKey(e){ if(e.key==="Escape"&&RS&&!RS.saving){ e.stopPropagation(); rapClose(); } }
+  window.rapMonth=function(k){ if(!RS) return; const ex=rowFor(RS.b,k);
+    RS.month=k; RS.params=Object.assign({},ex&&ex.params); RS.notes=Object.assign({},ex&&ex.notes); RS.people=Object.assign({},ex&&ex.people);
+    if(RS.ct) Object.keys(RS.people).forEach(id=>{ if(!RS.ct.some(c=>c.id===id)) delete RS.people[id]; });
+    rapPaint(); };
+  window.rapSet=function(kind,key,v){ if(!RS||RS.saving) return; const o=kind==="p"?RS.params:RS.people; o[key]=+v; rapPaint(); };
+  window.rapNote=function(n,v){ if(!RS) return; const t=String(v||"").slice(0,200); if(t.trim()) RS.notes[n]=t; else delete RS.notes[n]; };
+  function missing(){ if(!RS) return 99; let m=PAR.filter(([n])=>!(+RS.params[n]>=1)).length; if(RS.ct) m+=RS.ct.filter(c=>!(+RS.people[c.id]>=1)).length; return m; }
+  function scale(kind,key,v){ return `<div class="sc">${[1,2,3,4,5].map(i=>`<button type="button" class="${+v===i?"on":""}" onclick="rapSet('${kind}','${A(key)}',${i})">${i}</button>`).join("")}</div>`; }
+  function rapPaint(){
+    if(!RS) return;
+    let bx=document.getElementById("rap-bx");
+    const keepTop=bx?bx.scrollTop:0;
+    if(!bx){ bx=document.createElement("div"); bx.id="rap-bx"; document.body.appendChild(bx); document.addEventListener("keydown",rapKey,true); }
+    const b=RS.b, nm=(brands[b]&&brands[b].name)||"Brand";
+    const ppl={}; (RS.ct||[]).forEach(c=>{ if(+RS.people[c.id]>=1) ppl[c.id]=+RS.people[c.id]; });
+    const tot=totalOf(RS.params,ppl), L=level(tot), ex=rowFor(b,RS.month);
+    const months=[0,1,2,3].map(mPrev);
+    const sel=`<select class="cc-stsel" onchange="rapMonth(this.value)">${months.map(k=>`<option value="${k}"${k===RS.month?" selected":""}>${mFull(k)}${rowFor(b,k)?" · scored":""}</option>`).join("")}</select>`;
+    const team=acTeamOf(b);
+    const lands=n=>{ const who=team.filter(t=>wMember(n,t.team_role)>=2).map(t=>acName(t.user_id));
+      return who.length?`<div class="lo">${who.map(w=>`<span>${E(w)}</span>`).join("")}</div>`:""; };
+    let rel;
+    if(!RS.ct) rel=`<div class="em">Loading the Client team…</div>`;
+    else if(!RS.ct.length) rel=`<div class="em">No one in ${E(nm)}'s Client team yet — add people on the Strategy page. Until then the ten parameters count for the full 100.</div>`;
+    else rel=RS.ct.map(c=>{ const v=RS.people[c.id];
+      return `<div class="rw"><span class="nm p">${E(String(c.name).trim().charAt(0).toUpperCase())}</span><div><div class="pn">${E(c.name)}</div><div class="pq">${c.title?E(c.title)+" · ":""}from Client team</div></div>${scale("r",c.id,v)}<div class="an">${v?`<b>${v}</b> · ${E(RANC[v])}`:`<span style="color:#9A968E">Pick a score</span>`}</div></div>`; }).join("")
+      +`<div class="lg">${[1,2,3,4,5].map(i=>`<span><b>${i}</b> ${E(RANC[i])}</span>`).join("")}</div>`;
+    let pr="", g0="";
+    PAR.forEach(([n,g,t,q])=>{
+      if(g!==g0){ pr+=`<div class="grp">${E(GRP[g])}${g0?"":`<span class="w">THE TEN PARAMETERS: ${RS.ct&&RS.ct.length?70:100} OF 100</span>`}</div>`; g0=g; }
+      const v=RS.params[n];
+      pr+=`<div class="rw"><span class="nm">${n}</span><div><div class="pn">${E(t)}</div><div class="pq">${E(q)}</div></div>${scale("p",n,v)}<div class="an">${v?`<b>${v}</b> · ${E(PANC[v])}`:`<span style="color:#9A968E">Pick a score</span>`}${lands(n)}<input type="text" maxlength="200" placeholder="Optional note" value="${A(RS.notes[n]||"")}" oninput="rapNote(${n},this.value)"/></div></div>`;
+    });
+    const mis=missing();
+    bx.innerHTML=`<div class="bx" onclick="event.stopPropagation()">`
+      +`<div class="hd"><span class="t">${E(nm)} · rapport for</span>${sel}<span class="s">${ex&&ex.scored_by?"Last saved by "+E(acName(ex.scored_by)):"Not scored yet"}</span>`
+      +`<span class="tot">${tot==null?"—":tot}<small> / 100</small></span><span class="lv">${L?E(L[1]):""}</span></div>`
+      +`<div class="grp">RELATIONSHIP · THE CLIENT TEAM, FROM THE STRATEGY PAGE <span class="r1">R1</span><span class="w">${RS.ct&&RS.ct.length?"30 OF 100":""}</span></div>`
+      +`<div class="em" style="border-top:0;padding-top:4px">One score per person: how far are we trusted and part of their world?</div>${rel}${pr}`
+      +`<div class="lg">${[1,2,3,4,5].map(i=>`<span><b>${i}</b> ${E(PANC[i])}</span>`).join("")}<span>Names under a score: who on this brand's team it counts for.</span></div>`
+      +`<div class="ft"><span class="u">${RS.ct?(mis?mis+" line"+(mis===1?"":"s")+" still to score":"Every line scored"):""}</span>`
+      +`<button class="rp-btn l" type="button" onclick="rapClose()"${RS.saving?" disabled":""}>Cancel</button>`
+      +`<button class="rp-btn" type="button" onclick="rapSave()"${mis||!RS.ct||RS.saving?" disabled":""}>${RS.saving?"Saving…":"Save "+E(mName(RS.month))}</button></div></div>`;
+    bx.scrollTop=keepTop;
+  }
+  window.rapSave=async function(){
+    if(!RS||RS.saving||missing()||!RS.ct) return;
+    const b=RS.b, people={}; RS.ct.forEach(c=>{ people[c.id]=+RS.people[c.id]; });
+    const params={}; PAR.forEach(([n])=>{ params[n]=+RS.params[n]; });
+    const notes={}; Object.keys(RS.notes).forEach(k=>{ const t=String(RS.notes[k]||"").trim(); if(t) notes[k]=t; });
+    const ra=avg(Object.values(people));
+    const row={brand_id:b,month:RS.month,params,notes,people,rel_avg:ra==null?null:Math.round(ra*100)/100,total:totalOf(params,people),
+      scored_by:ME.id,updated_at:new Date().toISOString()};
+    RS.saving=true; rapPaint();
+    let r; try{ r=await sb.from("brand_rapport").upsert(row,{onConflict:"brand_id,month"}).select("brand_id,month,params,notes,people,rel_avg,total,scored_by,updated_at"); }
+    catch(e){ r={error:e}; }
+    if(!RS){ return; }
+    RS.saving=false;
+    if(r.error){ rapPaint(); toast("Could not save — "+(r.error.message||r.error),"err"); return; }
+    const saved=(r.data&&r.data[0])||row, list=(RAP.rows[b]||[]).filter(x=>x.month!==saved.month);
+    list.push(saved); list.sort((x,y)=>String(y.month).localeCompare(String(x.month))); RAP.rows[b]=list;
+    toast("Rapport saved for "+mFull(saved.month));
+    rapClose();
+    try{ if(view==="accounts"&&AC.tab==="bh") acList(); }catch(e){}
+  };
+})();
+</script>
+
 
 <style id="stc-css">
 /* V122.26 — one status chip on Brand Health (mockup "03 - One status chip", Chirag 13 Dec 2026) */
@@ -71336,7 +71627,7 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
 </script>
 
 <style id="cps-css">
-/* V122.46 Cappadocia — Strategy · Content production strategy (Chirag, 13 Dec 2026; mockup "Atul Bakery content
+/* V122.47 Cappadocia — Strategy · Content production strategy (Chirag, 13 Dec 2026; mockup "Atul Bakery content
    production strategy", drawn in the live Strategy page look). SQL 209 makes the tables. */
 .cps-card .fin-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:4px 0 14px}
 .cps-card .fin-sc{background:#fff;border:1px solid var(--div);border-radius:10px;padding:11px 13px;min-width:0}
