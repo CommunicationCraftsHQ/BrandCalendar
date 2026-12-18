@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.49 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.50 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -15066,7 +15066,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.49 Cappadocia";
+const TOOL_VERSION="V122.50 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -67587,8 +67587,11 @@ const CC_DELIVERABLES = {
         r.appendChild(b); const ct=r.querySelector(".ct"); if(ct) ct.classList.add("hasm");
         if(VD.menu===id){ r.classList.add("menu");
           const m=document.createElement("div"); m.className="mdb-menu"; m.onclick=e=>e.stopPropagation();
-          m.innerHTML=`<div class="mdb-mi sd-mkdef"><i class="ti ti-pin"></i>Make default</div>`;
-          m.firstChild.onclick=()=>vdSet(p,id); r.appendChild(m); }
+          m.innerHTML=`<div class="mdb-mi sd-mkdef"><i class="ti ti-pin"></i>Make default</div>`+(()=>{ try{ return (window.sdpMenuHtml&&sdpMenuHtml(p,id))||""; }catch(x){ return ""; } })();
+          m.firstChild.onclick=()=>vdSet(p,id);
+          /* V122.50 — Update to the current view / Reset to original on a built-in view (admins) */
+          m.querySelectorAll("[data-sdp]").forEach(el=>{ el.onclick=()=>{ VD.menu=null; try{ window[el.dataset.sdp](p,id); }catch(x){} try{ render(); }catch(x){} }; });
+          r.appendChild(m); }
       }
       const menu=r.querySelector(".mdb-menu");
       if(menu&&!menu.querySelector(".sd-mkdef")){
@@ -70918,10 +70921,10 @@ body.cht-has #cc-ver{display:none!important}
     BH.auto=!!auto;   /* V122.24 — picked by the page, not by the person: may move to Health once we know they are an admin */
     if(v!=="health"&&v!=="services"&&v!=="rapport") v=adm()?"health":"services";
     if(v==="health"&&!adm()) v="services";
-    const P=PRE[v];
+    const P=(()=>{ try{ return (window.bhPreset&&bhPreset(v))||PRE[v]; }catch(e){ return PRE[v]; } })();   /* V122.50 — as updated by an admin */
     BH.view=v; BH.open=null; AC.tab="bh";
     try{ localStorage.setItem("cc-ac-tab",v==="health"?"health":"dlb"); }catch(e){}   /* the boot code knows these two; acRefresh turns them into this table */
-    try{ AC.f=[]; AC.q=""; AC.sort=P.sort; }catch(e){}
+    try{ AC.f=P.f&&P.f.length?svFS({f:P.f}):[]; AC.q=P.q||""; AC.sort=P.sort; }catch(e){}
     ACX_BHCOLS.forEach(([k])=>AC_HIDE.delete(k)); P.hide.forEach(k=>AC_HIDE.add(k));
     try{ localStorage.setItem("cc-ac-cols",JSON.stringify([...AC_HIDE])); }catch(e){}
     try{ SVO["ac:bh"]=P.order.slice(); localStorage.setItem(SV_LS,JSON.stringify(SVO)); svApply("accounts"); }catch(e){}
@@ -71535,6 +71538,58 @@ body.cht-has #cc-ver{display:none!important}
   };
 })();
 </script>
+<script id="vp-js">
+/* V122.50 Cappadocia — BUILT-IN VIEWS CAN BE UPDATED (Chirag, 18 Dec 2026, option B).
+   "There is no option to update the view … View is part of the kit and it's a standard functionality."
+   · A built-in view's ⋯ (Brand Health · Health, Services, Rapport) gets "Update to the current view" and,
+     once updated, "Reset to original" — next to Make default.
+   · Admins and Super administrators only; the change is for everyone (SQL 227, view_presets; the database checks the same).
+   · What is kept: the columns shown, their order, the sort and the filters. Make default then opens the updated view. */
+(function(){
+  const VP={tried:false,ok:false,rows:{}};
+  window.VP50=VP;
+  const PAGE="accounts:bh", KEYS={__bh_health:"health",__bh_services:"services",__bh_rapport:"rapport"};
+  const NAME={health:"Health",services:"Services",rapport:"Rapport"};
+  const adm=()=>{ try{ return typeof acxHlMay==="function"&&acxHlMay(); }catch(e){ return false; } };
+  async function vpLoad(){
+    if(VP.tried) return; VP.tried=true;
+    try{ const r=await sb.from("view_presets").select("view_key,spec,deleted_at").eq("tool","calendar").eq("page",PAGE);
+      if(!r.error){ (r.data||[]).forEach(x=>{ if(!x.deleted_at&&x.spec) VP.rows[x.view_key]=x.spec; }); VP.ok=true; } }catch(e){}
+    /* the view on screen was opened before the updates arrived: open it again */
+    try{ if(view==="accounts"&&AC.tab==="bh"&&BH22.view&&VP.rows[BH22.view]) bhPick(BH22.view,BH22.auto); }catch(e){}
+  }
+  /* the updated view, in the shape Brand Health's own views use */
+  window.bhPreset=function(v){
+    if(!VP.tried) vpLoad();
+    const s=VP.rows[v]; if(!s||!s.cols) return null;
+    return {order:(s.cols.order||[]).slice(),hide:(s.cols.hide||[]).slice(),sort:s.sort||"name",f:s.f||[],q:s.q||""};
+  };
+  /* the kit's ⋯ on a built-in view asks for these */
+  window.sdpMenuHtml=function(p,id){
+    const v=KEYS[id]; if(p!=="accounts"||!v||!adm()) return "";
+    try{ if(AC.tab!=="bh") return ""; }catch(e){ return ""; }
+    return `<div class="mdb-mi" data-sdp="sdpUpdate"><i class="ti ti-refresh"></i>Update to the current view</div>`
+      +(VP.rows[v]?`<div class="mdb-mi" data-sdp="sdpReset"><i class="ti ti-arrow-back-up"></i>Reset to original</div>`:"");
+  };
+  window.sdpUpdate=async function(p,id){
+    const v=KEYS[id]; if(!v||!adm()) return;
+    let spec; try{ spec={cols:svColsNow("accounts"),sort:AC.sort,f:svF(AC.f),q:AC.q||""}; }catch(e){ return; }
+    const r=await sb.from("view_presets").upsert({tool:"calendar",page:PAGE,view_key:v,spec,deleted_at:null,updated_at:new Date().toISOString()},{onConflict:"tool,page,view_key"});
+    if(r.error){ toast("Not updated — "+escHtml(r.error.message),"err"); return; }
+    VP.rows[v]=spec;
+    toast(`★ ${NAME[v]} updated for everyone`);
+    try{ bhPick(v); }catch(e){}
+  };
+  window.sdpReset=async function(p,id){
+    const v=KEYS[id]; if(!v||!adm()) return;
+    const r=await sb.from("view_presets").update({deleted_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("tool","calendar").eq("page",PAGE).eq("view_key",v);
+    if(r.error){ toast("Not reset — "+escHtml(r.error.message),"err"); return; }
+    delete VP.rows[v];
+    toast(`${NAME[v]} is back to the original`);
+    try{ bhPick(v); }catch(e){}
+  };
+})();
+</script>
 
 
 <style id="stc-css">
@@ -71782,7 +71837,7 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
 </script>
 
 <style id="cps-css">
-/* V122.49 Cappadocia — Strategy · Content production strategy (Chirag, 13 Dec 2026; mockup "Atul Bakery content
+/* V122.50 Cappadocia — Strategy · Content production strategy (Chirag, 13 Dec 2026; mockup "Atul Bakery content
    production strategy", drawn in the live Strategy page look). SQL 209 makes the tables. */
 .cps-card .fin-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:4px 0 14px}
 .cps-card .fin-sc{background:#fff;border:1px solid var(--div);border-radius:10px;padding:11px 13px;min-width:0}
