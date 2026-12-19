@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.58 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.59 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -15067,7 +15067,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.58 Cappadocia";
+const TOOL_VERSION="V122.59 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -65643,7 +65643,10 @@ body.cvc .d-vers .more{display:none!important}
       .filter(x=>x.com||x.done||Object.values(x.ms).some(m=>m.committed)).sort((a,b)=>b.owe-a.owe||String(brands[a.b].name).localeCompare(String(brands[b.b].name)));
     /* V121.9 — every picked brand, ten at a time, as in the other sections (it stopped at ten and left out contracts that began this month) */
     const PN=Math.max(10,RVD.pdN||10), left=Math.max(0,xs.length-PN), all0=xs; const shown=xs.slice(0,PN);
-    const C="minmax(70px,1fr) 92px 40px 68px";
+    /* V122.59 — Columns in the ⋯ menu (Chirag, 19 Dec): the brand is always on, the rest can be switched off */
+    const pdOff=(((RVD.p&&RVD.p.sections)||[]).find(s=>s.k==="pd")||{}).c||[], on=c=>!pdOff.includes(c);
+    const C=["minmax(70px,1fr)",on("mo")?"92px":"",on("dn")?"40px":"",on("bal")?"68px":""].filter(Boolean).join(" ");
+    const pick=(a)=>a.filter((x,i)=>i===0||on(["","mo","dn","bal"][i]));
     const row=(cells,cls,go)=>`<div class="rvx-t${cls?" "+cls:""}" style="grid-template-columns:${C}"${go?` onclick="${go}"`:""}>${cells.join("")}</div>`;
     const box=(b,mm)=>{ const m=mm.ms[b.ym]; if(!m) return `<span class="acx-mb"></span>`; const d=m.shots_done||0, p=m.shots_scheduled||0, c=!!m.committed;
       const go=` onclick="event.stopPropagation();acxMonthShoots(event,'${A(mm.b)}','${b.ym}')"`;
@@ -65651,8 +65654,8 @@ body.cvc .d-vers .more{display:none!important}
       if(p&&b.cur) return `<span class="acx-mb go plan"${go} title="Scheduled">${p}</span>`;
       if(c) return `<span class="acx-mb ${b.cur?"plan":"miss"}" title="${b.cur?"Due this month":"Committed, no shoot"}"></span>`;
       return `<span class="acx-mb"></span>`; };
-    return head(all)+(xs.length?row(["<span>Brand</span>",`<span class="acx-mo">${M.map(b=>b.cur?`<b>${b.l}</b>`:`<span>${b.l}</span>`).join("")}</span>`,"<span>Done</span>",'<span class="r">Balance</span>'],"hd")
-      +shown.map(x=>row([`<span class="b">${E(String(brands[x.b].name))}</span>`,`<span class="acx-mo">${M.map(b=>box(b,x)).join("")}</span>`,`<span class="x" style="font-size:12px">${x.done} / ${x.com}</span>`,`<span class="r ${x.owe>0?"dn":x.owe<0?"bl":"up"}">${x.owe>0?x.owe+" owed":x.owe<0?(-x.owe)+" ahead":!x.com&&!x.done?"New":"On track"}</span>`],"go",`goToBrandTab('${A(x.b)}')`)).join("")
+    return head(all)+(xs.length?row(pick(["<span>Brand</span>",`<span class="acx-mo">${M.map(b=>b.cur?`<b>${b.l}</b>`:`<span>${b.l}</span>`).join("")}</span>`,"<span>Done</span>",'<span class="r">Balance</span>']),"hd")
+      +shown.map(x=>row(pick([`<span class="b">${E(String(brands[x.b].name))}</span>`,`<span class="acx-mo">${M.map(b=>box(b,x)).join("")}</span>`,`<span class="x" style="font-size:12px">${x.done} / ${x.com}</span>`,`<span class="r ${x.owe>0?"dn":x.owe<0?"bl":"up"}">${x.owe>0?x.owe+" owed":x.owe<0?(-x.owe)+" ahead":!x.com&&!x.done?"New":"On track"}</span>`]),"go",`goToBrandTab('${A(x.b)}')`)).join("")
       +((left>0||PN>10)?`<div class="dc-ft">${left>0?`<span class="fa" onclick="RVD.pdN=${PN+10};rvdPaint()">Load more <em>· next ${Math.min(left,10)} of ${left}</em></span>`:""}${left>0&&PN>10?'<span class="fd"></span>':""}${PN>10?`<span class="fa" onclick="RVD.pdN=10;rvdPaint()">Show less <em>· back to 10</em></span>`:""}</div>`:"")
       :`<div class="rvd-e">No productions committed.</div>`);
   }
@@ -68977,6 +68980,7 @@ body.dc-on #rvd-cust .sr .g{display:none}
     return `<div class="dc-b">${rows.length?h:`<div class="dc-e">${S.empty||"Nothing here."}</div>`}</div>`+ft;
   }
   const COLS={};   /* the columns a section offers, for the ⋯ menu */
+  COLS.pd=[{k:"b",l:"Brand",lock:1},{k:"mo",l:"Last three months"},{k:"dn",l:"Done"},{k:"bal",l:"Balance"}];   /* V122.59 */
 
   /* ── Task tracker ── */
   function tkSec(){
@@ -69060,7 +69064,7 @@ body.dc-on #rvd-cust .sr .g{display:none}
     const rows=FB.map(b=>({b,f:fo.find(x=>x.bid===b)||{ps:[]},p:P[b]||{plan:0,pub:0}})).sort((x,y)=>String((brands[x.b]||{}).name).localeCompare(String((brands[y.b]||{}).name)));
     const PF={instagram:'<span class="dc-lg" title="Instagram"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><defs><radialGradient id="dcig" cx="30%" cy="107%" r="150%"><stop offset="0" stop-color="#fdf497"/><stop offset=".05" stop-color="#fdf497"/><stop offset=".45" stop-color="#fd5949"/><stop offset=".6" stop-color="#d6249f"/><stop offset=".9" stop-color="#285AEB"/></radialGradient></defs><rect width="24" height="24" rx="6" fill="url(#dcig)"/><rect x="5" y="5" width="14" height="14" rx="4" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="3.3" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16.6" cy="7.4" r="1.1" fill="#fff"/></svg></span>',
       facebook:'<span class="dc-lg" title="Facebook"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1877F2"/><path d="M13.4 24v-8.6h2.9l.4-3.4h-3.3V9.9c0-1 .3-1.6 1.7-1.6h1.8V5.2c-.3 0-1.4-.1-2.6-.1-2.6 0-4.3 1.6-4.3 4.4v2.5H7v3.4h2.9V24z" fill="#fff"/></svg></span>'};
-    const cols=COLS.dm=[{k:"b",l:"Brand",w:"minmax(140px,1fr)",lock:1},{k:"po",l:"Posts",w:"72px",num:1},
+    const cols=COLS.fo=COLS.dm=[{k:"b",l:"Brand",w:"minmax(140px,1fr)",lock:1},{k:"po",l:"Posts",w:"72px",num:1},
       {k:"ig",l:"Followers",h:PF.instagram+"Followers",w:"118px",num:1,grp:"Instagram"},{k:"iga",l:"Added / target",w:"120px",num:1,grp:"Instagram"},
       {k:"fb",l:"Followers",h:PF.facebook+"Followers",w:"118px",num:1,grp:"Facebook"},{k:"fba",l:"Added / target",w:"120px",num:1,grp:"Facebook"}];
     const pv=(r,p)=>r.f.ps.find(x=>x.p===p);
@@ -69250,7 +69254,7 @@ body.dc-on #rvd-cust .sr .g{display:none}
   function closeMenu(){ const m=document.getElementById("dc-pop"); if(m) m.remove(); DC.menu=null; }
   function place(m,ev,w){ const a=ev.currentTarget.getBoundingClientRect(); m.style.top=Math.min(a.bottom+6,window.innerHeight-60)+"px"; m.style.left=Math.max(8,Math.min(a.right-w,window.innerWidth-w-8))+"px"; }
   function menuHtml(k){
-    const s=sec(k)||{}, w=[6,4,3,2].indexOf(+s.w)>-1?+s.w:2, cs=COLS[k]&&document.querySelector(`#rvd-s-${k} .dc-th`)?COLS[k]:null;
+    const s=sec(k)||{}, w=[6,4,3,2].indexOf(+s.w)>-1?+s.w:2, cs=COLS[k]&&document.querySelector(`#rvd-s-${k} .dc-th, #rvd-s-${k} .rvx-t.hd`)?COLS[k]:null;
     let h=`<div class="ml">Width</div><div class="mw">${WORD.map(x=>`<span class="${x===w?"on":""}" onclick="dcW('${k}',${x})">${ico(x)}<em>${WN[x]}</em></span>`).join("")}</div>`;
     if(cs){ h+=`<div class="ml">Columns</div>`; let gp=null;
       cs.forEach(c=>{ if((c.grp||"")!==gp){ gp=c.grp||""; if(gp) h+=`<div class="cg">${E(gp)}</div>`; }
