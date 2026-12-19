@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.54 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.55 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -15067,7 +15067,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.54 Cappadocia";
+const TOOL_VERSION="V122.55 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -73100,6 +73100,116 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
   rvPaint=function(){ rvdPaint(); };
   try{ strip(); }catch(e){}
   try{ if(view==="review"&&ON()&&may()) load(true); }catch(e){}
+})();
+</script>
+<script id="sd-bell-55">
+/* V122.55 Cappadocia — ONE BELL WITH THE SALES DESK (19 Dec 2026).
+   Chirag: "if somebody in sales desk tags me, I can see the notification across the tools."
+   A tag made on me in the Sales Desk (a note on a prospect) now rings this bell too. The rows come
+   from bell_sales_desk() (SQL file 230) and sit in their own block on top of the Mentions and All
+   tabs; a row opens the Sales Desk on that prospect and is marked read. They are kept OUT of
+   notifItems() on purpose: every Dashboard card and count that reads that list expects a brand,
+   and a prospect has none. Before file 230 runs the read fails quietly and nothing changes.
+   The other way round — a Calendar tag reaching a Sales Desk person — is done in the Sales Desk
+   (V4.136 Bologna), which reads this tool's own unread list. */
+(function(){
+  const SD="https://communicationcraftshq.github.io/ProposalBank/index.html";
+  let SDN=[];
+  window.sdnRows=()=>SDN.slice();
+  const E=s=>escHtml(String(s==null?"":s));
+  const plain=s=>{ s=String(s||""); try{ if(typeof mpPlain==="function") s=mpPlain(s); else s=s.replace(/<[^>]+>/g," "); }catch(e){ s=s.replace(/<[^>]+>/g," "); } return s.replace(/\s+/g," ").trim(); };
+  async function sdnLoad(){
+    try{
+      if(!ME||!ME.id||ME.role==="client"){ SDN=[]; return; }
+      const r=await sb.rpc("bell_sales_desk");
+      SDN=(r&&!r.error&&Array.isArray(r.data))?r.data:[];
+    }catch(e){ SDN=[]; }
+  }
+  function rowHtml(x){
+    /* your own @name is taken out of the quote, as on every other row: "@ you" says it once */
+    let q=plain(x.body);
+    try{ const hd=String((ME&&ME.email)||"").split("@")[0]; if(hd) q=q.replace(new RegExp("@"+hd.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(?![\\w.])","gi"),"").replace(/\s+/g," ").trim().replace(/^[,:;\-–—]\s*/,""); }catch(e){}
+    q=q.slice(0,200);
+    let when=""; try{ when=fbTimeLabel(x.created_at); }catch(e){}
+    return `<div class="nrow nc unread men sdn" onclick="sdnOpen('${escAttr(x.lead_id)}')" title="Opens the Sales Desk">
+      <div class="nc-ctx"><span class="dest"><span class="bd" style="background:#D23B2B"></span>Sales Desk<span class="tab">${E(x.client_name||"A prospect")}</span></span></div>
+      <div class="nc-q${q?"":" dim"}">${q?E(q):"Mentioned you"}</div>
+      <div class="nc-ft"><span class="who">${E(x.author_name||"Someone")}</span><span class="at">@ you</span><span class="when">${E(when)}</span></div>
+    </div>`;
+  }
+  function inject(){
+    const el=document.getElementById("notif-panel"); if(!el||!SDN.length) return;
+    if(el.querySelector(".sdn")) return;
+    if(typeof NOTIF_TAB!=="undefined"&&NOTIF_TAB==="client") return;
+    const phone=el.classList.contains("xn");
+    const html=`<div class="${phone?"xn-sec":"nsec men"} sdn-h">Sales Desk · ${SDN.length}</div>`+SDN.map(rowHtml).join("");
+    const tabs=el.querySelector(".ntabs");
+    const empty=el.querySelector(".npempty, .xn-empty");
+    if(empty&&!el.querySelector(".nrow:not(.seen)")) empty.remove();
+    if(tabs) tabs.insertAdjacentHTML("afterend",html);
+    else{
+      const head=el.querySelector(".nphead");
+      const first=el.querySelector(".xn-sec, .xn-empty, .nrow, .nsec");
+      if(head) head.insertAdjacentHTML("afterend",html);
+      else if(first) first.insertAdjacentHTML("beforebegin",html);
+      else el.insertAdjacentHTML("afterbegin",html);
+    }
+    /* the tabs count what is drawn under them */
+    el.querySelectorAll(".ntabs .ntab").forEach(t=>{
+      const on=t.getAttribute("onclick")||""; if(!/'(mention|all)'/.test(on)) return;
+      const c=t.querySelector(".c"); if(!c) return;
+      const n=parseInt(c.textContent,10);
+      if(/^\d+$/.test(c.textContent.trim())&&!isNaN(n)) c.textContent=String(n+SDN.length);
+      t.classList.remove("zero");
+    });
+  }
+  window.sdnOpen=function(leadId){
+    try{ closeAllPops(); }catch(e){}
+    try{ window.open(SD+"?lead="+encodeURIComponent(leadId),"_blank","noopener"); }catch(e){}
+    SDN=SDN.filter(x=>x.lead_id!==leadId);
+    try{ sb.rpc("bell_sales_desk_seen",{p_lead:leadId}).then(()=>{},()=>{}); }catch(e){}
+    try{ syncBell(); }catch(e){}
+  };
+  const baseLoad=loadNotifications;
+  loadNotifications=async function(){
+    const r=await baseLoad.apply(this,arguments);
+    await sdnLoad();
+    try{ syncBell(); }catch(e){}
+    return r;
+  };
+  const baseBell=syncBell;
+  syncBell=function(){
+    const out=baseBell.apply(this,arguments);
+    try{
+      const b=document.getElementById("bell-badge");
+      if(b&&SDN.length){
+        const n=notifCount();
+        if(!(NOTIF_MORE||n>NOTIF_STEP)) b.textContent=String(n+SDN.length);
+        b.classList.remove("zero");
+      }
+    }catch(e){}
+    return out;
+  };
+  const baseBuild=buildNotifPanel;
+  buildNotifPanel=function(){
+    const r=baseBuild.apply(this,arguments);
+    try{ inject(); }catch(e){}
+    return r;
+  };
+  /* Read all clears these too — unless the person asked to keep their @mentions */
+  async function sdnReadAll(){
+    if(!SDN.length) return;
+    SDN=[];
+    try{ await sb.rpc("bell_sales_desk_seen",{p_lead:null}); }catch(e){}
+    try{ syncBell(); }catch(e){}
+    try{ const el=document.getElementById("notif-panel"); if(el&&el.classList.contains("open")) buildNotifPanel(); }catch(e){}
+  }
+  const baseAll=notifMarkAll;
+  notifMarkAll=async function(){ const r=await baseAll.apply(this,arguments); await sdnReadAll(); return r; };
+  const baseBut=notifMarkAllBut;
+  notifMarkAllBut=async function(keepMen){ const r=await baseBut.apply(this,arguments); if(!keepMen) await sdnReadAll(); return r; };
+  /* the first read may already have happened before this block ran */
+  try{ if(typeof ME!=="undefined"&&ME&&ME.id) sdnLoad().then(()=>{ try{ syncBell(); }catch(e){} }); }catch(e){}
 })();
 </script>
 </body>
