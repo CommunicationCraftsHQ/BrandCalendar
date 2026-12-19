@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.56 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.57 Cappadocia"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
@@ -12727,7 +12727,7 @@ function buildBrandingSidebar(){
   const el=document.getElementById("sb-stats"); if(el) el.innerHTML="";
   const sm=document.getElementById("sb-months"); if(!sm) return;
   if(!BR||!BR.ok||!activeBrand){ sm.innerHTML=""; return; }
-  const may=btsMay(), base=brBaseRows();
+  const may=btsMay(), cv=brCV(), base=cv?brBaseRows().filter(t=>!t.client_hidden):brBaseRows();   /* V122.57 — Client view counts only the tasks the client sees */
   const pc=new Map(), tc=new Map(); let none=0;
   base.forEach(t=>{ if(t.project_id) pc.set(t.project_id,(pc.get(t.project_id)||0)+1); else none++;
                     brTagIds(t).forEach(id=>tc.set(id,(tc.get(id)||0)+1)); });
@@ -12753,11 +12753,11 @@ function buildBrandingSidebar(){
   sm.innerHTML=bfavHtml()+
     head("project","Projects")+addRow("project")+
     `<div class="mdb-trow brgrp${brGroup?" on":""}" data-grouped onclick="brToggleGrouped()"><i class="ti ti-layout-rows"></i><span class="nm">Grouped</span><span class="sw${brGroup?" on":""}"></span></div>`+   /* V118.122 — "All tasks" retired: clearing the filters shows everything */
-    projects.map(p=>row("project",p,pc.get(p.id)||0,pSel.includes(p.id))).join("")+
+    projects.filter(p=>!cv||pc.get(p.id)).map(p=>row("project",p,pc.get(p.id)||0,pSel.includes(p.id))).join("")+   /* V122.57 — Client view lists only projects with a task shared with the client */
     (none?`<div class="mdb-trow${pNone?" on":""}" onclick="btsPickNone()"><span class="nm">No project</span><span class="ct">${none}</span></div>`:"")+
-    head("tag","Tags")+addRow("tag")+
+    (cv?"":head("tag","Tags")+addRow("tag")+   /* V122.57 — tags are internal: not in Client view */
     (tags.length?tags.map(t=>row("tag",t,tc.get(t.id)||0,tSel.includes(t.id))).join("")
-                :`<div class="mdb-trow" style="color:var(--subtle);cursor:default">No tags yet</div>`);
+                :`<div class="mdb-trow" style="color:var(--subtle);cursor:default">No tags yet</div>`));
   const r=document.getElementById("bts-ren")||document.getElementById("bts-add"); if(r){ r.focus(); if(r.id==="bts-ren") r.select(); }
 }
 /* ══ V118.115 TBILISI · FAVOURITE FILTERS ═══════════════════════════════
@@ -15067,7 +15067,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.56 Cappadocia";
+const TOOL_VERSION="V122.57 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -73232,6 +73232,8 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
   st.textContent=[
     "html.cc-embed .nav,html.cc-embed #backup-health,html.cc-embed #acct-block,html.cc-embed #cht-row,html.cc-embed #cc-ver{display:none!important}",
     "html.cc-embed .fb-end>.brl-lens:has(span.cv),html.cc-embed .fb-view{display:none!important}",
+    /* V122.57 — the blue Client-view frame is the account manager's cue in the Calendar only */
+    "html.cc-embed body.brcv .brl{border:0!important}",
     "html.cc-embed{--cc-alarm-h:0px}",
     "html.cc-embed .sidebar{top:0!important;height:100vh!important}",
     "html.cc-embed .main,html.cc-embed #main{max-height:100vh!important}"
