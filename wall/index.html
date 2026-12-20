@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wall display mock-up</title>
-<meta name="cc-tool-version" content="V1.2 Udaipur">
+<meta name="cc-tool-version" content="V1.4 Udaipur">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -56,6 +56,8 @@ body.viewonly .slot:hover{background:#e3dfd7}
 #linkP .b{border:1px solid var(--line)}
 #linkP .b.primary{border-color:var(--accent)}
 #linkP .b.danger{color:#b3261e}
+body.embed #title,body.embed #linkB,body.embed #status:not(.warn){display:none}
+body.embed #status{top:16px}
 #toast{position:fixed;z-index:8;left:50%;bottom:84px;transform:translateX(-50%);padding:10px 16px;font-weight:500;max-width:calc(100vw - 32px)}
 .slot.over{outline:3px solid var(--focus)}
 .art{position:absolute;z-index:2;pointer-events:none;outline:0}
@@ -189,7 +191,7 @@ body.full #dock,body.full #title,body.full #help,body.full #status,body.full #li
   <label>Password<input type="password" id="siPass" autocomplete="current-password" required></label>
   <div id="siErr" role="alert"></div>
   <button class="b primary" type="submit">Sign in</button>
-  <a href="../index.html">Signed in with Google? Open the Marketing Calendar first, then reload this page.</a>
+  <a href="../index.html" target="_top">Signed in with Google? Open the Marketing Calendar first, then reload this page.</a>
 </form>
 
 <div class="panel" id="linkP" role="dialog" aria-labelledby="linkH" hidden>
@@ -532,6 +534,11 @@ body.full #dock,body.full #title,body.full #help,body.full #status,body.full #li
   }
   var SB_URL = 'https://qsxldzqdjdplffxqdokd.supabase.co', SB_KEY = 'sb_publishable_6ng_3jnvQbJUZifYTxmRrw_0yhCZuY9';
   var WALL = 'experience-centre', BUCKET = 'wall-artwork';
+  // inside Tech Stack: ?map=<campaign id> scopes the wall to that campaign, embed=1 drops this page's own title, ro=1 is view only
+  var QS = new URLSearchParams(location.search);
+  var CAMP = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(QS.get('map') || '') ? QS.get('map').toLowerCase() : null;
+  var EMBED = QS.get('embed') === '1', RO = QS.get('ro') === '1';
+  if (EMBED) document.body.classList.add('embed');
   function supaStore(sb) {
     var urls = {}, chain = {}, loading = null;
     function fail(e) {
@@ -544,7 +551,7 @@ body.full #dock,body.full #title,body.full #help,body.full #status,body.full #li
       loading = (async function () {
         var q = await sb.from('wall_displays')
           .select('id,sort_order,file_path,nat_w,nat_h,win,rl,t,w')
-          .eq('wall_key', WALL).is('deleted_at', null).order('sort_order').order('created_at').limit(200);
+          .eq(CAMP ? 'map_id' : 'wall_key', CAMP || WALL).is('deleted_at', null).order('sort_order').order('created_at').limit(200);
         if (q.error) throw q.error;
         var need = [];
         q.data.forEach(function (r) { if (r.file_path && !urls[r.file_path] && need.indexOf(r.file_path) < 0) need.push(r.file_path); });
@@ -556,7 +563,7 @@ body.full #dock,body.full #title,body.full #help,body.full #status,body.full #li
           return { id: r.id, order: r.sort_order, url: r.file_path ? (urls[r.file_path] || '') : '', nw: r.nat_w, nh: r.nat_h, win: r.win, rl: r.rl, t: r.t, w: r.w };
         });
         render();
-        setStatus('Shared with CC staff. Changes save for everyone.', false);
+        setStatus(viewOnly ? 'View only.' : CAMP ? 'Changes save for everyone on this campaign.' : 'Shared with CC staff. Changes save for everyone.', false);
       })().catch(function () { setStatus('Cannot reach saved displays. Retrying.', true); }).then(function () { loading = null; });
       return loading;
     }
@@ -573,11 +580,12 @@ body.full #dock,body.full #title,body.full #help,body.full #status,body.full #li
     }
     return {
       shared: true, load: load,
-      add: function () { var o = nextOrder(); return q('new', function () { return sb.from('wall_displays').insert({ wall_key: WALL, sort_order: o }); }); },
-      update: function (id, patch) { return q(id, function () { return sb.from('wall_displays').update(row(patch)).eq('id', id); }); },
-      remove: function (id) { return q(id, function () { return sb.from('wall_displays').update({ deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', id); }); },
+      add: function () { if (viewOnly) return Promise.resolve(); var o = nextOrder(); return q('new', function () { return sb.from('wall_displays').insert(CAMP ? { map_id: CAMP, wall_key: 'map', sort_order: o } : { wall_key: WALL, sort_order: o }); }); },
+      update: function (id, patch) { if (viewOnly) return Promise.resolve(); return q(id, function () { return sb.from('wall_displays').update(row(patch)).eq('id', id); }); },
+      remove: function (id) { if (viewOnly) return Promise.resolve(); return q(id, function () { return sb.from('wall_displays').update({ deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', id); }); },
       putArt: function (id, blob, meta) {
-        var path = WALL + '/' + id + '/' + Date.now() + '.png';
+        if (viewOnly) return Promise.resolve();
+        var path = (CAMP || WALL) + '/' + id + '/' + Date.now() + '.png';
         return sb.storage.from(BUCKET).upload(path, blob, { contentType: 'image/png', upsert: false }).then(function (r) {
           if (r.error) throw r.error;
           var o = row({ nw: meta.nw, nh: meta.nh, win: meta.win, rl: null, t: null, w: null });
@@ -667,17 +675,31 @@ body.full #dock,body.full #title,body.full #help,body.full #status,body.full #li
     setStatus(note, true); render();
   }
   function startShared(sb) {
-    setStatus('Loading saved displays…', true);
+    setStatus('Loading saved displays\u2026', true);
+    function go() {
+      store = supaStore(sb); SB = sb;
+      if (RO) { viewOnly = true; document.body.classList.add('viewonly'); }
+      document.getElementById('linkB').hidden = !!CAMP || viewOnly;
+      store.load();
+      setInterval(function () { if (document.visibilityState === 'visible' && !dragId) store.load(); }, 20000);
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !dragId) store.load(); });
+    }
+    if (CAMP) {   // a Tech Stack campaign: its own access rules decide, and the database enforces them
+      sb.from('im_maps').select('brand_id,client_shared').eq('id', CAMP).maybeSingle().then(function (m) {
+        if (m.error || !m.data) { setStatus('This wall is not available to this account.', true); return; }
+        sb.rpc('martech_can_run', { p_brand: m.data.brand_id, p_shared: m.data.client_shared }).then(function (r) {
+          if (!(r && r.error === null && r.data === true)) RO = true;   // may look, may not change
+          go();
+        }, function () { RO = true; go(); });
+      }, function () { setStatus('Cannot reach the wall right now. Reload to try again.', true); });
+      return;
+    }
     sb.rpc('is_staff').then(function (r) {
       if (r && r.error === null && r.data === false) {
         setStatus('This account has no CC staff role in the Marketing Calendar. Ask an administrator for access.', true);
         return;
       }
-      store = supaStore(sb); SB = sb;
-      document.getElementById('linkB').hidden = false;
-      store.load();
-      setInterval(function () { if (document.visibilityState === 'visible' && !dragId) store.load(); }, 20000);
-      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !dragId) store.load(); });
+      go();
     });
   }
   (function boot() {
@@ -685,6 +707,8 @@ body.full #dock,body.full #title,body.full #help,body.full #status,body.full #li
     var sb = window.supabase.createClient(SB_URL, SB_KEY);
     var vcode = new URLSearchParams(location.search).get('view');
     if (vcode !== null) {
+      // a chat app can paste the page title after the link; keep only the code
+      vcode = vcode.trim().split(/\s+/)[0] || '';
       if (/^[A-Za-z0-9_-]{20,80}$/.test(vcode)) startView(sb, vcode);
       else { viewOnly = true; document.body.classList.add('viewonly'); setStatus('This link is not valid. Ask CC for a new link.', true); }
       return;
