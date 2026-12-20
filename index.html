@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.67 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.68 Cappadocia"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -15073,7 +15073,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.67 Cappadocia";
+const TOOL_VERSION="V122.68 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -65552,7 +65552,7 @@ body.cvc .d-vers .more{display:none!important}
     if(prodOk()&&ACX.pr&&ACX.pr.ok){ let owe=0; [...new Set((ACX.pr.months||[]).map(m=>m.brand_id))].filter(live).forEach(b=>{ const t=ACX.pr.tot[b]||{}; const o=(t.committed_over||0)-(t.shots_done||0); if(o>0) owe+=o; });
       card("pd",owe,"Productions","owed this year","rd",go("pd")); }
     card("mt",((RVD.x&&RVD.x.mt)||[]).length,"Meetings","this month","",go("mt"));
-    card("br",(D.br||[]).length,"Brands I track",(D.br||[]).filter(b=>b.late).length?(D.br||[]).filter(b=>b.late).length+" with late tasks":"starred brands","",go("br"));
+    card("br",(D.br||[]).length,"Brands I track",(D.br||[]).filter(b=>b.late).length?(D.br||[]).filter(b=>b.late).length+" with late tasks":"brands you track","",go("br"));
     try{ if(window.RVX&&RVX.payOk) card("pay",(RVX.pay||[]).length,"Pending payments","clients owe","rd",go("pay")); }catch(e){}
     const rn=renewDue(); if(rn!=null&&((RVD.amB||[]).length||(ME&&ME.role==="admin"))) card("rn",rn,"Renewals","due now","rd",go("rn"));
     card("",D.pjN||0,"Projects","you are part of, on "+(D.pj||[]).length+((D.pj||[]).length===1?" brand":" brands"),"","rvdBox('pj')");
@@ -69213,7 +69213,32 @@ body.dc-on #rvd-cust .sr .g{display:none}
       try{ rvdPrefsSave(); }catch(e){} rvdPaint(); try{ rvSidebar(); }catch(e){} try{ load(true); }catch(e){} return; }
     return dp0.apply(this,arguments); }; }catch(e){}
   try{ const re0=SVA.review.re; SVA.review.re=function(){ if(!ON()) return re0.apply(this,arguments); rvdPaint(); try{ rvSidebar(); }catch(e){} try{ RVD.at=0; rvdLoad(false); }catch(e){} }; }catch(e){}
-  const OWN={tk:tkSec,mt:mtSec,dl:dlSec,fo:dmSec,pay:paySec,rn:rnSec};
+  /* ── Brands I track — V122.68 (Chirag, 20 Dec, mockup "01 - Brands I track as a Brand Health list"):
+     brands come from the Brands button like Meetings and Productions; the columns are Brand Health's own;
+     a row opens that brand on Brand Health. Status, Payments, Ageing and Renewal only for those who see them there. */
+  let brAsk=0;
+  function brData(){ const t=Date.now(); if(t-brAsk<60000) return; brAsk=t;
+    const ps=[]; const go=f=>{ try{ const r=f(); if(r&&r.then) ps.push(r); }catch(e){} };
+    go(()=>acLoad()); go(()=>acxSoLoad()); go(()=>rapLoad());
+    try{ if(typeof acxHlMay==="function"&&acxHlMay()) go(()=>hxLoad()); }catch(e){}
+    Promise.allSettled(ps).then(()=>{ try{ if(view==="review") rvdPaint(); }catch(e){} }); }
+  const brClean=h=>String(h||"").replace(/\sonclick="[^"]*"/g,"").replace(/\sdata-stc="[^"]*"/g,"")
+    .replace(/<button\b([^>]*)>/g,(m,a)=>"<span"+a.replace(/\stype="button"/,"")+">").replace(/<\/button>/g,"</span>")
+    .replace(/<b class="(car|brl-sgcar)">[^<]*<\/b>/g,"").replace(/ac-ams may/g,"ac-ams");
+  function brSec(){
+    brData();
+    let S=null; try{ S=dcSecBrands("br"); }catch(e){}
+    const bids=(S?[...S]:[]).filter(live).sort((a,b)=>String(brands[a].name).localeCompare(String(brands[b].name),undefined,{sensitivity:"base"}));
+    let W=null; try{ W=typeof bhWidget==="function"?bhWidget(bids):null; }catch(e){}
+    const adm=!!(W&&W.adm);
+    const cols=COLS.br=[{k:"b",l:"Brand",w:"minmax(140px,1.1fr)",lock:1},{k:"rp_bar",l:"Client rapport score",w:"minmax(200px,1.6fr)"}]
+      .concat(adm?[{k:"stage",l:"Status",w:"176px"},{k:"pay",l:"Payments",w:"108px"},{k:"age",l:"Ageing",w:"84px"},{k:"renew",l:"Renewal",w:"140px"}]:[])
+      .concat([{k:"bh_am",l:"Account managers",w:"minmax(140px,1fr)"}]);
+    return head("br","Brands I track",{n:bids.length})+table("br",{cols,rows:bids,arrow:1,empty:"Pick brands with the Brands button to see them here.",
+      go:b=>`bhOpenBrand('${A(b)}')`,
+      cell:(c,b)=>c==="b"?`<span class="bn">${bnm(b)}</span>`:`<span class="br68">${W?brClean(W.cell(b,c)):'<span class="d">…</span>'}</span>`});
+  }
+  const OWN={tk:tkSec,mt:mtSec,dl:dlSec,fo:dmSec,pay:paySec,rn:rnSec,br:brSec};
   const s0=rvdSec;
   rvdSec=function(k){ if(ON()&&OWN[k]){ try{ return OWN[k](); }catch(e){ try{ console.warn("dc",k,e); }catch(x){} } } return s0.apply(this,arguments); };
 
@@ -69441,7 +69466,7 @@ body.dc-on #rvd-cust .sr .g{display:none}
    A section's list lives on its row in RVD.p.sections as `b`; Digital marketing keeps RVD.p.fol.
    "__team" in a list = My team is on, and brands you join later are added on their own. */
 (function(){
-  const TEAM="__team", K={mt:"Meetings",dl:"Deliveries",pd:"Productions"}, E=escHtml, A=escAttr, live=b=>!!brands[b];
+  const TEAM="__team", K={mt:"Meetings",dl:"Deliveries",pd:"Productions",br:"Brands I track"}, E=escHtml, A=escAttr, live=b=>!!brands[b];
   const nm=b=>String((brands[b]||{}).name||"");
   const byName=(a,b)=>nm(a).localeCompare(nm(b),undefined,{sensitivity:"base"});
   const sec=k=>(RVD.p.sections||[]).find(s=>s.k===k);
@@ -69460,7 +69485,7 @@ body.dc-on #rvd-cust .sr .g{display:none}
   /* the brands a section shows; null = no filter at all */
   function eff(k){
     const C=new Set(cand(k)), r=raw(k);
-    if(!r){ if(k==="fo") return new Set((RVD.p.brands||[]).filter(b=>C.has(b))); return scope()?C:null; }
+    if(!r){ if(k==="fo"||k==="br") return new Set(team().filter(b=>C.has(b))); return scope()?C:null; }   /* V122.68 — no star any more: nothing picked yet = My team's brands */
     const out=new Set(r.filter(b=>b!==TEAM&&C.has(b))); if(teamOn(k)) team().forEach(b=>{ if(C.has(b)) out.add(b); }); return out;
   }
   window.dcSecBrands=eff;
@@ -69473,7 +69498,8 @@ body.dc-on #rvd-cust .sr .g{display:none}
   const LBL={fo:["SM / PM","ti-brand-instagram","Ticks only brands with social media or performance marketing in their contract"],
     pd:["Production","ti-video","Ticks only brands with production in their contract"],
     mt:["Met 90 days","ti-calendar-event","Ticks only brands you met in the last 90 days"],
-    dl:["Sent 30 days","ti-send","Ticks only brands with a delivery in the last 30 days"]};
+    dl:["Sent 30 days","ti-send","Ticks only brands with a delivery in the last 30 days"],
+    br:["My accounts","ti-user-star","Ticks only brands where you are an account manager"]};
   const RV={mt:null,dl:null,at:{}};
   async function relLoad(k){
     if(k!=="mt"&&k!=="dl") return; if(RV[k]&&Date.now()-(RV.at[k]||0)<300000) return;
@@ -69486,6 +69512,7 @@ body.dc-on #rvd-cust .sr .g{display:none}
     const C=cand(k);
     if(k==="fo"){ const s=new Set(); try{ (ACX.so.rows||[]).forEach(r=>{ let g=""; try{ g=acxSoGroup(r); }catch(e){} if((g==="so_smm"||g==="so_ads")&&acxSoState(r)==="on"&&r.running!==false) s.add(r.brand_id); }); }catch(e){} return C.filter(b=>s.has(b)); }
     if(k==="pd"){ /* V121.8 — any month with production in the contract, this month included (a contract that began this month counts) */ const P=new Set(((ACX.pr&&ACX.pr.months)||[]).filter(m=>m.committed).map(m=>m.brand_id)); const t=(ACX.pr&&ACX.pr.tot)||{}; return C.filter(b=>P.has(b)||((t[b]||{}).committed_over||0)>0); }
+    if(k==="br"){ const me=ME&&ME.id, am=(window.DC&&DC.am)||{}; return C.filter(b=>(am[b]||[]).indexOf(me)>-1); }   /* V122.68 */
     return RV[k]?C.filter(b=>RV[k].has(b)):null;
   }
   /* keep the list through every read of the prefs */
@@ -71037,6 +71064,28 @@ body.cht-has #cc-ver{display:none!important}
     g.innerHTML=`<div class="brl acl hx acx-list rvx-bs bh-list" style="--bh-cols:${tmpl};--acx-cols:${tmpl};--bh-min:${minW}px">${hd}${body}</div>`;
     try{ acxDashPaint(); }catch(e){}
   }
+  /* V122.68 — Brands I track (Dashboard) draws these same cells, and a click opens the brand here */
+  window.bhWidget=function(bids){
+    const S=svcCells(null), H=hlCells(bids,null);
+    return {adm:adm(), cell:(b,k)=>{
+      if(RPK.indexOf(k)>-1){ try{ return rapCell(b,k); }catch(e){ return '<span class="acx-na">·</span>'; } }
+      const src=(HLK.indexOf(k)>-1?H.out:S.out)[b], el=src&&src[k];
+      if(el) return el.outerHTML;
+      return `<span class="acx-na">${HLK.indexOf(k)<0&&!S.ok?"…":"·"}</span>`; }};
+  };
+  window.bhOpenBrand=function(b){
+    BH.open=b;
+    try{ acTab("bh"); }catch(e){}
+    acGo(); BH.open=b;
+    const show=n=>setTimeout(()=>{ try{
+        if(!(view==="accounts"&&AC.tab==="bh")) return n<10&&show(n+1);
+        if(acVisible().indexOf(b)<0&&AC.am!=="all"){ AC.am="all"; }
+        BH.open=b; acList();
+        const r=document.querySelector('#ac-list .bh-row[data-brand="'+b+'"]');
+        if(r) r.scrollIntoView({block:"center"}); else if(n<10) show(n+1);
+      }catch(e){} },300);
+    show(0);
+  };
   function bhDetail(b,S,H){
     const ams=acAMsOf(b).map(t=>acName(t.user_id)), team=acTeamOf(b).length;
     const who=(ams.length?ams.join(" · "):"Unclaimed")+" · team of "+team;
@@ -73346,6 +73395,46 @@ function bhqSync(){
 }
 (function(){ const base=syncBrandTrig; syncBrandTrig=function(){ const r=base.apply(this,arguments); try{ bhqSync(); }catch(e){} return r; }; })();
 try{ bhqSync(); }catch(e){}
+</script>
+<style id="v12268-css">/* V122.68 Cappadocia — Brands I track wears Brand Health's cells */
+#rvd-s-br .br68{display:flex;align-items:center;min-width:0;overflow:hidden}
+#rvd-s-br .rp-sbar{display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:10px;row-gap:4px;align-items:center;min-width:0;width:100%}
+#rvd-s-br .rp-sbar .n{grid-row:1/3;font-size:18px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+#rvd-s-br .rp-sbar .bar{height:8px;border-radius:6px;background:#EEEBE5;position:relative;overflow:hidden;align-self:end}
+#rvd-s-br .rp-sbar .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}
+#rvd-s-br .rp-sbar .bar s{position:absolute;top:0;bottom:0;width:2px;background:#fff}
+#rvd-s-br .rp-sbar .lv{font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;align-self:start;line-height:1.2}
+#rvd-s-br .rp-sbar.g .bar i{background:#2E8B45}#rvd-s-br .rp-sbar.g .lv{color:#1E6B2E}
+#rvd-s-br .rp-sbar.a .bar i{background:#E08A1E}#rvd-s-br .rp-sbar.a .lv{color:#B35C00}
+#rvd-s-br .rp-sbar.r .bar i{background:#D64535}#rvd-s-br .rp-sbar.r .lv{color:#C2412F}
+#rvd-s-br .rp-sbar.none .n,#rvd-s-br .rp-sbar.none .lv{color:#B9B4AA;font-weight:600}#rvd-s-br .rp-sbar.none .n{font-size:14px}
+#rvd-s-br .hx-pl{cursor:inherit}
+</style>
+<script id="v12268-js">
+/* V122.68 Cappadocia — Chirag, 20 Dec 2026: the star leaves the brand switcher (Brands I track now picks its brands
+   with the Brands button). The old "starred brands" list follows the Brands I track pick, so the counts that still
+   read it (Tracked in the summary) stay true. */
+(function(){
+  try{ rvdBrandAct=function(){ return ""; }; }catch(e){}
+  const pick=()=>{ try{ const S=dcSecBrands("br"); return S?[...S]:[]; }catch(e){ return null; } };
+  const same=(a,b)=>a.length===b.length&&a.every(x=>b.indexOf(x)>-1);
+  const l0=rvdLoad;
+  rvdLoad=async function(force){
+    try{ const n=pick(); if(n&&RVD.p) RVD.p.brands=n; }catch(e){}
+    const r=await l0.apply(this,arguments);
+    try{ const n=pick(); if(n&&RVD.p&&!same(n,RVD.p.brands||[])) RVD.p.brands=n; }catch(e){}   /* the next read picks it up; no second read now (speed rules) */
+    /* first time only: Brands I track is a wide list now, so it gets the full width once */
+    try{ const k="cc-br68-w-"+(ME&&ME.id||""); if(!localStorage.getItem(k)&&RVD.p&&RVD.p.sections){ const s=RVD.p.sections.find(x=>x.k==="br"); if(s&&(s.w||2)<6){ s.w=6; rvdPrefsSave(); if(view==="review") rvdPaint(); } localStorage.setItem(k,"1"); } }catch(e){}
+    return r;
+  };
+  /* a change in the Brands button on Brands I track reloads the old counts too */
+  let t=null;
+  const fl=["dcBpFlip","dcBpOnly","dcBpRel","dcBpTeam","dcBpAll","dcBpReset"];
+  fl.forEach(f=>{ const o=window[f]; if(typeof o!=="function") return; window[f]=function(){ const r=o.apply(this,arguments);
+    try{ const m=document.getElementById("dc-bp"); if(m&&m.dataset.k==="br"||window.__bpk==="br"){ clearTimeout(t); t=setTimeout(()=>{ try{ RVD.at=0; rvdLoad(true); }catch(e){} },600); } }catch(e){}
+    return r; }; });
+  const op=window.dcBpOpen; if(typeof op==="function") window.dcBpOpen=function(ev,k){ window.__bpk=k; return op.apply(this,arguments); };
+})();
 </script>
 </body>
 </html>
