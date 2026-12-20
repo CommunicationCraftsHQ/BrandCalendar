@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V122.68 Cappadocia"/>
+<meta name="cc-tool-version" content="V122.69 Cappadocia"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -15073,7 +15073,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V122.68 Cappadocia";
+const TOOL_VERSION="V122.69 Cappadocia";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -71482,12 +71482,21 @@ body.cht-has #cc-ver{display:none!important}
     const r=latest(b), may=rapMay(b), pm=mPrev(1);
     const btn=may?(rowFor(b,pm)?`<button class="rp-btn l" onclick="rapOpen('${A(b)}','${pm}')">Edit ${mName(pm)}</button>`:`<button class="rp-btn" onclick="rapOpen('${A(b)}','${pm}')">Score ${mName(pm)}</button>`):"";
     if(!r) return h+`<div class="bh-card"><div class="rp-hd"><span class="none">Not scored yet.</span>${btn}</div></div>`;
-    const L=level(r.total);
-    const sc=PAR.map(([n,g,t])=>{ const v=+(r.params||{})[n]||null, nt=(r.notes||{})[n];
-      return `<div class="rp-pr"><span>${E(t)}<span class="q">${E(GSH[g].toUpperCase())}</span></span><span>${bar(v)}</span></div>${nt?`<div class="rp-nt">“${E(nt)}”</div>`:""}`; }).join("");
-    const left=`<div class="bh-card"><div class="rp-hd"><b>${E(mFull(r.month))} · ${r.total==null?"—":r.total}/100</b><span class="rp-lv">${L?E(L[1]):""}</span>${btn}</div>`
-      +`<div class="k">The ten parameters</div>${sc}`
-      +`<div class="k" style="margin-top:10px">Payments on time</div><div class="rp-pr"><span>${r.pay?E(payLine(r.pay)):`<span class="none">Not counted</span>`}</span><span>${r.pay?bar(r.pay.score):""}</span></div></div>`;
+    /* V122.69 Cappadocia — Chirag, 20 Dec 2026, mockup "01 - Client rapport layout", option B:
+       the score on top, one card per group (Speed, Creativity, Insight, Impact, Relationship, Payments),
+       and Team share by role, so people with the same role and the same result read as one row. */
+    const L=level(r.total), P=r.params||{};
+    const avgOf=xs=>{ const v=xs.filter(x=>x!=null&&x>=1); return v.length?v.reduce((t,x)=>t+x,0)/v.length:null; };
+    const big=v=>v==null?`<span class="rp2-gv">—</span>`:`<span class="rp2-gv ${tone(v)}">${(Math.round(v*10)/10).toFixed(1)}</span>`;
+    const card=(t,v,body)=>`<div class="bh-card rp2-gc"><div class="rp2-gh"><span class="k">${t}</span>${big(v)}</div>${body}</div>`;
+    const lt=L?(L[0]>=4?"g":L[0]>=2?"a":"r"):"";
+    const hd=`<div class="bh-card rp2-hd"><span class="rp2-big">${r.total==null?"—":r.total}</span><span class="rp2-of">/100</span>`
+      +`<div class="rp2-hm"><b class="rp2-lv ${lt}">${L?E(L[1]):""}</b><span class="rp2-sb ${lt}"><i style="width:${Math.max(0,Math.min(100,+r.total||0))}%"></i><s style="left:40%"></s><s style="left:60%"></s><s style="left:80%"></s></span><span class="rp2-mo">${E(mFull(r.month))}</span></div>`
+      +`<span class="rp2-sp"></span>${btn}</div>`;
+    const grp=["spd","cre","ins","imp"].map(g=>{ const xs=PAR.filter(x=>x[1]===g);
+      const rows=xs.map(([n,,t])=>{ const v=+P[n]||null, nt=(r.notes||{})[n];
+        return `<div class="rp-pr"><span>${E(t)}</span><span>${bar(v)}</span></div>${nt?`<div class="rp-nt">“${E(nt)}”</div>`:""}`; }).join("");
+      return card(E(GSH[g]),avgOf(xs.map(([n])=>+P[n]||null)),rows); }).join("");
     /* the Client team (client people only — no CC names here) */
     let ct=RAP.ct[b];
     if(!ct){ ctLoad(b).then(()=>{ try{ if(view==="accounts"&&AC.tab==="bh"&&window.BH22&&BH22.open===b) acList(); }catch(e){} }); ct="busy"; }
@@ -71497,21 +71506,27 @@ body.cht-has #cc-ver{display:none!important}
     else if(ct==="busy") rel=`<span class="none">Loading…</span>`;
     else{ const known=Array.isArray(ct)?ct:[]; rel=ids.map(id=>{ const c=known.find(x=>x.id===id);
         const pc=r.shares&&r.shares[id]!=null&&ids.length>1?+r.shares[id]+"%":"";
-        return `<div class="rp-pr"><span>${c?E(c.name):`<span class="none">Client team member</span>`}${c&&c.title||pc?`<span class="q">${E([c&&c.title,pc].filter(Boolean).join(" · "))}</span>`:""}</span><span>${bar(ppl[id])}</span></div>`; }).join(""); }
-    const relBox=`<div class="bh-card"><div class="k">Relationship · the Client team${r.rel_avg!=null?" · "+(+r.rel_avg).toFixed(1)+" of 5":""}</div>${rel}</div>`;
+        return `<div class="rp-pr"><span>${c?E(c.name):`<span class="none">Client team member</span>`}${c&&c.title||pc?`<em class="rp2-sm">${E([c&&c.title,pc].filter(Boolean).join(" · "))}</em>`:""}</span><span>${bar(ppl[id])}</span></div>`; }).join(""); }
+    const relC=card("Relationship",r.rel_avg!=null?+r.rel_avg:null,rel);
+    const payC=card("Payments on time",r.pay?+r.pay.score:null,`<div class="rp-pr"><span>${r.pay?`${r.pay.on_time} of ${r.pay.bills} bill${r.pay.bills===1?"":"s"} on time${r.pay.avg_late>0?`<em class="rp2-sm">${r.pay.avg_late} day${r.pay.avg_late===1?"":"s"} late on average</em>`:""}`:`<span class="none">No bills in the last 6 months — not counted</span>`}</span><span>${r.pay?bar(r.pay.score):""}</span></div>`);
     /* each team member's share: the ten scores weighted by how much each parameter lands on their role */
     if(!RAP.cnt[b]){ RAP.cnt[b]={}; cntLoad(b).then(()=>{ try{ if(view==="accounts"&&AC.tab==="bh"&&window.BH22&&BH22.open===b) acList(); }catch(e){} }); }
     const team=acTeamOf(b).filter(t=>ROLE[t.team_role]).map(t=>({user_id:t.user_id,team_role:t.team_role}));
     PAR.forEach(([n])=>{ Object.keys((RAP.cnt[b]||{})[n]||{}).forEach(u=>{ if(RAP.cnt[b][n][u]&&!team.some(t=>t.user_id===u)) team.push({user_id:u,team_role:null}); }); });
-    const tm=team.map(t=>{ let sw=0, s=0, weak=null;
-      PAR.forEach(([n,,nm])=>{ const v=+(r.params||{})[n], w=wFor(b,n,t.user_id); if(!(v>=1)||!w) return; sw+=w; s+=w*v;
+    const per=team.map(t=>{ let sw=0, s=0, weak=null;
+      PAR.forEach(([n,,nm])=>{ const v=+P[n], w=wFor(b,n,t.user_id); if(!(v>=1)||!w) return; sw+=w; s+=w*v;
         if(w>=2&&v<=3&&(!weak||v<weak[1])) weak=[nm,v]; });
       if(r.pay&&t.team_role==="account_manager"){ const v=+r.pay.score; sw+=3; s+=3*v; if(v<=3&&(!weak||v<weak[1])) weak=["Payments on time",v]; }   /* V122.51 */
-      const v=sw?s/sw:null;
-      return `<div class="rp-tm"><span>${E(acName(t.user_id))}<div class="rl">${E(ROLE[t.team_role]||"Added to some lines")}</div></span><span>${v==null?`<span class="acx-na">Not scored by these parameters</span>`:bar(v)}</span>${weak?`<div class="wk">Weakest: ${E(weak[0])} (${weak[1]})</div>`:""}</div>`; }).join("")
-      ||`<span class="none">No team on this brand yet.</span>`;
-    const tmBox=`<div class="bh-card"><div class="k">Team share</div>${tm}</div>`;
-    return h+`<div class="rp-det">${left}<div style="display:grid;gap:10px;align-content:start">${relBox}${tmBox}</div></div>`;
+      return {nm:acName(t.user_id), role:ROLE[t.team_role]||"Added to some lines", v:sw?s/sw:null, weak}; });
+    /* one row per role and result: same role, same score, same weakest point */
+    const rows=[];
+    per.forEach(x=>{ const k=x.role+"|"+(x.v==null?"":x.v.toFixed(1))+"|"+(x.weak?x.weak[0]:""); let g=rows.find(y=>y.k===k);
+      if(!g){ g={k,role:x.role,v:x.v,weak:x.weak,ppl:[]}; rows.push(g); } g.ppl.push(x.nm); });
+    const tm=rows.length?`<div class="rp2-tt"><div class="rp2-tr th"><span>Role</span><span>People</span><span>Score</span><span>Weakest</span></div>`
+      +rows.map(g=>`<div class="rp2-tr"><span class="rp2-rl">${E(g.role)}</span><span class="rp2-pp">${E(g.ppl.join(", "))}</span><span>${g.v==null?`<span class="acx-na">Not scored by these parameters</span>`:bar(g.v)}</span><span class="rp2-wk">${g.weak?`${E(g.weak[0])} <b>${g.weak[1]}</b>`:""}</span></div>`).join("")+`</div>`
+      :`<span class="none">No team on this brand yet.</span>`;
+    const tmBox=`<div class="bh-card"><div class="k">Team share · by role</div>${tm}</div>`;
+    return h+`<div class="rp2">${hd}<div class="rp2-g3">${grp}${relC}${payC}</div>${tmBox}</div>`;
   };
 
   /* ── the scoring sheet, inside the brand's row (V122.48, mockup 08) ── */
@@ -73436,5 +73451,28 @@ try{ bhqSync(); }catch(e){}
   const op=window.dcBpOpen; if(typeof op==="function") window.dcBpOpen=function(ev,k){ window.__bpk=k; return op.apply(this,arguments); };
 })();
 </script>
+<style id="v12269-css">/* V122.69 Cappadocia — Client rapport, option B */
+#ac-list .rp2{display:grid;gap:10px;max-width:calc(100vw - 300px)}
+#ac-list .rp2-hd{display:flex;align-items:center;gap:14px;padding:14px 16px}
+#ac-list .rp2-big{font-size:38px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+#ac-list .rp2-of{font-size:14px;font-weight:700;color:#8A867E;margin-left:-10px;align-self:flex-end;padding-bottom:3px}
+#ac-list .rp2-hm{display:grid;gap:5px;min-width:220px}
+#ac-list .rp2-lv{font-size:13px}#ac-list .rp2-lv.r{color:#C2412F}#ac-list .rp2-lv.a{color:#B35C00}#ac-list .rp2-lv.g{color:#1E6B2E}
+#ac-list .rp2-sb{display:block;position:relative;width:240px;height:10px;border-radius:5px;background:#EEEBE5;overflow:hidden}
+#ac-list .rp2-sb i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:#D64535}#ac-list .rp2-sb.a i{background:#E08A1E}#ac-list .rp2-sb.g i{background:#2E8B45}
+#ac-list .rp2-sb s{position:absolute;top:0;bottom:0;width:2px;background:#fff}
+#ac-list .rp2-mo{font-size:11.5px;color:#8A867E}#ac-list .rp2-sp{flex:1}
+#ac-list .rp2-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#ac-list .rp2-gc{padding:12px 14px}
+#ac-list .rp2-gh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}#ac-list .rp2-gh .k{margin:0}
+#ac-list .rp2-gv{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}#ac-list .rp2-gv.r{color:#C2412F}#ac-list .rp2-gv.a{color:#B35C00}#ac-list .rp2-gv.g{color:#1E6B2E}
+#ac-list .rp2 .rp-pr{grid-template-columns:minmax(0,1fr) 130px}
+#ac-list .rp2-sm{display:block;font-style:normal;font-size:11px;color:#8A867E}
+#ac-list .rp2-tt{display:grid}
+#ac-list .rp2-tr{display:grid;grid-template-columns:160px minmax(0,1fr) 160px minmax(0,1.2fr);gap:12px;align-items:center;padding:8px 0;border-top:1px solid #F3F1ED}
+#ac-list .rp2-tr.th{border-top:0;padding-top:0;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#8A867E}
+#ac-list .rp2-rl{font-weight:700}#ac-list .rp2-pp{color:#8A867E;font-size:12px}#ac-list .rp2-wk{color:#C2412F;font-size:12px}#ac-list .rp2-wk b{font-weight:800}
+@media (max-width:1100px){#ac-list .rp2-g3{grid-template-columns:repeat(2,minmax(0,1fr))}#ac-list .rp2-tr{grid-template-columns:120px minmax(0,1fr) 140px}#ac-list .rp2-tr .rp2-wk{grid-column:1/-1;margin-top:-4px}#ac-list .rp2-tr.th span:last-child{display:none}}
+</style>
 </body>
 </html>
