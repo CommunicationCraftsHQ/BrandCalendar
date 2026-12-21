@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V123.1 Marrakech"/>
+<meta name="cc-tool-version" content="V123.2 Marrakech"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -15073,7 +15073,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V123.1 Marrakech";
+const TOOL_VERSION="V123.2 Marrakech";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -71095,11 +71095,9 @@ body.cht-has #cc-ver{display:none!important}
     let see="—"; try{ see=acSeeOf(b).length; }catch(e){}
     const rest=`<div class="bh-card"><div class="k">${taken.length?E(taken.join(" · ")):"Can see"}</div>${taken.length?`<span class="none">Not taken</span>`:""}<div style="margin-top:${taken.length?8:0}px">Can see: <b>${see}</b> people</div></div>`;
     let hl="";
-    if(adm()){
-      const hc=H.out[b]||{}, f=(k,l)=>hc[k]?`<div class="bh-card"><div class="k">${l}</div>${hc[k].outerHTML}</div>`:"";
-      hl=`<div class="bh-sub">Health</div><div class="bh-cards">${f("pay","Payments")}${f("age","Ageing")}${f("renew","Renewal")}${f("rapport","Client rapport")}${f("bh_adopt","Calendar adoption")}</div>`
-        +(H.det[b]?`<div class="bh-sub">Calendar use</div>${H.det[b]}`:"");
-    }
+    /* V123.2 — Chirag, 21 Dec: the Health and Calendar use blocks are gone from the opened row; overdue and ageing
+       now sit in Client rapport › Payments on time (rapDetail reads them from BH_HL). */
+    window.BH_HL=adm()?(H.out[b]||{}):{};
     let rp=""; try{ if(typeof rapDetail==="function") rp=rapDetail(b); }catch(e){}   /* V122.47 — Client rapport: first in the Rapport view, last elsewhere */
     const sv=`<div class="bh-cards">${cards}${rest}</div>`;
     return `<div class="bh-det" onclick="event.stopPropagation()"><div class="bh-dh"><b>${E(brands[b].name)}</b><span class="who">${E(who)}</span><span class="go" onclick="acJump('${A(b)}')">Open brand ›</span></div>`
@@ -71442,7 +71440,7 @@ body.cht-has #cc-ver{display:none!important}
   }
 
   /* V122.51 — payments on time, from the Client Centre bills (SQL 228) */
-  RAP.pay={};
+  RAP.pay={}; RAP.bills={};   /* V123.2 — the bills behind Payments and billing, per brand */
   const PAYANC={1:"Very late · over 30 days, or a bill unpaid 60+ days",2:"Late · 16–30 days on average",3:"Mostly on time · 8–15 days late",4:"On time, nearly · up to 7 days late",5:"Every bill paid within the terms"};
   window.rapPayLoad=async function(m){
     if(RAP.pay[m]) return RAP.pay[m];
@@ -71450,7 +71448,8 @@ body.cht-has #cc-ver{display:none!important}
     return RAP.pay[m];
   };
   function payOf(b,m){ const x=(RAP.pay[m]||{})[b]; return x&&+x.score>=1?x:null; }
-  function payLine(x){ return x?`${x.on_time} of ${x.bills} bill${x.bills===1?"":"s"} paid within the terms${x.avg_late>0?" · "+x.avg_late+" day"+(x.avg_late===1?"":"s")+" late on average":""}`:"No bills in the last 6 months — not counted"; }
+  function payLine(x){ if(!x) return "No bills or contracts to go by — not counted";   /* V123.2 — the three lines of Payments and billing */
+    const f=v=>v==null?"—":v; return `On-time collection ${f(x.col_score)} · Contract status ${f(x.con_score)} · On-time invoicing ${f(x.inv_score)}`; }
   /* the score bar (option A): big number, a thick bar with the four level marks, the level word */
   function scoreBar(t){
     if(t==null) return `<span class="rp-sbar none"><span class="n">—</span><span class="bar"></span><span class="lv">Not scored</span></span>`;
@@ -71481,7 +71480,9 @@ body.cht-has #cc-ver{display:none!important}
     if(!RAP.ok){ return h+`<div class="bh-card"><span class="none">${RAP.err?"The database change for client rapport has not been run yet.":"Loading…"}</span></div>`; }
     const r=latest(b), may=rapMay(b), pm=mPrev(1);
     const btn=may?(rowFor(b,pm)?`<button class="rp-btn l" onclick="rapOpen('${A(b)}','${pm}')">Edit ${mName(pm)}</button>`:`<button class="rp-btn" onclick="rapOpen('${A(b)}','${pm}')">Score ${mName(pm)}</button>`):"";
-    if(!r) return h+`<div class="bh-card"><div class="rp-hd"><span class="none">Not scored yet.</span>${btn}</div></div>`;
+    const HL=window.BH_HL||{}, nowRows=(HL.pay?`<div class="rp-pr"><span>Overdue now</span><span>${HL.pay.outerHTML}</span></div>`:"")+(HL.age?`<div class="rp-pr"><span>Ageing</span><span>${HL.age.outerHTML}</span></div>`:"");   /* V123.2 */
+    if(!r) return h+`<div class="bh-card"><div class="rp-hd"><span class="none">Not scored yet.</span>${btn}</div></div>`
+      +(nowRows?`<div class="bh-card rp2-gc" style="margin-top:10px;max-width:420px"><div class="rp2-gh"><span class="k">Payments and billing</span></div>${nowRows}</div>`:"");
     /* V122.69 Cappadocia — Chirag, 20 Dec 2026, mockup "01 - Client rapport layout", option B:
        the score on top, one card per group (Speed, Creativity, Insight, Impact, Relationship, Payments),
        and Team share by role, so people with the same role and the same result read as one row. */
@@ -71491,24 +71492,33 @@ body.cht-has #cc-ver{display:none!important}
     /* V123.1 — option B of mockup 02 (Chirag, 21 Dec): click a card's title and the card turns over to show what its score is built from. Facts only. */
     const flip=`onclick="this.closest('.bh-card').classList.toggle('rp2-on')" title="How this is scored"`;
     const card=(t,v,body,back)=>`<div class="bh-card rp2-gc"><div class="rp2-gh" ${flip}><span class="k">${t}</span>${big(v)}</div><div class="rp2-fr">${body}</div><div class="rp2-bk">${back||""}</div></div>`;
+    /* V123.2 — Chirag, 21 Dec (mockups "06 - Payments and billing card", "01 - Client rapport card backs"): the back of each card
+       is the actual data, one row per line; how a line is rated sits behind a small i that opens right under that line. */
+    const f1=v=>v==null?"—":String(Math.round(+v*10)/10);
+    const ib=`<button type="button" class="rp3-i" onclick="event.stopPropagation();this.closest('.rp3-it').classList.toggle('open')">i</button>`;
+    const ladder=(steps,cur)=>`<div class="rp3-lad" style="grid-template-columns:repeat(${steps.length},1fr)">${steps.map(([k,t])=>`<div class="${String(k)===String(cur)?"on":""}"><b>${E(String(k))}</b>${E(t)}</div>`).join("")}</div>`;
+    const it=(name,sub,mean,v,steps,cur,extra)=>`<div class="rp3-it"><div class="rp3-ir"><span class="rp3-nm">${E(name)}${steps?ib:""}${sub?`<em>${E(sub)}</em>`:""}</span>${mean?`<span class="rp3-mn">${E(mean)}</span>`:""}${v===undefined?"":`<b class="rp3-v ${v==null?"":tone(+v)}">${f1(v)}</b>`}</div>${steps?ladder(steps,cur):""}${extra||""}</div>`;
+    const kv=rows=>rows.length?`<table class="rp3-kv">${rows.map(([a,b2,c])=>`<tr><td>${a}</td>${c!==undefined?`<td class="m">${b2}</td><td class="v${c&&c.r?" r":""}">${c?c.t:""}</td>`:`<td class="v">${b2}</td>`}</tr>`).join("")}</table>`:"";
     const bl=(n,v,txt)=>`<div class="rp2-bl"><span class="n">${E(n)}</span><b>${v==null||!(+v>=1)?"—":(Math.round(+v*10)/10)}</b><span class="t">${E(txt||"Not scored")}</span></div>`;
     const relOn=Object.keys(r.people||{}).some(id=>+(r.people||{})[id]>=1), payOn=!!(r.pay&&+r.pay.score>=1);
     const W=50+(relOn?25:0)+(payOn?25:0), part=w=>Math.round(w*100/W);
     const pts=(w,a)=>a==null?null:Math.round(part(w)*a/5);
     const lt=L?(L[0]>=4?"g":L[0]>=2?"a":"r"):"";
     const paAvg=avgOf(PAR.map(([n])=>+P[n]||null)), raAvg=r.rel_avg!=null?+r.rel_avg:null, pyAvg=payOn?+r.pay.score:null;
-    const hdBack=`<div class="rp2-bk"><div class="rp2-bh">The 100 points</div>`
-      +`<div class="rp2-bl"><span class="n">Ten parameters</span><b>${pts(50,paAvg)==null?"—":pts(50,paAvg)}</b><span class="t">of ${part(50)}</span></div>`
-      +`<div class="rp2-bl"><span class="n">Relationship</span><b>${relOn?pts(25,raAvg):"—"}</b><span class="t">${relOn?"of "+part(25):"Not counted"}</span></div>`
-      +`<div class="rp2-bl"><span class="n">Payments on time</span><b>${payOn?pts(25,pyAvg):"—"}</b><span class="t">${payOn?"of "+part(25):"Not counted"}</span></div>`
-      +`<div class="rp2-bh" style="margin-top:10px">Levels</div><div class="rp2-lvls">${[["Generic Vendor","under 40",1],["Dependable Expert","40",2],["Trusted Collaborator","60",3],["Strategic Growth Partner","80",4]].map(([n,f,i])=>`<span class="${L&&L[0]===i?"on":""}">${n} <em>${f}</em></span>`).join("")}</div></div>`;
+    const LV=[["under 40","Generic Vendor",1],["40","Dependable Expert",2],["60","Trusted Collaborator",3],["80","Strategic Growth Partner",4]];
+    const hdBack=`<div class="rp2-bk">`+it("Level","",L?L[1]:"",undefined,LV.map(([k,t])=>[k,t]),L?LV[L[0]-1][0]:"")
+      +kv([["Ten parameters",`${pts(50,paAvg)==null?"—":pts(50,paAvg)} of ${part(50)}`],
+           ["Relationship",relOn?`${pts(25,raAvg)} of ${part(25)}`:"Not counted"],
+           ["Payments and billing",payOn?`${pts(25,pyAvg)} of ${part(25)}`:"Not counted"],
+           ["Scored by",`<span class="rp3-n">${E((r.scored_by?acName(r.scored_by):"—")+(r.updated_at?" · "+new Date(r.updated_at).toLocaleDateString("en-GB",{day:"numeric",month:"short"}):""))}</span>`]])+`</div>`;
     const hd=`<div class="bh-card rp2-hd"><div class="rp2-row"><span class="rp2-tg" ${flip}><span class="rp2-big">${r.total==null?"—":r.total}</span><span class="rp2-of">/100</span></span>`
       +`<div class="rp2-hm"><b class="rp2-lv ${lt}">${L?E(L[1]):""}</b><span class="rp2-sb ${lt}"><i style="width:${Math.max(0,Math.min(100,+r.total||0))}%"></i><s style="left:40%"></s><s style="left:60%"></s><s style="left:80%"></s></span><span class="rp2-mo">${E(mFull(r.month))}</span></div>`
       +`<span class="rp2-sp"></span>${btn}</div>${hdBack}</div>`;
     const grp=["spd","cre","ins","imp"].map(g=>{ const xs=PAR.filter(x=>x[1]===g);
       const rows=xs.map(([n,,t])=>{ const v=+P[n]||null, nt=(r.notes||{})[n];
         return `<div class="rp-pr"><span>${E(t)}</span><span>${bar(v)}</span></div>${nt?`<div class="rp-nt">“${E(nt)}”</div>`:""}`; }).join("");
-      const back=`<div class="rp2-bh">Average of ${xs.length} lines, each 1 to 5</div>`+xs.map(([n,,t])=>{ const v=+P[n]||null; return bl(t,v,v?ANC[n][v]:""); }).join("");
+      const back=xs.map(([n,,t])=>{ const v=+P[n]||null, nt=(r.notes||{})[n];
+        return it(t,"",v?ANC[n][v]:"Not scored",v,[1,2,3,4,5].map(k=>[k,ANC[n][k]]),v,nt?`<div class="rp3-nt">“${E(nt)}”</div>`:""); }).join("");
       return card(E(GSH[g]),avgOf(xs.map(([n])=>+P[n]||null)),rows,back); }).join("");
     /* the Client team (client people only — no CC names here) */
     let ct=RAP.ct[b];
@@ -71520,13 +71530,38 @@ body.cht-has #cc-ver{display:none!important}
     else{ const known=Array.isArray(ct)?ct:[]; rel=ids.map(id=>{ const c=known.find(x=>x.id===id);
         const pc=r.shares&&r.shares[id]!=null&&ids.length>1?+r.shares[id]+"%":"";
         return `<div class="rp-pr"><span>${c?E(c.name):`<span class="none">Client team member</span>`}${c&&c.title||pc?`<em class="rp2-sm">${E([c&&c.title,pc].filter(Boolean).join(" · "))}</em>`:""}</span><span>${bar(ppl[id])}</span></div>`; }).join(""); }
-    let relB=`<div class="rp2-bh">Each person 1 to 5, weighted by their share</div>`;
-    if(ids.length&&Array.isArray(ct)) relB+=ids.map(id=>{ const c=ct.find(x=>x.id===id), v=+ppl[id]||null; return bl((c?c.name:"Client team member")+(r.shares&&r.shares[id]!=null&&ids.length>1?" · "+r.shares[id]+"%":""),v,v?RANC[v]:""); }).join("");
+    let relB="";
+    if(ids.length&&Array.isArray(ct)) relB=ids.map(id=>{ const c=ct.find(x=>x.id===id), v=+ppl[id]||null;
+      const sub=[c&&c.title,r.shares&&r.shares[id]!=null&&ids.length>1?r.shares[id]+"%":""].filter(Boolean).join(" · ");
+      return it(c?c.name:"Client team member",sub,v?RANC[v]:"Not scored",v,[1,2,3,4,5].map(k=>[k,RANC[k]]),v); }).join("");
     const relC=card("Relationship",r.rel_avg!=null?+r.rel_avg:null,rel,relB);
-    const ps=payOn?+r.pay.score:0, open60=payOn&&ps===1&&+r.pay.avg_late<=30;
-    const payB=`<div class="rp2-bh">Bills raised in the last 6 months</div>`+[["All paid within the terms",5],["Up to 7 days late on average",4],["Up to 15 days late on average",3],["Up to 30 days late on average",2],["More than 30 days late on average",1],["Any bill unpaid for over 60 days",1,1]]
-      .map(([t,v,o])=>`<div class="rp2-bl${payOn&&ps===v&&(v!==1||(o?open60:!open60))?" on":""}"><span class="n">${t}</span><b>${v}</b><span class="t"></span></div>`).join("");
-    const payC=card("Payments on time",r.pay?+r.pay.score:null,`<div class="rp-pr"><span>${r.pay?`${r.pay.on_time} of ${r.pay.bills} bill${r.pay.bills===1?"":"s"} on time${r.pay.avg_late>0?`<em class="rp2-sm">${r.pay.avg_late} day${r.pay.avg_late===1?"":"s"} late on average</em>`:""}`:`<span class="none">No bills in the last 6 months — not counted</span>`}</span><span>${r.pay?bar(r.pay.score):""}</span></div>`,payB);
+    /* V123.2 — Payments and billing (SQL 238): three scored lines — On-time collection, Contract status, On-time invoicing —
+       then Overdue now and Ageing, shown, not scored. The back: the bills themselves (rapport_bills, Health viewers only). */
+    const lp=RAP.pay[r.month]||null; if(!(r.month in RAP.pay)&&window.rapPayLoad){ rapPayLoad(r.month).then(()=>{ try{ if(view==="accounts"&&AC.tab==="bh"&&window.BH22&&BH22.open===b) acList(); }catch(e){} }); }
+    const X=Object.assign({},(lp&&lp[b])||{},r.pay||{});
+    if(nowRows&&!(b in RAP.bills)){ RAP.bills[b]=null; sb.rpc("rapport_bills",{p_brand:b}).then(q=>{ RAP.bills[b]=q.error?[]:(q.data||[]); try{ if(view==="accounts"&&AC.tab==="bh"&&window.BH22&&BH22.open===b) acList(); }catch(e){} },()=>{ RAP.bills[b]=[]; }); }
+    const BL=RAP.bills[b]||[], dd=d=>d?new Date(d+"T00:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short"}):"—";
+    const nm=x=>{ let t=String(x.label||""), pre="", mo="";   /* "L2627077 · Branding & Design · Retainer · Jun 2026" — no amounts, no repeats */
+      const k=t.indexOf(" · "); if(k>0){ pre=t.slice(0,k); t=t.slice(k+3); }
+      const dm=t.match(/\((\d{2})-(\d{2})-(\d{4}) to /); if(dm) mo=new Date(+dm[3],+dm[2]-1,1).toLocaleDateString("en-GB",{month:"short",year:"numeric"});
+      t=t.replace(/\s*\([^)]*\)/g,"").replace(/^CC360\s+/i,"").trim(); if(pre&&t.toLowerCase().startsWith(pre.toLowerCase())) t=t.slice(pre.length).trim();
+      return [x.ref_no,pre,t,mo].filter(Boolean).join(" · "); };
+    const dy=n=>n+" day"+(+n===1?"":"s");
+    const cs=X.col_score!=null?+X.col_score:(X.bills?+X.score:null), ks=X.con_score!=null?+X.con_score:null, is=X.inv_score!=null?+X.inv_score:null;
+    const LC=[[5,"All paid on time"],[4,"Up to 7 days late"],[3,"Up to 15 days late"],[2,"Up to 30 days late"],[1,"Over 30 days, or any bill unpaid 60+ days"]];
+    const LK=[[5,"All signed"],[3,"Some signed"],[1,"None signed"]];
+    const LI=[[5,"All on the date"],[4,"Up to 3 days late"],[3,"Up to 7 days late"],[2,"Up to 15 days late"],[1,"Later, or a bill not raised"]];
+    const cons=BL.filter(x=>x.kind==="contract"), ovd=BL.filter(x=>x.kind==="overdue").sort((a,c)=>c.days-a.days), paid=BL.filter(x=>x.kind==="paid");
+    const red=t=>({t,r:1});
+    const payB=(X.bills?it("On-time collection","","",cs,LC,cs,kv([["Bills paid on time",`${X.on_time} of ${X.bills}`],["Late payment, average",dy(+X.avg_late||0)],["Oldest unpaid, past the terms",+X.worst_open>0?`<span class="${+X.worst_open>60?"rp3-r":""}">${dy(+X.worst_open)}</span>`:"None"]])):it("On-time collection","","No bills in the last 6 months",null))
+      +(X.con_active?it("Contract status","","",ks,LK,ks,cons.length?kv(cons.map(c=>[E(c.label),c.d1?"Signed "+dd(c.d1):`<span class="rp3-r">Not signed</span>`])):kv([["Active contracts signed",`${X.con_signed} of ${X.con_active}`]])):it("Contract status","","No active contract",null))
+      +(X.inv_bills?it("On-time invoicing","","",is,LI,is,kv([["Raised on the planned date",`${X.inv_on_date} of ${X.inv_bills}`],["Late, average",+X.inv_late>0&&+X.inv_late<1?"Under 1 day":dy(Math.round(+X.inv_late||0))]].concat(+X.inv_unraised?[["Not raised yet",`<span class="rp3-r">${X.inv_unraised}</span>`]]:[]))):it("On-time invoicing","","No bills planned in the last 6 months",null))
+      +(nowRows?it("Overdue now","","",undefined,null,null,RAP.bills[b]==null?`<span class="none">Loading…</span>`:ovd.length?kv(ovd.map(x=>[E(nm(x)),dd(x.d1),red(dy(x.days)+" overdue")])):kv([["No bill overdue",""]]))
+        +it("Ageing","","",undefined,null,null,RAP.bills[b]==null?"":paid.length?kv(paid.map(x=>[E(nm(x)),dd(x.d1),{t:"Paid in "+dy(x.days),r:x.days>30}])):kv([["No bill paid yet",""]])):"");
+    const pr=(l,v)=>`<div class="rp-pr"><span>${l}</span><span>${v}</span></div>`;
+    const payF=pr("On-time collection",cs==null?`<span class="acx-na">·</span>`:bar(cs))+pr("Contract status",ks==null?`<span class="acx-na">·</span>`:bar(ks))+pr("On-time invoicing",is==null?`<span class="acx-na">·</span>`:bar(is))
+      +(nowRows?`<div class="rp2-dv"></div>`+nowRows:"");
+    const payC=card("Payments and billing",r.pay?+r.pay.score:null,payF,payB);
     /* each team member's share: the ten scores weighted by how much each parameter lands on their role */
     if(!RAP.cnt[b]){ RAP.cnt[b]={}; cntLoad(b).then(()=>{ try{ if(view==="accounts"&&AC.tab==="bh"&&window.BH22&&BH22.open===b) acList(); }catch(e){} }); }
     const team=acTeamOf(b).filter(t=>ROLE[t.team_role]).map(t=>({user_id:t.user_id,team_role:t.team_role}));
@@ -71534,7 +71569,7 @@ body.cht-has #cc-ver{display:none!important}
     const per=team.map(t=>{ let sw=0, s=0, weak=null;
       PAR.forEach(([n,,nm])=>{ const v=+P[n], w=wFor(b,n,t.user_id); if(!(v>=1)||!w) return; sw+=w; s+=w*v;
         if(w>=2&&v<=3&&(!weak||v<weak[1])) weak=[nm,v]; });
-      if(r.pay&&t.team_role==="account_manager"){ const v=+r.pay.score; sw+=3; s+=3*v; if(v<=3&&(!weak||v<weak[1])) weak=["Payments on time",v]; }   /* V122.51 */
+      if(r.pay&&t.team_role==="account_manager"){ const v=+r.pay.score; sw+=3; s+=3*v; if(v<=3&&(!weak||v<weak[1])) weak=["Payments and billing",Math.round(v*10)/10]; }   /* V122.51 */
       return {nm:acName(t.user_id), role:ROLE[t.team_role]||"Added to some lines", v:sw?s/sw:null, weak}; });
     /* one row per role and result: same role, same score, same weakest point */
     const rows=[];
@@ -71717,8 +71752,8 @@ body.cht-has #cc-ver{display:none!important}
     const ams=acAMsOf(b).map(t=>acName(t.user_id));
     const loading=!RAP.pay[RS.month];
     return `<div class="rs-g">PAYMENTS <span class="w">· ${px?w+" OF 100":"NOT COUNTED"}</span></div>`
-      +`<div class="rs-r rs-pay"><span class="rs-n">₹</span><div style="min-width:0"><div class="rs-pn">Payments on time <span class="rs-auto">AUTO</span></div><div class="rs-pq">Bills in the 6 months to ${E(mFull(RS.month))}, against the payment terms</div></div>`
-      +`<div class="rs-sc">${[1,2,3,4,5].map(i=>`<button type="button" disabled class="${px&&+px.score===i?"on":""}">${i}<span class="rs-tip"><b>${i} · ${E(String(PAYANC[i]).split(" · ")[0])}</b><i>${E(String(PAYANC[i]).split(" · ").slice(1).join(" · "))}</i></span></button>`).join("")}</div>`
+      +`<div class="rs-r rs-pay"><span class="rs-n">₹</span><div style="min-width:0"><div class="rs-pn">Payments and billing <span class="rs-auto">AUTO</span></div><div class="rs-pq">Bills in the 6 months to ${E(mFull(RS.month))}, against the payment terms</div></div>`
+      +`<div class="rs-sc">${[1,2,3,4,5].map(i=>`<button type="button" disabled class="${px&&Math.round(+px.score)===i?"on":""}">${i}<span class="rs-tip"><b>${i} · ${E(String(PAYANC[i]).split(" · ")[0])}</b><i>${E(String(PAYANC[i]).split(" · ").slice(1).join(" · "))}</i></span></button>`).join("")}</div>`
       +`<div class="rs-mean${px?"":" none"}">${loading?"Loading…":px?`<span class="big">${px.score}</span><span class="w2">${E(payLine(px))}</span>`:E(payLine(null))}</div>`
       +`<span></span>${ams.length?`<span class="rs-cw"><span class="rs-cnt">${ams.length} ${ams.length===1?"person":"people"}<span class="rs-tip"><b>Counts for</b><i>${E(ams.join(" · "))}</i></span></span></span>`:"<span></span>"}<span></span></div>`;
   }
@@ -71729,7 +71764,7 @@ body.cht-has #cc-ver{display:none!important}
     const params={}; PAR.forEach(([n])=>{ params[n]=+RS.params[n]; });
     const notes={}; Object.keys(RS.notes).forEach(k=>{ const t=String(RS.notes[k]||"").trim(); if(t) notes[k]=t; });
     const sh=effShares(), ra=relOf(people,sh);
-    const px=payOf(b,RS.month), pay=px?{score:+px.score,bills:+px.bills,on_time:+px.on_time,avg_late:+px.avg_late}:null;
+    const px=payOf(b,RS.month), pay=px?(()=>{ const o2=Object.assign({},px); delete o2.brand_id; o2.score=+px.score; return o2; })():null;
     const row={brand_id:b,month:RS.month,params,notes,people,pay,shares:Object.keys(sh).length?sh:null,rel_avg:ra==null?null:Math.round(ra*100)/100,total:totalOf(params,people,pay&&pay.score,sh),
       scored_by:ME.id,updated_at:new Date().toISOString()};
     RS.saving=true; rapPaint();
@@ -73514,6 +73549,23 @@ try{ bhqSync(); }catch(e){}
 #ac-list .rp2-lvls span{border-radius:999px;padding:4px 10px;background:#F4F2EE;font-size:12px;font-weight:600;color:#55524C}
 #ac-list .rp2-lvls span em{font-style:normal;color:#8A867E;margin-left:3px}
 #ac-list .rp2-lvls span.on{background:#0D0D0D;color:#fff}#ac-list .rp2-lvls span.on em{color:#cfcfcf}
+#ac-list .rp2-fr .rp-pr .hx-pl,#ac-list .rp2-fr .rp-pr .hx-age{justify-self:start}
+#ac-list .rp2-dv{border-top:1px dashed #E2DED6;margin:6px 0 2px}
+#ac-list .rp3-it{border-bottom:1px solid #F4F2EE}#ac-list .rp3-it:last-child{border-bottom:0}
+#ac-list .rp3-ir{display:grid;grid-template-columns:1fr auto;column-gap:10px;padding:8px 0;align-items:start}
+#ac-list .rp3-nm{font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:#0D0D0D}
+#ac-list .rp3-nm em{font-style:normal;font-weight:500;color:#8A867E;font-size:12px;width:100%;order:3}
+#ac-list .rp3-mn{grid-column:1;font-size:12.5px;color:#5F5B54;margin-top:2px}
+#ac-list .rp3-v{grid-column:2;grid-row:1/span 2;align-self:center;text-align:right;font-size:14px;font-weight:800}
+#ac-list .rp3-v.r,#ac-list .rp3-r{color:#C62828}#ac-list .rp3-v.a{color:#B07300}#ac-list .rp3-v.g{color:#1E6B2E}
+#ac-list .rp3-i{width:14px;height:14px;border-radius:50%;border:1.5px solid #B3AEA5;background:#fff;color:#8A867E;font:italic 700 9px/11px Georgia,serif;cursor:pointer;padding:0;flex:none}
+#ac-list .rp3-it.open .rp3-i{background:#0D0D0D;border-color:#0D0D0D;color:#fff}
+#ac-list .rp3-lad{display:none;gap:4px;margin:0 0 10px}#ac-list .rp3-it.open .rp3-lad{display:grid}
+#ac-list .rp3-lad div{border-radius:8px;background:#F4F2EE;padding:6px 6px 7px;font-size:10.5px;line-height:1.25;color:#8A867E}
+#ac-list .rp3-lad b{display:block;font-size:12px;color:#5F5B54;margin-bottom:2px}#ac-list .rp3-lad .on{background:#0D0D0D;color:#E8E5DF}#ac-list .rp3-lad .on b{color:#fff}
+#ac-list .rp3-kv{width:100%;border-collapse:collapse;font-size:12.5px;margin:-2px 0 8px}#ac-list .rp3-kv td{padding:4px 0;border-top:1px solid #F4F2EE;color:#3A3732;vertical-align:top}
+#ac-list .rp3-kv td.m{color:#8A867E;white-space:nowrap;padding:4px 10px}#ac-list .rp3-kv td.v{text-align:right;font-weight:700;white-space:nowrap;padding-left:10px}#ac-list .rp3-kv td.v.r{color:#C62828}
+#ac-list .rp3-n{font-weight:500;color:#8A867E}#ac-list .rp3-nt{font-size:12px;color:#5F5B54;font-style:italic;margin:-4px 0 8px}#ac-list .rp2-nb{font-size:11.5px;color:#8A867E;margin-top:8px}#ac-list .rp2-bl .t{color:#5F5B54;font-variant-numeric:tabular-nums}
 </style>
 </body>
 </html>
