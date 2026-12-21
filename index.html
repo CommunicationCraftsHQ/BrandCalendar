@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V123.2 Marrakech"/>
+<meta name="cc-tool-version" content="V123.3 Marrakech"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -15073,7 +15073,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V123.2 Marrakech";
+const TOOL_VERSION="V123.3 Marrakech";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -71098,10 +71098,13 @@ body.cht-has #cc-ver{display:none!important}
     /* V123.2 — Chirag, 21 Dec: the Health and Calendar use blocks are gone from the opened row; overdue and ageing
        now sit in Client rapport › Payments on time (rapDetail reads them from BH_HL). */
     window.BH_HL=adm()?(H.out[b]||{}):{};
-    let rp=""; try{ if(typeof rapDetail==="function") rp=rapDetail(b); }catch(e){}   /* V122.47 — Client rapport: first in the Rapport view, last elsewhere */
+    /* V123.3 — row sections per view (Chirag, 21 Dec, like People & Access): Services and Client rapport, each can be hidden and reordered */
+    const SH=BH.secs||{order:["svc","rap"],hide:[]}, shown=SH.order.filter(k=>SH.hide.indexOf(k)<0);
+    let rp=""; if(shown.indexOf("rap")>-1){ try{ if(typeof rapDetail==="function") rp=rapDetail(b); }catch(e){} }
     const sv=`<div class="bh-cards">${cards}${rest}</div>`;
     return `<div class="bh-det" onclick="event.stopPropagation()"><div class="bh-dh"><b>${E(brands[b].name)}</b><span class="who">${E(who)}</span><span class="go" onclick="acJump('${A(b)}')">Open brand ›</span></div>`
-      +(BH.view==="rapport"?rp+`<div class="bh-sub">Services</div>`+sv+hl:sv+hl+rp)+`</div>`;
+      +shown.map(k=>`<div class="bh-sec" data-sec="${k}"><button type="button" class="bh-sec-x" onclick="event.stopPropagation();bhSecFlip('${k}')">Hide</button>${k==="svc"?`<div class="bh-sub">Services</div>`+sv+hl:rp}</div>`).join("")
+      +(SH.hide.length?`<div class="bh-sec-hid">Hidden in this view: ${SH.hide.map(k=>`<span onclick="event.stopPropagation();bhSecFlip('${k}')">+ ${k==="svc"?"Services":"Client rapport"}</span>`).join("")}</div>`:"")+`</div>`;
   }
   window.bhToggle=function(e,b){
     const t=e&&e.target; if(t&&t.closest&&t.closest("select,input,button,a,.may,.ac-hp,.hx-tm,.hx-may,.rvx-ams,.rvx-tm,[data-col]")) return;
@@ -71137,6 +71140,49 @@ body.cht-has #cc-ver{display:none!important}
   try{ const ce=svColsEq; svColsEq=function(a,b){ const m=AC.tab==="bh"?rpMiss(a):[]; if(m.length&&b){ const f=x=>(x||[]).filter(k=>m.indexOf(k)<0); b=Object.assign({},b,{hide:f(b.hide),order:f(b.order)}); } return ce.call(this,a,b); }; }catch(e){}
   /* picking one of a person's own views leaves the built-in ones */
   try{ const pu=SVA.accounts.put; SVA.accounts.put=function(s){ if(AC.tab==="bh") BH.view=null; return pu.apply(this,arguments); }; }catch(e){}
+  /* ── V123.3 — row sections per view: the opened brand shows Services and Client rapport as sections,
+     chosen per view from the Columns list ("Row sections" tab) or with Hide on the section itself ── */
+  const SEC_L={svc:"Services",rap:"Client rapport"}, SEC_D=["svc","rap"];
+  const secNorm=x=>{ x=x||{}; const o=(x.order||[]).filter(k=>SEC_D.indexOf(k)>-1); SEC_D.forEach(k=>{ if(o.indexOf(k)<0) o.push(k); });
+    return {order:o,hide:(x.hide||[]).filter(k=>SEC_D.indexOf(k)>-1).sort()}; };
+  const SEC_PRE={health:{order:["rap","svc"],hide:["svc"]},services:{order:["svc","rap"],hide:["rap"]},rapport:{order:["rap","svc"],hide:[]}};
+  BH.secs=secNorm((()=>{ try{ return JSON.parse(localStorage.getItem("cc-bh-secs")||"null"); }catch(e){ return null; } })());
+  BH.ptab="cols";
+  const secSave=()=>{ try{ localStorage.setItem("cc-bh-secs",JSON.stringify(BH.secs)); }catch(e){} };
+  const secDef=x=>{ const n=secNorm(x); return !n.hide.length&&n.order.join()===SEC_D.join(); };
+  window.bhSecSet=function(x){ BH.secs=secNorm(x); secSave(); try{ acList(); }catch(e){} try{ if(document.getElementById("ac-cols-panel")) svFill("accounts"); }catch(e){} try{ svSide("accounts"); }catch(e){} };
+  window.bhSecFlip=function(k){ const h=BH.secs.hide.slice(), i=h.indexOf(k); if(i>-1) h.splice(i,1); else h.push(k); bhSecSet({order:BH.secs.order,hide:h}); };
+  window.bhPTab=function(t){ BH.ptab=t; svFill("accounts"); };
+  window.bhSecDS=function(e,k){ BH.sdrag=k; try{ e.dataTransfer.effectAllowed="move"; e.dataTransfer.setData("text/plain",k); }catch(x){} };
+  window.bhSecDP=function(e,k){ e.preventDefault(); e.stopPropagation(); const d=BH.sdrag; BH.sdrag=null; if(!d||d===k) return;
+    const o=BH.secs.order.slice(); o.splice(o.indexOf(d),1); o.splice(o.indexOf(k),0,d); bhSecSet({order:o,hide:BH.secs.hide}); };
+  /* the built-in views carry their own row sections */
+  try{ const pk0=window.bhPick; window.bhPick=function(){ const r=pk0.apply(this,arguments); try{ BH.secs=secNorm(SEC_PRE[BH.view]); secSave(); acList(); }catch(e){} return r; }; }catch(e){}
+  /* a person's own saved view keeps them too (only when they differ from all shown) */
+  try{ const nw=SVA.accounts.now, pt=SVA.accounts.put;
+    SVA.accounts.now=function(){ const r=nw.apply(this,arguments); if(AC.tab==="bh"&&!secDef(BH.secs)) r.secs=secNorm(BH.secs); return r; };
+    SVA.accounts.put=function(x){ const r=pt.apply(this,arguments); if(AC.tab==="bh"){ BH.secs=secNorm(x&&x.secs); secSave(); } return r; }; }catch(e){}
+  try{ const sm0=svMatch; svMatch=function(spec,now){ if(!sm0.apply(this,arguments)) return false;
+    try{ if(view==="accounts"&&AC.tab==="bh"&&JSON.stringify(secNorm(spec&&spec.secs))!==JSON.stringify(secNorm(now&&now.secs))) return false; }catch(e){} return true; }; }catch(e){}
+  /* the Columns list: two tabs, Columns and Row sections */
+  try{ const sf=svFill; svFill=function(page){ const r=sf.apply(this,arguments);
+    try{ if(page==="accounts"&&view==="accounts"&&AC.tab==="bh"){ const el=document.getElementById("ac-cols-panel"); if(el){
+      const nc=1+acColsNow().filter(c=>!AC_HIDE.has(c[0])).length, nr=SEC_D.length-BH.secs.hide.length;
+      const tabs=`<div class="bh-ptabs"><span class="${BH.ptab==="cols"?"on":""}" onclick="event.stopPropagation();bhPTab('cols')">Columns <b>${nc}</b></span><span class="${BH.ptab==="rows"?"on":""}" onclick="event.stopPropagation();bhPTab('rows')">Row sections <b>${nr}</b></span></div>`;
+      if(BH.ptab==="rows") el.innerHTML=tabs+`<div class="brk-ioh sv-h"><span>Row sections</span><span class="sv-rs" onclick="event.stopPropagation();bhSecSet(null)">Reset</span></div>`
+        +BH.secs.order.map(k=>{ const on=BH.secs.hide.indexOf(k)<0; return `<div class="brow" draggable="true" onclick="event.stopPropagation();bhSecFlip('${k}')" ondragstart="bhSecDS(event,'${k}')" ondragover="event.preventDefault()" ondrop="bhSecDP(event,'${k}')"><span class="sv-grip" title="Drag to change the order"><i class="ti ti-grip-vertical"></i></span><span class="brk-bx${on?" on":""}">${on?"✓":""}</span><span class="bnm">${SEC_L[k]}</span></div>`; }).join("");
+      else el.insertAdjacentHTML("afterbegin",tabs); } } }catch(e){}
+    return r; }; }catch(e){}
+  try{ document.head.insertAdjacentHTML("beforeend",`<style id="v12303-css">
+.bh-ptabs{display:flex;gap:4px;padding:6px;border-bottom:1px solid #EFECE6}
+.bh-ptabs span{flex:1;text-align:center;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:700;color:#8A867E;cursor:pointer;white-space:nowrap}
+.bh-ptabs span b{font-weight:800;margin-left:3px}.bh-ptabs span.on{background:#0D0D0D;color:#fff}
+#ac-list .bh-sec{position:relative}
+#ac-list .bh-sec-x{position:absolute;top:2px;right:0;display:none;height:22px;padding:0 10px;border-radius:999px;border:1px solid #E2DED6;background:#fff;color:#5F5B54;font-size:11.5px;font-weight:700;cursor:pointer;z-index:2}
+#ac-list .bh-sec:hover>.bh-sec-x{display:inline-flex;align-items:center}#ac-list .bh-sec-x:hover{color:#0D0D0D;border-color:#B3AEA5}
+#ac-list .bh-sec-hid{margin-top:12px;font-size:12px;color:#8A867E}
+#ac-list .bh-sec-hid span{margin-left:8px;font-weight:700;color:#5F5B54;cursor:pointer}#ac-list .bh-sec-hid span:hover{color:#0D0D0D;text-decoration:underline}
+</style>`); }catch(e){}
   /* ── the header row: Search, Filter · tabs, Sort ── */
   function bhBar(){
     const bar=document.getElementById("ac-bar"); if(!bar||view!=="accounts") return;
