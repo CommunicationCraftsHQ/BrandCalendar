@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V123.8 Marrakech"/>
+<meta name="cc-tool-version" content="V123.9 Marrakech"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -6125,6 +6125,19 @@ select.pr-fv.cc-stsel{height:34px;padding:0 28px 0 10px;background-color:#fff;}
 <style>/* V118.178 — the Link button grows to hold its word */.nav:not(.nb-narrow) #pg-link{width:auto;padding:0 12px;gap:6px;}
 .nav.nb-measuring::after{content:"";display:block;flex:0 0 24px;}</style>
 <style>/* V118.179 */.pr-tot{font-weight:600;color:var(--muted,#555);}</style>
+<style id="v12309-css">
+.du18-r.mk{display:grid;grid-template-columns:200px minmax(90px,1fr) 128px 96px 70px 60px;gap:14px}
+.du18-r.mk>b{max-width:none}
+.du18-r.mk.hd{font-size:12px;font-weight:700;color:#55524C;border-top:0;border-bottom:1px solid #ECEAE5;padding:10px 14px}
+.du18-r.mk.hd .n{color:#55524C}
+.du18-r.mk .v{white-space:nowrap;color:#55524C;font-variant-numeric:tabular-nums}
+.du18-r.mk .v b{color:#0D0D0D;font-weight:700}
+.du18-r.mk .v u{text-decoration:none;color:#8A8580}.du18-r.mk .v s{text-decoration:none}
+.du18-r.mk .st{font-weight:700;white-space:nowrap}.du18-r.mk .bh{color:#C2412F}.du18-r.mk .ok{color:#1E6B2E}
+.du18-r.mk .n{margin-left:0;text-align:right}
+@media(max-width:768px){.du18-r.mk{grid-template-columns:1fr auto auto;gap:6px 12px}.du18-r.mk>b,.du18-r.mk .t{grid-column:1/-1}.du18-r.mk.hd{display:none}
+ .du18-r.mk .pn::after{content:" pending";font-weight:400;color:#8A8580}}
+</style>
 </head>
 <body class="mf-framed">
 
@@ -15073,7 +15086,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V123.8 Marrakech";
+const TOOL_VERSION="V123.9 Marrakech";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -70893,6 +70906,19 @@ body.cht-has #cc-ver{display:none!important}
   };
   const ch=(t,c)=>`<span class="du18-ch${c?" "+c:""}">${E(t)}</span>`;
   const byBrand=(xs,v)=>(xs||[]).map(x=>row(bn(x.brand_id),"",+x.n||1,{go:toB(x.brand_id,v)}));
+  /* V123.9 — Chirag, 22 Dec (mockup "05 - Daily updates card", approved): the Posts Live tab also shows each brand's
+     month — Live (x of planned), Status (behind / on track) and Pending — the same figures as the month tab. */
+  function liveRows(ps,P,M){
+    const mo={}; (P||[]).forEach(x=>{ mo[x.b]=x; });
+    if(!P) return ps.map(p=>row(bn(p.brand_id),(p.formats||[]).map(f=>ch(cap1(f))).join(""),+p.n||0,{go:toB(p.brand_id,"content")}));
+    const hd=`<div class="du18-r mk hd"><span>Brand</span><span>Type</span><span>Live in ${E(M||"the month")}</span><span>Status</span><span>Pending</span><span class="n">Went live</span></div>`;
+    return [hd].concat(ps.map(p=>{ const x=mo[p.brand_id], go=toB(p.brand_id,"content");
+      const n=x?+x.p:0, bh=x?(+x.due)-(+x.lv):0;
+      const mid=x&&n?`<span class="v lv"><b>${+x.l}</b> <u>of</u> <s>${n}</s></span><span class="st ${bh>0?"bh":"ok"}">${bh>0?bh+" behind":"On track"}</span><span class="v pn"><b>${Math.max(0,n-(+x.l))}</b></span>`
+        :`<span class="v"></span><span class="st"></span><span class="v"></span>`;
+      const inner=`<b>${bn(p.brand_id)}</b><span class="t">${(p.formats||[]).map(f=>ch(cap1(f))).join("")}</span>${mid}<span class="n">${+p.n||0}${go?" ›":""}</span>`;
+      return go?`<div class="du18-r go mk" onclick="${go}">${inner}</div>`:`<div class="du18-r mk">${inner}</div>`; }));
+  }
   function boxes(D,C){
     let P=C?CX.po:null;   /* V123.7 */
     if(S.am){ [D,C]=narrow(D,C); if(P) P=P.filter(x=>amsOf(x.b).indexOf(S.am)>-1); }
@@ -70907,7 +70933,7 @@ body.cht-has #cc-ver{display:none!important}
       B.push({k:"po",l:"Posts",n,w:"live",
         sub:cP?[[sc,"scheduled"],[bk,"sent back",bk>0]]:[],
         bars:cP?brandsBar(ps.length,cP.brands,X?"po":null,3)+monthBar(M,cP.before,cP.day,cP.planned,cP.planned?" · "+Math.round(pc(cP.before+cP.day,cP.planned))+"%":"",X?"po":null,4):"",
-        tabs:[["Live",n,ps.map(p=>row(bn(p.brand_id),(p.formats||[]).map(f=>ch(cap1(f))).join(""),+p.n||0,{go:toB(p.brand_id,"content")}))],
+        tabs:[["Live",n,liveRows(ps,P,M)],
               ...(cP?[["Scheduled",sc,byBrand(cP.scheduled,"content")],["Sent back",bk,byBrand(cP.back,"content")]]:[]),
               ...(cP&&X?[["Brands",ps.length+" of "+cP.brands,P?poBrandsP(P):poBrands(X.po||[]),1],[M,(cP.before+cP.day)+" of "+cP.planned,P?poMonthP(P,dl,M):poMonth(X.po||[],dl)]]:[])]}); }
     /* Deliveries */
