@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V123.4 Marrakech"/>
+<meta name="cc-tool-version" content="V123.5 Marrakech"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -15073,7 +15073,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V123.4 Marrakech";
+const TOOL_VERSION="V123.5 Marrakech";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -64483,7 +64483,18 @@ svxPage=function(){ return Object.keys(SVA).find(p=>SVA[p].view===view&&(!SVA[p]
       return late?pill("Late "+(-dd(t.delivery_date))+" d","r"):pill(W[t.status]||t.status,T[t.status]||"n"); }catch(e){ return ""; }
   }
   window.rvxMeMore=function(){ X.meN+=5; rvdPaint(); };
-  function meHtml(){
+  /* V123.5 — Chirag, 22 Dec, option A of "01 - Mentions seen in the Dashboard": the seen mentions of the last two days
+     sit folded at the bottom of the card; the fold shows only when there is one */
+  window.rvxSeenFlip=function(){ X.seenOpen=!X.seenOpen; rvdPaint(); };
+  window.X_seenMore=function(){ X.seenN=(X.seenN||10)+10; rvdPaint(); };
+  function seenFold(){
+    let xs=[]; try{ xs=notifSeenItems(); }catch(e){ xs=[]; } if(!xs.length) return "";
+    return `<div class="rvm-sf" onclick="rvxSeenFlip()"><i class="ti ti-chevron-${X.seenOpen?"down":"right"}"></i>Seen · kept two days · ${xs.length}</div>`
+      +(X.seenOpen?`<div class="rvm-sl">${xs.slice(0,X.seenN||10).map(it=>{ try{ return notifRowHtml(it,it.brandId,{seen:true}); }catch(e){ return ""; } }).join("")}</div>`
+        +(xs.length>(X.seenN||10)?`<div class="rvd-lm" onclick="X_seenMore()">Load more</div>`:""):"");
+  }
+  function meHtml(){ return meHtml0()+seenFold(); }
+  function meHtml0(){
     const gs=groups(), total=gs.reduce((a,g)=>a+g.n,0);
     if(!gs.length) return head("Mentions",0,true)+empty("Nobody is waiting on you.");
     const av=m=>{ try{ return `<span class="av" style="${avatarSkin(m.raw,false)}">${avatarInner(m.raw,A(String(m.who||"?").slice(0,2).toUpperCase()))}</span>`; }catch(e){ return `<span class="av" style="background:#F4F2EE">${E(String(m.who||"?").slice(0,1))}</span>`; } };
@@ -65169,6 +65180,33 @@ body.cvc .d-vers .more{display:none!important}
 
   /* ── the extra data: published posts and meetings this month ── */
   RVD.x={po:[],mt:[],key:""};
+  /* V123.5 — Chirag, 22 Dec: Meetings get the Deliveries period list, newest first, and a line where today is (as in the Production Planner) */
+  const MW=[["today","Today"],["yest","Yesterday"],["tw","This week"],["lw","Last week"],["tm","This month"],["lm","Last month"]];
+  const mtWin=()=>{ const s=((RVD.p&&RVD.p.sections)||[]).find(x=>x.k==="mt"); return s&&s.t&&MW.some(w=>w[0]===s.t)?s.t:"tm"; };
+  const mtLbl=()=>(MW.find(w=>w[0]===mtWin())||MW[4])[1];
+  window.rvxMtLabel=()=>mtLbl().toLowerCase();
+  window.rvxMtWin=()=>mtWin(); window.rvxMtLbl=()=>mtLbl();
+  window.rvxMtEnsure=()=>{ try{ if(RVD.x&&RVD.x.mtW!==mtWin()&&RVD.x.mtBusy!==mtWin()) mtLoad(); }catch(e){} };
+  const ymdL=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  function mtRange(w){ const t=new Date(); t.setHours(0,0,0,0); const add=(d,n)=>{ const x=new Date(d); x.setDate(x.getDate()+n); return x; }, mon=add(t,-((t.getDay()+6)%7));
+    if(w==="today") return [t,add(t,1)]; if(w==="yest") return [add(t,-1),t]; if(w==="tw") return [mon,add(mon,7)]; if(w==="lw") return [add(mon,-7),mon];
+    if(w==="lm") return [new Date(t.getFullYear(),t.getMonth()-1,1),new Date(t.getFullYear(),t.getMonth(),1)];
+    return [new Date(t.getFullYear(),t.getMonth(),1),new Date(t.getFullYear(),t.getMonth()+1,1)]; }
+  async function mtLoad(){
+    const w=mtWin(); RVD.x.mtBusy=w;
+    try{ const live=b=>!!brands[b], B=[...new Set((RVD.team||[]).concat(RVD.p.brands||[]))].filter(live), [a,b]=mtRange(w);
+      const r=B.length?await sb.from("brand_meetings").select("id,brand_id,held_on,topic").in("brand_id",B).gte("held_on",ymdL(a)).lt("held_on",ymdL(b)).is("deleted_at",null).order("held_on",{ascending:false}).limit(300):{data:[]};
+      if(RVD.x.mtBusy===w){ RVD.x.mt=(r.data||[]).filter(x=>live(x.brand_id)); RVD.x.mtW=w; } }catch(e){}
+    if(RVD.x.mtBusy===w) RVD.x.mtBusy=""; try{ if(view==="review") rvdPaint(); }catch(e){}
+  }
+  window.rvxMtPer=function(ev){ ev.stopPropagation(); const old=document.getElementById("dcf-pop"); if(old){ old.remove(); return; }
+    const m=document.createElement("div"); m.id="dcf-pop"; const cur=mtWin();
+    m.innerHTML=MW.map(([k,l])=>`<div class="dcf-it${cur===k?" sel":""}" onclick="rvxMtPick('${k}')">${l}${cur===k?'<span class="c"><i class="ti ti-check"></i></span>':""}</div>`).join("");
+    m.addEventListener("click",e=>e.stopPropagation()); document.body.appendChild(m);
+    const a=(ev.currentTarget||ev.target).getBoundingClientRect(); m.style.top=(a.bottom+6)+"px"; m.style.left=Math.max(8,Math.min(a.right-280,window.innerWidth-288))+"px"; m.style.right="auto"; };
+  window.rvxMtPick=function(k){ const m=document.getElementById("dcf-pop"); if(m) m.remove();
+    const s=((RVD.p&&RVD.p.sections)||[]).find(x=>x.k==="mt"); if(!s) return; if(k==="tm") delete s.t; else s.t=k;
+    try{ rvdPrefsSave(); }catch(e){} RVD.x.mt=[]; RVD.x.mtW=""; mtLoad(); try{ rvdPaint(); }catch(e){} };
   async function xLoad(){
     try{
       const live=b=>!!brands[b], B=[...new Set((RVD.team||[]).concat(RVD.p.brands||[]))].filter(live);
@@ -65177,10 +65215,10 @@ body.cvc .d-vers .more{display:none!important}
       if(!B.length){ RVD.x={po:[],mt:[],key:"0"}; return; }
       const [po,mt]=await Promise.all([
         on("po")?sb.from("social_posts").select("brand_id").in("brand_id",B).eq("year",y).eq("month",m).eq("status","posted").is("deleted_at",null).is("archived_at",null).limit(3000):none,
-        on("mt")?sb.from("brand_meetings").select("id,brand_id,held_on,topic").in("brand_id",B).gte("held_on",from).lt("held_on",to).is("deleted_at",null).order("held_on",{ascending:true}).limit(300):none]);
+        on("mt")?(()=>{ const [a,b]=mtRange(mtWin()); return sb.from("brand_meetings").select("id,brand_id,held_on,topic").in("brand_id",B).gte("held_on",ymdL(a)).lt("held_on",ymdL(b)).is("deleted_at",null).order("held_on",{ascending:false}).limit(300); })():none]);
       const n={}; (po.data||[]).forEach(r=>{ if(live(r.brand_id)) n[r.brand_id]=(n[r.brand_id]||0)+1; });
       RVD.x={po:Object.entries(n).map(([bid,c])=>({bid,n:c})).sort((a,b)=>b.n-a.n||String((brands[a.bid]||{}).name).localeCompare(String((brands[b.bid]||{}).name))),
-        mt:(mt.data||[]).filter(r=>live(r.brand_id)),key:String(Date.now())};
+        mt:(mt.data||[]).filter(r=>live(r.brand_id)),mtW:mtWin(),key:String(Date.now())};
     }catch(e){}
   }
   const l0=rvdLoad;
@@ -65199,11 +65237,16 @@ body.cvc .d-vers .more{display:none!important}
       :`<div class="rvd-e">Nothing published yet this month.</div>`);
   }
   function mtHtml(){
-    const xs=RVD.x.mt||[], cap=8, open=!!RVD.more.mt, C="56px minmax(90px,.9fr) minmax(0,1.4fr) 12px";
+    if(RVD.x.mtW&&RVD.x.mtW!==mtWin()&&RVD.x.mtBusy!==mtWin()) mtLoad();
+    const xs=(RVD.x.mt||[]).slice().sort((a,b)=>String(b.held_on).localeCompare(String(a.held_on))), cap=8, open=!!RVD.more.mt, C="56px minmax(90px,.9fr) minmax(0,1.4fr) 12px";
     const day=s=>{ const a=String(s).slice(0,10).split("-").map(Number); return new Date(a[0],a[1]-1,a[2]).toLocaleDateString("en-GB",{day:"numeric",month:"short"}); };
-    return head(`Meetings (${MON()})`,xs.length,"",more("mt",xs.length,cap))
-      +(xs.length?(open?xs:xs.slice(0,cap)).map(x=>row(C,[`<span class="m">${E(day(x.held_on))}</span>`,`<span class="b">${bnm(x.brand_id)}</span>`,`<span class="x">${E(x.topic||"Meeting")}</span>`,'<span class="m">›</span>'],"go",`pickBrand('${A(x.brand_id)}');ML.want='${A(x.id)}';setView('meets')`)).join("")
-      :`<div class="rvd-e">No meetings this month.</div>`);
+    const tk=ymdL(new Date()), shown=open?xs:xs.slice(0,cap); let drawn=false;
+    const rows=shown.map((x,i)=>{ const past=String(x.held_on).slice(0,10)<tk, prev=i>0?String(shown[i-1].held_on).slice(0,10)<tk:null;
+      const line=(!drawn&&i>0&&past!==prev)?(drawn=true,`<div class="rvx-tdy"><span>Today</span></div>`):"";
+      return line+row(C,[`<span class="m">${E(day(x.held_on))}</span>`,`<span class="b">${bnm(x.brand_id)}</span>`,`<span class="x">${E(x.topic||"Meeting")}</span>`,'<span class="m">›</span>'],"go",`pickBrand('${A(x.brand_id)}');ML.want='${A(x.id)}';setView('meets')`); }).join("");
+    const per=`<span class="dcf-tm${mtWin()!=="tm"?" on":""}" onclick="rvxMtPer(event)"><i class="ti ti-calendar"></i><b>${E(mtLbl())}</b><i class="ti ti-chevron-down cv"></i></span>`;
+    return head("Meetings",xs.length,mtLbl().toLowerCase(),per+more("mt",xs.length,cap))
+      +(RVD.x.mtBusy&&!xs.length?`<div class="rvd-e">Loading…</div>`:xs.length?rows:`<div class="rvd-e">No meetings ${E(mtLbl().toLowerCase())}.</div>`);
   }
   function foHtml(){
     const xs=((RVD.d||{}).fo)||[], cap=6, open=!!RVD.more.fo, ORD=["instagram","facebook","linkedin","youtube"];
@@ -65551,7 +65594,7 @@ body.cvc .d-vers .more{display:none!important}
     card("fo",`${pub}<small style="font-size:.55em;color:#8A867E;font-weight:700"> / ${plan}</small>`,"Brands","posts published this month","",go("fo"));
     if(prodOk()&&ACX.pr&&ACX.pr.ok){ let owe=0; [...new Set((ACX.pr.months||[]).map(m=>m.brand_id))].filter(live).forEach(b=>{ const t=ACX.pr.tot[b]||{}; const o=(t.committed_over||0)-(t.shots_done||0); if(o>0) owe+=o; });
       card("pd",owe,"Productions","owed this year","rd",go("pd")); }
-    card("mt",((RVD.x&&RVD.x.mt)||[]).length,"Meetings","this month","",go("mt"));
+    card("mt",((RVD.x&&RVD.x.mt)||[]).length,"Meetings",(window.rvxMtLabel?rvxMtLabel():"this month"),"",go("mt"));
     card("br",(D.br||[]).length,"Brands I track",(D.br||[]).filter(b=>b.late).length?(D.br||[]).filter(b=>b.late).length+" with late tasks":"brands you track","",go("br"));
     try{ if(window.RVX&&RVX.payOk) card("pay",(RVX.pay||[]).length,"Pending payments","clients owe","rd",go("pay")); }catch(e){}
     const rn=renewDue(); if(rn!=null&&((RVD.amB||[]).length||(ME&&ME.role==="admin"))) card("rn",rn,"Renewals","due now","rd",go("rn"));
@@ -69010,13 +69053,31 @@ body.dc-on #rvd-cust .sr .g{display:none}
   function momOf(m){ const o=DC.meet[m.id]; const fut=dd(m.held_on)>0;
     if(o&&o.cl) return pl("Shared with client","g"); if(o&&o.n) return pl("Written, not shared","a"); if(fut) return pl("Upcoming","n"); if(!o) return '<span class="d">—</span>'; return pl("Not written","r"); }
   function mtSec(){
-    const xs=(RVD.x&&RVD.x.mt)||[];
+    /* V123.5 — Chirag, 22 Dec: newest first, the Deliveries period list, and a red line where today is (as in the Production Planner) */
+    try{ if(window.rvxMtEnsure) rvxMtEnsure(); }catch(e){}
+    const xs=((RVD.x&&RVD.x.mt)||[]).slice().sort((a,b)=>String(b.held_on).localeCompare(String(a.held_on)));
+    /* another period's meetings: read their minutes and people too */
+    try{ DC.mAsk=DC.mAsk||new Set(); const need=xs.map(m=>m.id).filter(id=>!DC.meet[id]&&!DC.mAsk.has(id)).slice(0,300);
+      if(need.length&&DC.at){ need.forEach(id=>DC.mAsk.add(id));
+        Promise.all([sb.from("brand_meetings").select("id,cc_people").in("id",need),sb.from("post_comments").select("meeting_id,audience").in("meeting_id",need).is("deleted_at",null).limit(3000)]).then(([mm,mc])=>{
+          (mm.data||[]).forEach(x=>{ DC.meet[x.id]={ppl:x.cc_people||[],n:0,cl:0}; });
+          (mc.data||[]).forEach(c=>{ const o=DC.meet[c.meeting_id]; if(o){ o.n++; if(c.audience&&c.audience!=="team") o.cl++; } });
+          try{ if(view==="review") rvdPaint(); }catch(e){} },()=>{}); } }catch(e){}
+    const lbl=window.rvxMtLbl?rvxMtLbl():"This month", w=window.rvxMtWin?rvxMtWin():"tm";
+    const per=`<span class="dcf-tm${w!=="tm"?" on":""}" onclick="rvxMtPer(event)"><i class="ti ti-calendar"></i><b>${E(lbl)}</b><i class="ti ti-chevron-down cv"></i></span>`;
     const cols=COLS.mt=[{k:"d",l:"Date",w:"64px"},{k:"b",l:"Brand",w:"minmax(120px,200px)",lock:1},{k:"t",l:"Topic",w:"minmax(160px,1fr)",lock:1},{k:"mom",l:"MOM",w:"150px"},{k:"team",l:"CC team",w:"110px"}];
-    return head("mt","Meetings",{n:xs.length,sub:MON(),page:"setView('meets')"})+table("mt",{cols,rows:xs,arrow:1,empty:"No meetings this month.",
+    let h=head("mt","Meetings",{n:xs.length,sub:E(lbl.toLowerCase()),right:per,page:"setView('meets')"})+table("mt",{cols,rows:xs,arrow:1,empty:(RVD.x&&RVD.x.mtBusy)?"Loading…":"No meetings "+E(lbl.toLowerCase())+".",
       go:m=>`pickBrand('${A(m.brand_id)}');ML.want='${A(m.id)}';setView('meets')`,
       cell:(c,m)=>c==="d"?`<span class="d">${E(new Date(m.held_on+"T00:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short"}))}</span>`
         :c==="b"?`<span class="bn">${bnm(m.brand_id)}</span>`:c==="t"?`<span class="tx">${E(m.topic||"Meeting")}</span>`
         :c==="mom"?momOf(m):avs((DC.meet[m.id]||{}).ppl)});
+    /* the line goes between the two rows either side of today; not when every meeting is on one side */
+    try{ const t=new Date(), tk=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");
+      const n=Math.max(SHOW,DC.n.mt||SHOW), shown=xs.slice(0,n); let at=-1;
+      for(let i=1;i<shown.length;i++){ if((String(shown[i].held_on).slice(0,10)<tk)!==(String(shown[i-1].held_on).slice(0,10)<tk)){ at=i; break; } }
+      if(at>0){ let k=-1, pos=-1; const mk='<div class="dc-r'; while(k<at){ pos=h.indexOf(mk,pos+1); if(pos<0) break; k++; }
+        if(pos>-1) h=h.slice(0,pos)+`<div class="rvx-tdy"><span>Today</span></div>`+h.slice(pos); } }catch(e){}
+    return h;
   }
   /* ── Deliveries: one plain list, the date a column ── */
   function dlSec(){
@@ -69910,6 +69971,8 @@ body.dc-on #rvd-cust .sr .g{display:none}
 .dc-h .dcf-chip:hover{border-color:#8A867E;color:var(--text,#1D1D1B)}
 .dc-h .dcf-chip .o{color:#8A867E;font-weight:600}
 .dc-h .dcf-tm{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 10px;border:1px solid #E7E3DC;border-radius:8px;background:#fff;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;margin-left:6px}
+.rvx-tdy{display:flex;align-items:center;gap:10px;padding:2px 14px 2px 0;margin:3px 0}.rvx-tdy::before,.rvx-tdy::after{content:"";height:2px;border-radius:2px;background:var(--acc,#D23B2B)}.rvx-tdy::before{flex:none;width:14px}.rvx-tdy::after{flex:1}.rvx-tdy span{flex:none;font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--acc,#D23B2B)}
+.rvm-sf{display:flex;align-items:center;gap:8px;padding:10px 18px;border-top:1px dashed #E2DED6;font-size:11.5px;font-weight:700;color:#8A867E;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}.rvm-sf:hover{color:#0D0D0D}.rvm-sf i{font-size:14px}
 .dc-h .dcf-tm i{font-size:14px;color:#55524C}.dc-h .dcf-tm.on b{color:var(--acc,#D23B2B)}.dc-h .dcf-tm .cv{color:#8A867E;font-size:13px}
 .dcf-fr{display:flex;gap:6px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid #F1EFEB;background:#FCFBF9}
 .dcf-fc{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 6px 0 10px;border-radius:13px;background:#1D1D1B;color:#fff;font-size:12px;font-weight:600;max-width:100%}
