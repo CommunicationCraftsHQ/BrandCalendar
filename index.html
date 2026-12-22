@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V123.9 Marrakech"/>
+<meta name="cc-tool-version" content="V123.10 Marrakech"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -15086,7 +15086,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V123.9 Marrakech";
+const TOOL_VERSION="V123.10 Marrakech";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -20664,11 +20664,14 @@ async function loadEngagement(brandId){
       .select("id,name,contract_type,start_date,end_date,actual_end_date")
       .eq("brand_id",brandId).is("deleted_at",null);
     if(c.error) throw c.error;
-    const cons=c.data||[];
+    let cons=c.data||[], rpcLines=null;
+    /* V123.10 — Chirag, 22 Dec: the scope of work, without money, is open to the whole team. Someone the
+       contracts table hides them from reads them through calendar_scope (SQL 240), which leaves every money column out. */
+    if(!cons.length){ try{ const r=await sb.rpc("calendar_scope",{p_brand:brandId}); if(!r.error&&r.data&&(r.data.contracts||[]).length){ cons=r.data.contracts; rpcLines=r.data.lines||[]; } }catch(e){} }
     if(!cons.length){ ENG={brand:brandId,lines:[],ok:true,loading:false,err:""}; return; }
     const ids=cons.map(x=>x.id);
     const [l,sv,bank]=await Promise.all([
-      sb.from("contract_services").select("*").in("service_contract_id",ids),
+      rpcLines?Promise.resolve({data:rpcLines,error:null}):sb.from("contract_services").select("*").in("service_contract_id",ids),
       /* V106.9 — has_monthly_commitments rides along. The Calendar must
          not draw posts, stories, reels, production or setup for a
          service that does not commit them, WHATEVER the row holds.
