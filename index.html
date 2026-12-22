@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V123.5 Marrakech"/>
+<meta name="cc-tool-version" content="V123.6 Marrakech"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -15073,7 +15073,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V123.5 Marrakech";
+const TOOL_VERSION="V123.6 Marrakech";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -60070,6 +60070,9 @@ document.head.insertAdjacentHTML("beforeend",`<style id="acx-tabs-12-css">
 function acxAlMay(){ return acxHlMay(); }
 /* V119.28 — Chirag, 28 Nov: "make the review page public now". Everyone on the team; each person sees only what they may already see. Clients do not get it. */
 function acxRvMay(){ return !!ME&&ME.role!=="client"&&!(typeof brIsClient==="function"&&brIsClient()); }
+/* V123.6 — Chirag, 22 Dec: an account manager's Dashboard opens on the brands where he is account manager (he can widen any picker) */
+function rvxAmOnly(){ try{ return !!ME&&ME.role!=="client"&&ME.toolRole==="account_manager"&&!acxHlMay(); }catch(e){ return false; } }
+function rvxAmBrands(){ return ((window.RVD&&RVD.amB)||[]).filter(b=>!!brands[b]); }
 ACX.al={ok:false,busy:false,err:"",tasks:[],dels:[],open:new Set(),sort:"brands"};
 const ACX_ALCOLS=[["al_pf","Profile"],["al_n","Brands"],["al_b","Brand names"],["al_t","Open tasks"],["al_d","Delivered · 7 days"]];
 async function acxAlLoad(){
@@ -65216,7 +65219,8 @@ body.cvc .d-vers .more{display:none!important}
       const [po,mt]=await Promise.all([
         on("po")?sb.from("social_posts").select("brand_id").in("brand_id",B).eq("year",y).eq("month",m).eq("status","posted").is("deleted_at",null).is("archived_at",null).limit(3000):none,
         on("mt")?(()=>{ const [a,b]=mtRange(mtWin()); return sb.from("brand_meetings").select("id,brand_id,held_on,topic").in("brand_id",B).gte("held_on",ymdL(a)).lt("held_on",ymdL(b)).is("deleted_at",null).order("held_on",{ascending:false}).limit(300); })():none]);
-      const n={}; (po.data||[]).forEach(r=>{ if(live(r.brand_id)) n[r.brand_id]=(n[r.brand_id]||0)+1; });
+      const AMO=rvxAmOnly()?new Set(rvxAmBrands()):null;   /* V123.6 */
+      const n={}; (po.data||[]).forEach(r=>{ if(live(r.brand_id)&&(!AMO||AMO.has(r.brand_id))) n[r.brand_id]=(n[r.brand_id]||0)+1; });
       RVD.x={po:Object.entries(n).map(([bid,c])=>({bid,n:c})).sort((a,b)=>b.n-a.n||String((brands[a.bid]||{}).name).localeCompare(String((brands[b.bid]||{}).name))),
         mt:(mt.data||[]).filter(r=>live(r.brand_id)),mtW:mtWin(),key:String(Date.now())};
     }catch(e){}
@@ -67005,7 +67009,7 @@ async function oc72Set(ids){
    daily_updates() (SQL 195), which never returns an amount. Monday's "Yesterday" is Saturday + Sunday. */
 (function(){
   const E=escHtml, A=s=>escAttr(String(s||""));
-  const may=()=>{ try{ return acxHlMay(); }catch(e){ return false; } };
+  const may=()=>{ try{ return acxRvMay(); }catch(e){ return false; } };   /* V123.6 — released to everyone on the team; SQL 239 shows a non-admin only their account-manager brands */
   const FIN="https://communicationcraftshq.github.io/BrandCalendar/portfolio/#finance";
   const CLI="https://communicationcraftshq.github.io/BrandCalendar/portfolio/#clients";
   const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -69127,7 +69131,7 @@ body.dc-on #rvd-cust .sr .g{display:none}
   /* ── Digital marketing ── */
   function dmSec(){
     let sm=null; try{ sm=rvxSmBrands(); }catch(e){}
-    const FB=((RVD.p.fol?RVD.p.fol:(RVD.p.brands||[]))||[]).filter(live).filter(b=>!sm||sm.has(b));
+    const FB=((RVD.p.fol?RVD.p.fol:(rvxAmOnly()?rvxAmBrands():(RVD.p.brands||[])))||[]).filter(b=>b!=="__team").filter(live).filter(b=>!sm||sm.has(b));
     const fo=((RVD.d||{}).fo)||[], P=(RVD.y&&RVD.y.posts)||{};
     const rows=FB.map(b=>({b,f:fo.find(x=>x.bid===b)||{ps:[]},p:P[b]||{plan:0,pub:0}})).sort((x,y)=>String((brands[x.b]||{}).name).localeCompare(String((brands[y.b]||{}).name)));
     const PF={instagram:'<span class="dc-lg" title="Instagram"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><defs><radialGradient id="dcig" cx="30%" cy="107%" r="150%"><stop offset="0" stop-color="#fdf497"/><stop offset=".05" stop-color="#fdf497"/><stop offset=".45" stop-color="#fd5949"/><stop offset=".6" stop-color="#d6249f"/><stop offset=".9" stop-color="#285AEB"/></radialGradient></defs><rect width="24" height="24" rx="6" fill="url(#dcig)"/><rect x="5" y="5" width="14" height="14" rx="4" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="3.3" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16.6" cy="7.4" r="1.1" fill="#fff"/></svg></span>',
@@ -69546,7 +69550,8 @@ body.dc-on #rvd-cust .sr .g{display:none}
   /* the brands a section shows; null = no filter at all */
   function eff(k){
     const C=new Set(cand(k)), r=raw(k);
-    if(!r){ if(k==="fo"||k==="br") return new Set(team().filter(b=>C.has(b))); return scope()?C:null; }   /* V122.68 — no star any more: nothing picked yet = My team's brands */
+    if(!r){ if(rvxAmOnly()) return new Set(rvxAmBrands().filter(b=>C.has(b)));   /* V123.6 */
+      if(k==="fo"||k==="br") return new Set(team().filter(b=>C.has(b))); return scope()?C:null; }   /* V122.68 — no star any more: nothing picked yet = My team's brands */
     const out=new Set(r.filter(b=>b!==TEAM&&C.has(b))); if(teamOn(k)) team().forEach(b=>{ if(C.has(b)) out.add(b); }); return out;
   }
   window.dcSecBrands=eff;
