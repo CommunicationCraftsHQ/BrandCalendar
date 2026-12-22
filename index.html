@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V123.6 Marrakech"/>
+<meta name="cc-tool-version" content="V123.7 Marrakech"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -15073,7 +15073,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V123.6 Marrakech";
+const TOOL_VERSION="V123.7 Marrakech";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -66049,7 +66049,9 @@ async function hxLoad(force){
   try{
     const r=await sb.from("brand_health").select("brand_id,stage,rapport,adoption");
     /* V120.66 — the client status, from the Client Centre. status_step arrives with file 172. */
-    let q=await sb.from("brands").select("id,status,status_step").is("deleted_at",null);
+    let q=await sb.from("brands").select("id,status,status_step,paused_on").is("deleted_at",null);   /* V123.7 — paused_on arrives with file 240 */
+    HX.pz=!q.error;
+    if(q.error) q=await sb.from("brands").select("id,status,status_step").is("deleted_at",null);
     if(q.error) q=await sb.from("brands").select("id,status").is("deleted_at",null);
     if(!q.error){ HX.st={}; (q.data||[]).forEach(x=>{ HX.st[x.id]=x; }); }
     if(!r.error){ HX.rows={}; (r.data||[]).forEach(x=>{ HX.rows[x.brand_id]=x; }); HX.rOk=true; }
@@ -69055,7 +69057,7 @@ body.dc-on #rvd-cust .sr .g{display:none}
       let sk=""; try{ sk=avatarSkin(nm,false); }catch(e){} let inner=E(String(nm||"?").slice(0,2).toUpperCase()); try{ inner=avatarInner(nm,A(String(nm||"?").slice(0,2).toUpperCase())); }catch(e){}
       return `<span style="${sk}" title="${A(nm)}">${inner}</span>`; }).join("")}${ids.length>4?`<b>+${ids.length-4}</b>`:""}</span>`; }
   function momOf(m){ const o=DC.meet[m.id]; const fut=dd(m.held_on)>0;
-    if(o&&o.cl) return pl("Shared with client","g"); if(o&&o.n) return pl("Written, not shared","a"); if(fut) return pl("Upcoming","n"); if(!o) return '<span class="d">—</span>'; return pl("Not written","r"); }
+    /* V123.7 — Chirag, 22 Dec: MOMs go to clients by email, so no "shared" status here until Brand HQ has a MOM section */ if(o&&o.n) return pl("Written","g"); if(fut) return pl("Upcoming","n"); if(!o) return '<span class="d">—</span>'; return pl("Not written","r"); }
   function mtSec(){
     /* V123.5 — Chirag, 22 Dec: newest first, the Deliveries period list, and a red line where today is (as in the Production Planner) */
     try{ if(window.rvxMtEnsure) rvxMtEnsure(); }catch(e){}
@@ -70706,6 +70708,20 @@ body.cht-has #cc-ver{display:none!important}
 .du18-mr .n{color:#6B675F;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.du18-mr .n b{color:#0D0D0D}
 .du18-mr .bh{color:#C2412F;font-weight:700;font-size:12px;white-space:nowrap}.du18-mr .ok{color:#1E6B2E;font-weight:700;font-size:12px}
 @container (max-width:640px){.du18-mr{grid-template-columns:minmax(0,120px) minmax(0,1fr) 70px}.du18-mr .bh,.du18-mr .ok{display:none}}
+/* V123.7 — mockup "10 - Brand paused from": one line per brand, three number columns, one bar with its counts inside */
+.du18-b3{display:grid;grid-template-columns:176px 78px 62px 60px minmax(0,1fr);gap:14px;align-items:center;padding:7px 14px;font-size:13px;border-top:1px solid #F6F4F1}
+.du18-b3.go{cursor:pointer}.du18-b3.go:hover{background:#FAF9F7}
+.du18-b3>b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.du18-b3 .bh{color:#C2412F;font-weight:700;white-space:nowrap}.du18-b3 .ok{color:#1E6B2E;font-weight:700;white-space:nowrap}
+.du18-b3.hd{font-size:12px;font-weight:700;color:#55524C;border-top:0;border-bottom:1px solid #ECEAE5;padding:10px 14px}
+.du18-b3 .v{white-space:nowrap;color:#55524C;font-variant-numeric:tabular-nums}.du18-b3 .v b{color:#0D0D0D}.du18-b3 .v u{text-decoration:none;color:#8A8580}.du18-b3 .v s{text-decoration:none}
+.du18-b3 .lv{display:grid;grid-template-columns:18px 14px 18px;gap:4px}.du18-b3 .lv>*{text-align:right}.du18-b3 .lv u{text-align:center}.du18-b3 .pn{width:34px;text-align:right}
+.du18-sg{display:flex;gap:2px;height:22px;position:relative;min-width:0}
+.du18-sg i{display:flex;align-items:center;justify-content:center;box-sizing:border-box;font-style:normal;font-size:11.5px;font-weight:700;border-radius:4px;min-width:0;color:#1D1D1B;font-variant-numeric:tabular-nums}.du18-sg i.k-lv{color:#fff}
+.du18-sg u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#0D0D0D;border-radius:1px}
+.du18-sg em{font-style:normal;font-size:12px;font-weight:600;color:#6B675F;align-self:center;white-space:nowrap;margin-left:8px}.du18-sg em:first-child{margin-left:0}
+@container (max-width:760px){.du18-b3{grid-template-columns:auto auto 1fr;gap:6px 12px}.du18-b3>b,.du18-b3 .du18-sg{grid-column:1/-1}.du18-b3.hd{display:none}.du18-b3 .lv{display:block}.du18-b3 .pn{width:auto;text-align:left}.du18-b3 .v[data-l]::after{content:" " attr(data-l)}.du18-b3 .v:empty{display:none}.du18-sg i{font-size:10px}}
+.du18 .dcf-tm.on b{color:var(--acc,#D23B2B)}
 .du18-none{padding:12px 14px;color:#A8A49B;font-size:13px}
 @container (max-width:1060px){.du18-g{   /* V122.20 — two columns on a laptop so no bar caption is cut */grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container (max-width:420px){.du18-g{grid-template-columns:minmax(0,1fr)}.du18-r b{flex-basis:auto}}
@@ -70729,7 +70745,7 @@ body.cht-has #cc-ver{display:none!important}
   const PRD="https://communicationcraftshq.github.io/BrandCalendar/production/";
   const MON=["January","February","March","April","May","June","July","August","September","October","November","December"];
   const MS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-  const S={open:"",tab:0}, CX={key:"",data:null,err:"",busy:""};
+  const S={open:"",tab:0}, CX={key:"",data:null,err:"",busy:"",po:null};   /* V123.7 — po: posts per brand with pauses applied (SQL 240) */
   window.DU18=S;
   const NAMES={};   /* V122.22 — names of past brands, which the Calendar does not load */
   const bn=id=>E((brands[id]||{}).name||NAMES[id]||"A brand");
@@ -70767,8 +70783,9 @@ body.cht-has #cc-ver{display:none!important}
     if(CX.busy===key) return; CX.busy=key;
     const [f,t]=key.split("|");
     try{
-      const r=await sb.rpc("daily_updates_ctx",{p_from:f,p_to:t});
+      const [r,q]=await Promise.all([sb.rpc("daily_updates_ctx",{p_from:f,p_to:t}),sb.rpc("daily_updates_posts",{p_from:f,p_to:t}).then(x=>x,()=>({error:1}))]);
       if(DU.key!==key) return;
+      CX.po=!q.error&&Array.isArray(q.data)?q.data:null;   /* before file 240 runs, the card stays as it was */
       if(r.error){ CX.err=r.error.message; CX.data=null; } else { CX.err=""; CX.data=r.data||{}; }
       CX.key=key;
       try{ const ids=new Set(), add=id=>{ if(id&&typeof id==="string"&&!brands[id]&&!NAMES[id]) ids.add(id); }, X=(CX.data&&CX.data.detail)||{};
@@ -70805,6 +70822,51 @@ body.cht-has #cc-ver{display:none!important}
     return legend([["k-lv","Live"],["k-rd","Approved or scheduled"],["k-wp","In progress"],["k-ns","Not started"],["tick","Should be live by "+dl]])
       +`<div style="padding:6px 0">`+xs.map(x=>{ const bh=(+x.due)-(+x.l);
         return mrow(x.b,[["k-lv",+x.l],["k-rd",+x.r],["k-wp",+x.w],["k-ns",+x.n]],mx,+x.due,`<b>${x.l}</b> of ${x.p}`,bh>0?`<span class="bh">${bh} behind</span>`:`<span class="ok">on track</span>`,"content"); }).join("")+`</div>`; }
+  /* V123.7 — the same two tabs with pauses applied (mockup 10). Chirag, 22 Dec 2026: posts up to the pause day count,
+     a paused brand shows its status as on that day, and the black line marks where the brand should have been. */
+  const goB=id=>brands[id]?toB(id,"content"):"", nmR=x=>brands[x.b]?nm(x.b):String(x.nm||"A brand"), nmP=x=>E(nmR(x)), byP=(a,b)=>nmR(a).localeCompare(nmR(b));
+  const counted=P=>P.filter(x=>!x.off||+x.ld>0);
+  function poBrandsP(P){ const w=one()?"that day":"in this period", S=P.slice().sort(byP), chip=(x,n,c)=>pcx(nmP(x),n,c,goB(x.b));
+    const a=S.filter(x=>+x.ld>0), m=S.filter(x=>!(+x.ld)&&+x.pd>0), z=S.filter(x=>!(+x.ld)&&!(+x.pd)&&!x.off), o=S.filter(x=>!(+x.ld)&&!(+x.pd)&&x.off);
+    return grp("Posted "+w,a.length,0,a.map(x=>chip(x,x.ld+(+x.pd>+x.ld?"/"+x.pd:""),"on")).join(""))
+      +grp("Had a post planned, nothing went live",m.length,1,m.map(x=>chip(x,"0/"+x.pd,"miss")).join(""))
+      +grp("Nothing planned "+w,z.length,0,z.map(x=>chip(x,null,"")).join(""))
+      +(o.length?grp("Paused, not counted",o.length,0,o.map(x=>chip(x,dshort(x.z),"")).join("")):""); }
+  function poMonthP(P,dl,M){ const mx=Math.max(1,...P.map(x=>+x.p)), g=x=>x.due-x.lv, S=P.slice().sort((a,b)=>(!(+a.p)-!(+b.p))||(g(b)-g(a))||byP(a,b));
+    const T=(CX.key||"").split("|")[1]||"", bar=x=>{ let at=0,gp=0,c=0;
+      const seg=[["k-lv","live",+x.l],["k-rd","approved or scheduled",+x.r],["k-wp","in progress",+x.w],["k-ns","not started",+x.n]].filter(s=>s[2]>0);
+      seg.forEach(s=>{ c+=s[2]; if(c<x.due) gp++; });
+      return `<div class="du18-sg">`+seg.map(([k,w,n])=>{ const L=x.due-at, Rr=at+n-x.due; at+=n;   /* a count the line would cross moves to the wider side */
+          const pad=L>0&&Rr>0?(L>=Rr?`padding-right:${pc(Rr,mx).toFixed(2)}%;`:`padding-left:${pc(L,mx).toFixed(2)}%;`):"";
+          return `<i class="${k}" style="${pad}width:${pc(n,mx).toFixed(2)}%" title="${n} ${w}">${n}</i>`; }).join("")
+        +(+x.due?`<u title="${x.due} should be live by ${x.z&&x.z<T?dshort(x.z):dl}" style="left:calc(${pc(x.due,mx).toFixed(2)}% + ${gp*2}px)"></u>`:"")
+        +(x.z?`<em>${x.z>T?"Pauses":"Paused"} ${dshort(x.z)}</em>`:"")+`</div>`; };
+    return legend([["k-lv","Live"],["k-rd","Approved or scheduled"],["k-wp","In progress"],["k-ns","Not started"],["tick","Should be live by "+dl]])
+      +`<div class="du18-b3 hd"><span>Brand</span><span>Status</span><span>Live</span><span>Pending</span><span>${M}</span></div>`
+      +S.map(x=>{ const n=+x.p, b=g(x), go=goB(x.b);
+        return `<div class="du18-b3${go?" go":""}"${go?` onclick="${go}"`:""}><b title="${A(nmR(x))}">${nmP(x)}</b><span class="${b>0?"bh":"ok"}">${b>0?b+" behind":n?"On track":""}</span>`
+          +(n?`<span class="v lv" data-l="live"><b>${x.l}</b> <u>of</u> <s>${n}</s></span><span class="v pn" data-l="pending"><b>${n-x.l}</b></span>`:`<span class="v"></span><span class="v"></span>`)+bar(x)+`</div>`; }).join(""); }
+  /* V123.7 — one account manager's brands: every box is counted again from the brand-by-brand answer.
+     Proposals belong to no account manager, so that box steps aside while the filter is on. */
+  const amsOf=b=>{ try{ return (TEAM_AM&&TEAM_AM[b])||[]; }catch(e){ return []; } };
+  const amNm=id=>{ try{ const p=personById(id); return p?String(p.name||p.email||"").split("@")[0].replace(/[._]+/g," ").replace(/(^|\s)\S/g,c=>c.toUpperCase()):""; }catch(e){ return ""; } };
+  const amMay=()=>{ try{ return !rvxAmOnly()&&acxHlMay(); }catch(e){ return false; } };
+  function narrow(D,C){
+    const has=b=>amsOf(b).indexOf(S.am)>-1, f=xs=>(xs||[]).filter(x=>has(x.brand_id)), d2={};
+    Object.keys(D||{}).forEach(k=>{ d2[k]=Array.isArray(D[k])?(k==="proposals"?[]:f(D[k])):D[k]; });
+    if(!C||!C.detail) return [d2,null];
+    const x={}, [F,T]=CX.key.split("|"), n=(xs,t)=>xs.filter(t).length, inR=v=>!!v&&v>=F&&v<=T, was=v=>!!v&&v<F;
+    ["po","dl","sh","mt","py","ct","tk"].forEach(k=>{ x[k]=(C.detail[k]||[]).filter(r=>has(r.b)); }); x.pp=[];
+    const c2=Object.assign({},C,{detail:x});
+    if(C.posts) c2.posts={planned:sum(x.po,"p"),brands:x.po.length,day:sum(d2.posts,"n"),before:Math.max(0,sum(x.po,"l")-sum(d2.posts,"n")),scheduled:f(C.posts.scheduled),back:f(C.posts.back)};
+    if(C.deliveries) c2.deliveries={open_brands:n(x.dl,r=>r.open),day:sum(x.dl,"sd"),before:sum(x.dl,"m")-sum(x.dl,"sd"),approved:sum(x.dl,"a")};
+    if(C.shoots) c2.shoots={booked:n(x.sh,r=>r.s!=="cancelled"),before:n(x.sh,r=>r.s==="done"&&was(r.d)),day:n(x.sh,r=>r.s==="done"&&inR(r.d)),new:f(C.shoots.new),cancelled:(C.shoots.cancelled||[]).filter(has)};
+    if(C.meetings) c2.meetings={before:n(x.mt,r=>was(r.d)),day:n(x.mt,r=>inR(r.d)),booked:f(C.meetings.booked)};
+    if(C.payments) c2.payments={due:x.py.length,before:n(x.py,r=>r.s==="collected"&&was(r.c)),day:n(x.py,r=>r.s==="collected"&&inR(r.c)),overdue:f(C.payments.overdue)};
+    if(C.contracts) c2.contracts={due:x.ct.length,before:n(x.ct,r=>was(r.r)),day:n(x.ct,r=>inR(r.r))};
+    if(C.tasks) c2.tasks={due:sum(x.tk,"due"),done:sum(x.tk,"done"),day:Math.min(sum(x.tk,"done"),sum(f(C.tasks.delivered),"n")),new:f(C.tasks.new),delivered:f(C.tasks.delivered),overdue:f(C.tasks.overdue)};
+    return [d2,c2];
+  }
   function dlBrands(X){ const w=one()?"that day":"in this period";
     const a=X.filter(x=>+x.sd>0).sort(byName), z=X.filter(x=>x.open&&!(+x.sd)).sort(byName);
     return grp("Sent a delivery "+w,a.length,0,a.map(x=>pcx(bn(x.b),x.sd,"on",toB(x.b,"branding"))).join(""))
@@ -70832,10 +70894,13 @@ body.cht-has #cc-ver{display:none!important}
   const ch=(t,c)=>`<span class="du18-ch${c?" "+c:""}">${E(t)}</span>`;
   const byBrand=(xs,v)=>(xs||[]).map(x=>row(bn(x.brand_id),"",+x.n||1,{go:toB(x.brand_id,v)}));
   function boxes(D,C){
+    let P=C?CX.po:null;   /* V123.7 */
+    if(S.am){ [D,C]=narrow(D,C); if(P) P=P.filter(x=>amsOf(x.b).indexOf(S.am)>-1); }
     const M=C&&C.month?MON[+String(C.month).slice(5,7)-1]:"";
     const B=[], ps=D.posts||[], dv=D.deliveries||[], ap=D.approvals||[], sh=D.shoots||[], mt=D.meetings||[],
           py=D.payments||[], ct=D.contracts||[], pr=D.proposals||[];
     const X=C&&C.detail, dl=(()=>{ const t=du18Span().to; return t.getDate()+" "+MS[t.getMonth()]; })();
+    if(C&&C.posts&&P) C=Object.assign({},C,{posts:Object.assign({},C.posts,{planned:sum(P,"p"),brands:counted(P).length,before:sum(P,"bf"),day:sum(P,"ld")})});
     const cP=C&&C.posts, cD=C&&C.deliveries, cS=C&&C.shoots, cM=C&&C.meetings, cY=C&&C.payments, cC=C&&C.contracts, cR=C&&C.proposals, cT=C&&C.tasks;
     /* Posts */
     { const n=sum(ps,"n"), sc=cP?sum(cP.scheduled,"n"):null, bk=cP?sum(cP.back,"n"):null;
@@ -70844,7 +70909,7 @@ body.cht-has #cc-ver{display:none!important}
         bars:cP?brandsBar(ps.length,cP.brands,X?"po":null,3)+monthBar(M,cP.before,cP.day,cP.planned,cP.planned?" · "+Math.round(pc(cP.before+cP.day,cP.planned))+"%":"",X?"po":null,4):"",
         tabs:[["Live",n,ps.map(p=>row(bn(p.brand_id),(p.formats||[]).map(f=>ch(cap1(f))).join(""),+p.n||0,{go:toB(p.brand_id,"content")}))],
               ...(cP?[["Scheduled",sc,byBrand(cP.scheduled,"content")],["Sent back",bk,byBrand(cP.back,"content")]]:[]),
-              ...(cP&&X?[["Brands",ps.length+" of "+cP.brands,poBrands(X.po||[]),1],[M,(cP.before+cP.day)+" of "+cP.planned,poMonth(X.po||[],dl)]]:[])]}); }
+              ...(cP&&X?[["Brands",ps.length+" of "+cP.brands,P?poBrandsP(P):poBrands(X.po||[]),1],[M,(cP.before+cP.day)+" of "+cP.planned,P?poMonthP(P,dl,M):poMonth(X.po||[],dl)]]:[])]}); }
     /* Deliveries */
     { const n=sum(dv,"n"), ok=sum(ap,"approved"), chg=sum(ap,"changes");
       B.push({k:"dl",l:"Deliveries",n,w:"sent",sub:[[ok,"approved"],[chg,"changes asked",chg>0]],
@@ -70885,7 +70950,7 @@ body.cht-has #cc-ver{display:none!important}
               ...(cC&&X&&cC.due?[["Renewals due in "+M,(cC.before+cC.day)+" of "+cC.due+" done",ctMonth(X.ct||[]),1]]:[])]}); }
     /* Proposals */
     { const n=pr.length, ns=cR?(cR.sent||[]).length:null;
-      B.push({k:"pp",l:"Proposals",n,w:"added",sub:cR?[[ns,"sent"]]:[],
+      if(!S.am) B.push({k:"pp",l:"Proposals",n,w:"added",sub:cR?[[ns,"sent"]]:[],
         bars:cR?monthBar(M,cR.before,cR.day,null," added",X?"pp":null,2):"",
         tabs:[["Added",n,pr.map(p=>row(E(p.client||"A client"),ch(p.status==="issued"?"Issued":"Draft",p.status==="issued"?"g":"b"),null,null))],
               ...(cR?[["Sent",ns,(cR.sent||[]).map(p=>row(E(p.client||"A client"),"",null,null))]]:[]),
@@ -70903,7 +70968,8 @@ body.cht-has #cc-ver{display:none!important}
     const unit={today:"day",yest:"day",tw:"week",lw:"week",tm:"month",lm:"month"}[DU.win]||"day";
     const nav=`<span class="du76-nav"><span onclick="du76Step(1)" title="The ${unit} before">‹</span><span class="${DU.back?"":"off"}" onclick="du76Step(-1)" title="The ${unit} after">›</span></span>`
       +`<span class="dcf-tm" onclick="event.stopPropagation();du18Per(event)"><i class="ti ti-calendar"></i><b>${E(perL())}</b><i class="ti ti-chevron-down cv"></i></span>`;
-    const head=`<div class="rvd-h"><b>Daily updates</b><span class="rvd-n">${E(label())}</span><span class="sp"></span>${nav}</div>`;
+    const amB=amMay()?`<span class="dcf-tm${S.am?" on":""}" onclick="event.stopPropagation();du18Am(event)" title="Show one account manager's brands"><i class="ti ti-user"></i><b>${S.am?E(amNm(S.am)):"Account manager"}</b><i class="ti ti-chevron-down cv"></i></span>`:"";
+    const head=`<div class="rvd-h"><b>Daily updates</b><span class="rvd-n">${E(label())}</span><span class="sp"></span>${amB}${nav}</div>`;
     if(!DU.ok) return `<div class="du18">`+head+`<div class="rvd-e">${DU.err?(/function|does not exist|schema cache/i.test(DU.err)?"Needs the database update (file 195).":"Could not load — "+E(DU.err)):"Loading…"}</div></div>`;
     const fresh=CX.key===DU.key;
     if(!fresh&&DU.key) setTimeout(()=>cxLoad(DU.key),0);
@@ -70936,6 +71002,21 @@ body.cht-has #cc-ver{display:none!important}
     const a=(ev.currentTarget||ev.target).getBoundingClientRect();
     m.style.top=(a.bottom+6)+"px"; m.style.left=Math.max(8,Math.min(a.right-280,window.innerWidth-288))+"px"; m.style.right="auto";
   };
+  /* V123.7 — the account manager menu, same look as Period */
+  window.du18Am=function(ev){
+    const was=document.getElementById("dcf-pop"), mine=was&&was.dataset.du18==="am"; try{ dcfClose(); }catch(e){} { const o=document.getElementById("dcf-pop"); if(o) o.remove(); }
+    if(mine) return;
+    const N={}; Object.keys(typeof TEAM_AM!=="undefined"&&TEAM_AM||{}).forEach(b=>{ if(brands[b]) [...new Set(amsOf(b))].forEach(u=>{ N[u]=(N[u]||0)+1; }); });
+    const ids=Object.keys(N).filter(amNm).sort((a,b)=>amNm(a).localeCompare(amNm(b)));
+    const m=document.createElement("div"); m.id="dcf-pop"; m.dataset.du18="am";
+    m.innerHTML=[["","All account managers",""]].concat(ids.map(u=>[u,amNm(u),N[u]])).map(([u,l,n])=>`<div class="dcf-it${(S.am||"")===u?" sel":""}" onclick="du18AmSet('${A(u)}')">${E(l)}<span class="c">${n}</span></div>`).join("");
+    m.addEventListener("click",e=>e.stopPropagation()); document.body.appendChild(m);
+    const a=(ev.currentTarget||ev.target).getBoundingClientRect();
+    m.style.top=(a.bottom+6)+"px"; m.style.left=Math.max(8,Math.min(a.right-280,window.innerWidth-288))+"px"; m.style.right="auto";
+  };
+  window.du18AmSet=function(u){ const m=document.getElementById("dcf-pop"); if(m) m.remove(); S.am=u||""; if(S.am&&S.open==="pp"){ S.open=""; S.tab=0; } try{ rvdPaint(); }catch(e){} };
+  /* a paused date was changed: ask again the next time the card is drawn */
+  window.du18Stale=function(){ CX.key=""; };
   window.du18Win=async function(w){
     const m=document.getElementById("dcf-pop"); if(m) m.remove();
     if(DU.win===w&&!DU.back) return;
@@ -71001,13 +71082,13 @@ body.cht-has #cc-ver{display:none!important}
 (function(){
   const E=escHtml, A=s=>escAttr(String(s==null?"":s));
   const adm=()=>{ try{ return typeof acxHlMay==="function"&&acxHlMay(); }catch(e){ return false; } };
-  const HLK=["keyac","stage","pay","age","renew","rapport","bh_adopt"];
+  const HLK=["keyac","stage","paused","pay","age","renew","rapport","bh_adopt"];
   const SVK=["bh_am","bh_team"].concat(ACX_SOGRP.map(c=>c[0])).concat(["bh_see"]);
   const RPK=["rp_bar","rp_lvl","rp_rel","rp_spd","rp_cre","rp_ins","rp_imp","rp_score","rp_by"];   /* V122.47 — Client rapport; V122.51 — rp_bar, the score bar */
-  const LBL={rp_bar:"Client rapport score",rp_lvl:"Level",rp_rel:"Relationship",rp_spd:"Speed",rp_cre:"Creativity",rp_ins:"Insight",rp_imp:"Impact",rp_score:"Score",rp_by:"Scored",bh_am:"Account managers",bh_team:"Team",bh_see:"Can see",keyac:"Key AC",stage:"Status",pay:"Payments",age:"Ageing",
+  const LBL={rp_bar:"Client rapport score",rp_lvl:"Level",rp_rel:"Relationship",rp_spd:"Speed",rp_cre:"Creativity",rp_ins:"Insight",rp_imp:"Impact",rp_score:"Score",rp_by:"Scored",bh_am:"Account managers",bh_team:"Team",bh_see:"Can see",keyac:"Key AC",stage:"Status",paused:"Paused on",pay:"Payments",age:"Ageing",
     renew:"Renewal",rapport:"Client rapport",bh_adopt:"Calendar adoption"};
   ACX_SOGRP.forEach(([k,l])=>{ LBL[k]=l; });
-  const W={bh_am:"minmax(180px,1.4fr)",bh_team:"56px",bh_see:"64px",keyac:"74px",stage:"188px",pay:"108px",age:"84px",renew:"140px",
+  const W={bh_am:"minmax(180px,1.4fr)",bh_team:"56px",bh_see:"64px",keyac:"74px",stage:"188px",paused:"84px",pay:"108px",age:"84px",renew:"140px",
     rapport:"164px",bh_adopt:"minmax(150px,1fr)",
     rp_bar:"minmax(260px,2fr)",rp_lvl:"150px",rp_rel:"minmax(66px,1fr)",rp_spd:"minmax(66px,1fr)",rp_cre:"minmax(66px,1fr)",rp_ins:"minmax(66px,1fr)",rp_imp:"minmax(66px,1fr)",rp_score:"60px",rp_by:"100px"};
   ACX_SOGRP.forEach(([k])=>{ W[k]="minmax(96px,1fr)"; });
@@ -71022,7 +71103,7 @@ body.cht-has #cc-ver{display:none!important}
   try{ SV_DEF["ac:bh"]=ACX_BHCOLS.map(c=>c[0]); }catch(e){}
   try{ const sa=svAcArr; svAcArr=function(){ const r=sa.apply(this,arguments); r.bh=ACX_BHCOLS; return r; }; }catch(e){}
   const cn=acColsNow;
-  acColsNow=function(){ if(AC.tab==="bh") return ACX_BHCOLS.filter(c=>adm()||HLK.indexOf(c[0])<0); return cn.apply(this,arguments); };
+  acColsNow=function(){ if(AC.tab==="bh") return ACX_BHCOLS.filter(c=>(adm()||HLK.indexOf(c[0])<0)&&(c[0]!=="paused"||(HX.pz&&!AC_HIDE.has("stage"))));   /* V123.7 — Paused on goes with Status */ return cn.apply(this,arguments); };
   try{ svApply("accounts"); }catch(e){}
 
   /* a view: which columns show, in what order, and the sort */
@@ -71119,7 +71200,8 @@ body.cht-has #cc-ver{display:none!important}
     const minW=parts.reduce((s,p)=>s+(parseFloat((p.match(/(\d+(?:\.\d+)?)px/)||[])[1])||0),0)+12*(parts.length-1)+36;
     const num=k=>k==="bh_team"||k==="bh_see";
     const hd=`<div class="bh-r hd"><span>Brand</span>${cols.map(([k,l])=>`<span class="${num(k)?"bh-num":""}" title="${A(l)}">${E(l)}</span>`).join("")}<span></span></div>`;
-    const cell=(b,k)=>{ if(RPK.indexOf(k)>-1){ try{ return rapCell(b,k); }catch(e){ return `<span class="acx-na">·</span>`; } }
+    const cell=(b,k)=>{ if(k==="paused"){ const z=(HX.st[b]||{}).paused_on; return `<span class="${z?"":"acx-na"}" style="white-space:nowrap">${z?E(new Date(z+"T00:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short"})):"–"}</span>`; }   /* V123.7 */
+      if(RPK.indexOf(k)>-1){ try{ return rapCell(b,k); }catch(e){ return `<span class="acx-na">·</span>`; } }
       const src=(HLK.indexOf(k)>-1?H.out:S.out)[b]; const el=src&&src[k];
       if(el) return el.outerHTML;
       if(HLK.indexOf(k)<0&&!S.ok) return `<span class="acx-na">…</span>`;
@@ -72006,7 +72088,9 @@ body.cht-has #cc-ver{display:none!important}
    chip as the Client Centre, editable here. One list — Current, its steps
    under it on a line (Super administrator only until released), Past… —
    and Past… opens the keep-in-Calendar box. Writes brands.status /
-   status_step / calendar_until, the same columns the Client Centre writes. */
+   status_step / calendar_until, the same columns the Client Centre writes.
+   V123.7 — Chirag, 22 Dec 2026, mockup "10 - Brand paused from" (approved): On hold, Notice given and Past ask
+   "Paused on" (brands.paused_on, SQL 240). Before 240 runs, the chip works as it did. */
 (function(){
   if(typeof hxCell!=="function") return;
   const old=hxCell;
@@ -72035,6 +72119,7 @@ body.cht-has #cc-ver{display:none!important}
     if(sup) h+=`<div class="kids">`+HX_ST.map(z=>it("active:"+z[0],"Current · "+z[1],st==="active"&&b.status_step===z[0])).join("")+`</div>`;
     h+=it("lapsed",st==="lapsed"?"Past":"Past…",st==="lapsed");
     if(st==="lapsed") h+=`<div class="mi sub2" data-k="date">Change Calendar date…</div>`;
+    if(HX.pz&&(st==="lapsed"||(sup&&(b.status_step==="on_hold"||b.status_step==="notice")))) h+=`<div class="mi sub2" data-k="pdate">${b.paused_on?"Change":"Set"} paused date…</div>`;
     const m=document.createElement("div"); m.id="stc-m"; m.innerHTML=h; document.body.appendChild(m);
     const r=btn.getBoundingClientRect(), mh=m.offsetHeight;
     const up=r.bottom+6+mh>innerHeight&&r.top-6-mh>0;
@@ -72043,45 +72128,71 @@ body.cht-has #cc-ver{display:none!important}
   }
   async function write(bid,patch){
     patch.updated_at=new Date().toISOString();
-    const r=await sb.from("brands").update(patch).eq("id",bid).select("id,status,status_step,calendar_until");
+    const r=await sb.from("brands").update(patch).eq("id",bid).select("id,status,status_step,calendar_until"+(HX.pz?",paused_on":""));
     if(r.error||!r.data||!r.data.length){ toast((r.error&&r.error.message)||"Could not save","error"); return false; }
-    HX.st[bid]=Object.assign(HX.st[bid]||{},r.data[0]); try{ acRefresh(); }catch(e){} return true;
+    HX.st[bid]=Object.assign(HX.st[bid]||{},r.data[0]); try{ acRefresh(); }catch(e){} try{ if(window.du18Stale) du18Stale(); }catch(e){} return true;
   }
   async function pick(bid,k){
     const b=HX.st[bid]; if(!b) return;
     if(k==="lapsed"){ if(b.status!=="active") return; box(bid,"mark"); return; }
     if(k==="date"){ box(bid,"change"); return; }
+    if(k==="pdate"){ pbox(bid,b.status==="active"?b.status_step:"lapsed",true); return; }
     const step=k.startsWith("active:")?k.slice(7):null;
+    if(HX.pz&&(step==="on_hold"||step==="notice")){ if(b.status==="active"&&b.status_step===step) return; pbox(bid,step,false); return; }
     if(b.status==="active"){ if((b.status_step||null)===step||(!isSuperAdmin()&&!step)) return;
       if(await write(bid,{status_step:step})) toast("Saved."); return; }
     if(await write(bid,{status:"active",status_step:step})) toast("Marked Current.");
   }
   const addDays=(d,n)=>{ const t=new Date(d+"T00:00:00Z"); t.setUTCDate(t.getUTCDate()+n); return t.toISOString().slice(0,10); };
   const fmt=d=>{ try{ return new Date(d+"T00:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}); }catch(e){ return d; } };
+  /* the "Paused on" part, shared by both boxes */
+  const PAUSE_ON="Posts up to this day still count. Later ones do not.";
+  const pPart=(v,d,still)=>`<div class="l">Paused on</div><div class="pp">${(still?[["no","Still posting"]]:[]).concat([["t","Today"],["x","Pick a date"]]).map(([k,l])=>`<button type="button" data-z="${k}" class="${v===k?"on":""}">${l}</button>`).join("")}</div>
+        ${v==="x"?`<input type="date" class="zd" value="${d}">`:""}<div class="u">${v==="no"?"Everything keeps counting.":PAUSE_ON}</div>`;
+  function pbox(bid,step,only){
+    const b=HX.st[bid]; if(!b) return;
+    const nm=String((brands[bid]||{}).name||"This client"), lab=step==="lapsed"?"Past":((HX_ST.find(z=>z[0]===step)||[])[1]||"");
+    let v=b.paused_on?"x":step==="notice"?"no":"t", d=b.paused_on||"";
+    const w=document.createElement("div"); w.id="stc-bx";
+    const draw=()=>{ w.innerHTML=`<div class="bx"><h3>${escHtml(nm)}: ${lab}</h3>${pPart(v,d,step==="notice")}<div class="ft"><button type="button" data-a="no">Cancel</button><button type="button" class="k" data-a="go" ${v==="x"&&!d?"disabled":""}>Save</button></div></div>`;
+      const i=w.querySelector(".zd"); if(i) i.addEventListener("change",()=>{ d=i.value; draw(); }); };
+    draw(); document.body.appendChild(w);
+    w.addEventListener("click",async e=>{
+      if(e.target===w){ w.remove(); return; }
+      const z=e.target.closest("[data-z]"); if(z){ v=z.dataset.z; draw(); return; }
+      const a=e.target.closest("[data-a]"); if(!a) return;
+      if(a.dataset.a==="no"){ w.remove(); return; }
+      a.disabled=true; const patch={paused_on:v==="no"?null:v==="t"?acToday():d};
+      if(!only){ patch.status_step=step; if(b.status!=="active") patch.status="active"; }
+      if(await write(bid,patch)){ w.remove(); toast("Saved."); } else a.disabled=false;
+    });
+  }
   async function box(bid,mode){
     const b=HX.st[bid]; let name="This client";
     try{ const q=await sb.from("brands").select("name,calendar_until").eq("id",bid).single(); if(q.data){ name=q.data.name||name; b.calendar_until=q.data.calendar_until; } }catch(e){}
     const today=acToday(); const u0=mode==="change"&&b.calendar_until&&b.calendar_until>=today?b.calendar_until:"";
-    let pickV=u0?"x":"60", date=u0;
+    let pickV=u0?"x":"60", date=u0; const pz=HX.pz&&mode!=="change"; let zv=b.paused_on?"x":"t", zd=b.paused_on||"";
     const w=document.createElement("div"); w.id="stc-bx";
     const until=()=>pickV==="0"?null:pickV==="x"?(date||null):addDays(today,+pickV);
     const draw=()=>{
       const u=until();
-      w.innerHTML=`<div class="bx"><h3>${escHtml(mode==="change"?name+" in the Marketing Calendar":"Mark "+name+" as a past client")}</h3>
+      w.innerHTML=`<div class="bx"><h3>${escHtml(mode==="change"?name+" in the Marketing Calendar":"Mark "+name+" as a past client")}</h3>${pz?pPart(zv,zd,false)+'<div style="height:14px"></div>':""}
         <div class="l">Keep in Marketing Calendar for</div>
         <div class="pp">${[["30","30 days"],["60","60 days"],["90","90 days"],["x","Pick a date"],["0","Remove now"]].map(([k,l])=>`<button type="button" data-p="${k}" class="${pickV===k?"on":""}">${l}</button>`).join("")}</div>
         ${pickV==="x"?`<input type="date" min="${today}" value="${date}">`:""}
         <div class="u">${u?"Until "+fmt(u):pickV==="0"?"Leaves the Marketing Calendar today":"&nbsp;"}</div>
-        <div class="ft"><button type="button" data-a="no">Cancel</button><button type="button" class="k" data-a="go" ${pickV==="x"&&!date?"disabled":""}>${mode==="change"?"Save":"Mark as past client"}</button></div></div>`;
-      const di=w.querySelector("input[type=date]"); if(di) di.addEventListener("change",()=>{ date=di.value; draw(); });
+        <div class="ft"><button type="button" data-a="no">Cancel</button><button type="button" class="k" data-a="go" ${(pickV==="x"&&!date)||(pz&&zv==="x"&&!zd)?"disabled":""}>${mode==="change"?"Save":"Mark as past client"}</button></div></div>`;
+      const zi=w.querySelector(".zd"); if(zi) zi.addEventListener("change",()=>{ zd=zi.value; draw(); });
+      const di=w.querySelector("input[type=date]:not(.zd)"); if(di) di.addEventListener("change",()=>{ date=di.value; draw(); });
     };
     draw(); document.body.appendChild(w);
     w.addEventListener("click",async e=>{
       if(e.target===w){ w.remove(); return; }
+      const z=e.target.closest("[data-z]"); if(z){ zv=z.dataset.z; draw(); return; }
       const p=e.target.closest("[data-p]"); if(p){ pickV=p.dataset.p; draw(); return; }
       const a=e.target.closest("[data-a]"); if(!a) return;
       if(a.dataset.a==="no"){ w.remove(); return; }
-      a.disabled=true; const patch={calendar_until:until()}; if(mode!=="change") patch.status="lapsed";
+      a.disabled=true; const patch={calendar_until:until()}; if(mode!=="change") patch.status="lapsed"; if(pz) patch.paused_on=zv==="t"?acToday():zd;
       if(await write(bid,patch)){ w.remove(); toast(mode==="change"?"Saved.":"Marked Past."); } else a.disabled=false;
     });
   }
