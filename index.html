@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V124.1 Lisbon"/>
+<meta name="cc-tool-version" content="V124.2 Lisbon"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)||window.name==="cc-embed-cv"){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -15088,7 +15088,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V124.1 Lisbon";
+const TOOL_VERSION="V124.2 Lisbon";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -35080,7 +35080,7 @@ function momFactEditorHtml(d){
       oninput="momSet('location_name',this.value)">`;
   else if(k==="cc") body=`<label>CC team</label>
     <div class="mom-chips">${d.cc_people.map(id=>{ const pp=team.find(p=>p.id===id);
-      return chip(pp?pp.name:"Someone",`momCc('${escAttr(id)}',false)`); }).join("")}
+      return chip(pp?momPpLabel(pp):"Someone",`momCc('${escAttr(id)}',false)`); }).join("")}
       <input class="mom-pick" id="mom-pp-in" placeholder="Type a name" autocomplete="off"
         oninput="momPpKey('cc')" onfocus="momPpKey('cc')" onblur="setTimeout(momPpClose,60)"
         onkeydown="if(momPpNav(event))return;"></div>`;
@@ -35137,10 +35137,14 @@ let MOMPP=null, MOMPP_HITS=[], MOMPP_SEL=0, MOMPP_WHICH="";
 function momPpPool(which){
   const d=MOM.draft||{};
   const by=(a,b)=>String(a.name||"").localeCompare(String(b.name||""));
-  if(which==="cc") return (PEOPLE||[]).filter(pp=>pp.role!=="client"&&d.cc_people.indexOf(pp.id)<0).slice().sort(by);
+  /* V124.2 — Chirag, 23 Dec: the CC team list showed email handles ("chirag") and a test gmail account.
+     Show the name each person chose in Your profile, and only @communicationcrafts.com sign-ins. */
+  if(which==="cc") return (PEOPLE||[]).filter(pp=>pp.role!=="client"&&d.cc_people.indexOf(pp.id)<0&&/@communicationcrafts\.com$/i.test(pp.email||""))
+    .map(pp=>({...pp,label:momPpLabel(pp)})).sort((a,b)=>a.label.localeCompare(b.label));
   return (PLD.contacts||[]).filter(c=>d.client_contact_ids.indexOf(c.id)<0)
     .map(c=>({id:c.id,name:c.name||c.email||"Contact",role:"client",email:c.email})).sort(by);
 }
+function momPpLabel(pp){ const d=String(pp&&pp.dname||"").trim(); return d||String(pp&&pp.name||"").replace(/[._-]+/g," ").replace(/\b\w/g,c=>c.toUpperCase()); }
 function momPpClose(){ if(MOMPP){ MOMPP.remove(); MOMPP=null; } MOMPP_HITS=[]; MOMPP_SEL=0; }
 function momPpKey(which){
   const el=document.getElementById("mom-pp-in"); if(!el) return;
@@ -35148,7 +35152,7 @@ function momPpKey(which){
   momPpClose();
   MOMPP_WHICH=which;
   const pool=momPpPool(which);
-  const hits=(q?pool.filter(p=>String(p.name||"").toLowerCase().indexOf(q)>=0):pool).slice(0,8);
+  const hits=(q?pool.filter(p=>(String(p.label||"")+" "+String(p.name||"")).toLowerCase().indexOf(q)>=0):pool).slice(0,8);
   MOMPP_HITS=hits; MOMPP_SEL=0;
   if(!hits.length) return;
   const box=document.createElement("div");
@@ -35159,7 +35163,7 @@ function momPpKey(which){
       <span class="nav-av${pp.role==="client"?" client":""}" style="width:20px;height:20px;font-size:11px;${
         avatarSkin(pp.email||pp.name,pp.role==="client")}">${
         avatarInner(pp.email||pp.name,escAttr(String(pp.name||"?").slice(0,2).toUpperCase()))}</span>
-      <span class="bnm">${escHtml(pp.name)}</span></div>`).join("");
+      <span class="bnm">${escHtml(pp.label||pp.name)}</span></div>`).join("");
   const r=el.getBoundingClientRect();
   box.style.left=r.left+"px"; box.style.top=(r.bottom+4)+"px";
   document.body.appendChild(box); MOMPP=box;
