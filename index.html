@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V124.0 Lisbon"/>
+<meta name="cc-tool-version" content="V124.1 Lisbon"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)||window.name==="cc-embed-cv"){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -7719,7 +7719,9 @@ function socialDateEdit(id,value){
   if(!mo||!d)return;
   p.year=y||YEAR; p.month=mo; p.date=d;
   dbSaveSocialPost(p);
-  logActivity(id,`moved the post to ${d} ${(MN[mo]||"").slice(0,3)}`);
+  logActivity(id,`moved the post to ${d} ${(MN[mo]||"").slice(0,3)}${y&&y!==YEAR?" "+y:""}`);
+  /* V124.1 — Chirag, 23 Dec: a post moved into another year goes there, and the page follows it */
+  if(y&&y!==YEAR){ PE_ID=id; PE_JUMP=id; setYear(y); contentMonth=mo; if(typeof toast==="function") toast(`Moved to ${d} ${(MN[mo]||"").slice(0,3)} ${y}`); renderSocial(); buildContentSidebar(); return; }
   if(mo!==contentMonth){ contentMonth=mo; if(typeof toast==="function") toast(`Moved to ${d} ${(MN[mo]||"").slice(0,3)}`); }
   renderSocial(); buildContentSidebar();
 }
@@ -8251,7 +8253,7 @@ function socialEditForm(p){
   }
   return `<div style="background:var(--surface);border:1.5px solid #0EA5A5;border-radius:12px;overflow:hidden;">
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 14px;background:var(--surface2);border-bottom:1px solid var(--div);">
-      <label title="Move this post to another date" style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;"><i class="ti ti-calendar-event" style="font-size:14px;color:#0E8A8A;"></i><input class="fi" type="date" style="height:28px;font-size:12px;font-weight:600;width:136px;padding:0 8px;" min="${YEAR}-01-01" max="${YEAR}-12-31" value="${YEAR}-${String(p.month).padStart(2,"0")}-${String(p.date).padStart(2,"0")}" onchange="socialDateEdit('${p.id}',this.value)"/></label>
+      <label title="Move this post to another date" style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;"><i class="ti ti-calendar-event" style="font-size:14px;color:#0E8A8A;"></i><input class="fi" type="date" style="height:28px;font-size:12px;font-weight:600;width:136px;padding:0 8px;" min="${YEAR-1}-01-01" max="${YEAR+1}-12-31" value="${p.year||YEAR}-${String(p.month).padStart(2,"0")}-${String(p.date).padStart(2,"0")}" onchange="socialDateEdit('${p.id}',this.value)"/></label>
       <!-- ══ LINKED CAMPAIGN WAS HERE FOR ONE AFTERNOON ═══════════
            I moved it in from the deleted new-post window rather than
            lose a feature with it. Chirag: "I don't know where this came
@@ -15086,7 +15088,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V124.0 Lisbon";
+const TOOL_VERSION="V124.1 Lisbon";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -19453,9 +19455,12 @@ async function notifOpen(brandId,kind,postId){
   // if that post is not in the current working set
   const row=(NOTIF||[]).find(r=>r.post_id===postId);
   let month=(p&&p.month)||(row&&row.post_month);
-  /* V118.67 — posts of a brand you are not on are no longer in memory */
-  if(!month){ try{ const q=await sb.from("social_posts").select("month").eq("id",postId).maybeSingle(); if(q&&q.data) month=q.data.month; }catch(e){} }
+  let pyear=(p&&p.year)||null;
+  /* V118.67 — posts of a brand you are not on are no longer in memory.
+     V124.1 — Chirag, 23 Dec: a Jan 2027 post opened Jan 2026. Read the post's year too. */
+  if(!month||!pyear){ try{ const q=await sb.from("social_posts").select("month,year").eq("id",postId).maybeSingle(); if(q&&q.data){ month=month||q.data.month; pyear=q.data.year||null; } }catch(e){} }
   if(!month) return;
+  if(pyear&&pyear!==YEAR) setYear(pyear);
   notifBrand(brandId,"content");
   socialLayer=true; contentMonth=month; setView("content");
   fbOpen[postId]=true; fbMarkSeen(postId);
@@ -22762,11 +22767,12 @@ async function openDeepLink(){
     return;
   }
 
-  const r=await sb.from("social_posts").select("id,brand_id,month")
+  const r=await sb.from("social_posts").select("id,brand_id,month,year")
             .eq("id",d.post).is("deleted_at",null).maybeSingle();
   const row=r&&r.data;
   if(!row||!brands[row.brand_id]){ toast("That post is not available to you","err"); return; }
   pickBrand(row.brand_id);
+  if(row.year&&row.year!==YEAR) setYear(row.year);   // V124.1 — open the post's own year
   socialLayer=true; contentMonth=row.month; setView("content");
   fbOpen[d.post]=true;
   await fbEnsureLoaded(d.post);
