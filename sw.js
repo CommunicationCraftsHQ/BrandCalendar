@@ -17,6 +17,9 @@
    V122.11 (12 Dec 2026): team chat alerts. A chat alert is skipped while
    the Calendar is open and in front — the page shows its own pop-up then.
    Mark as read on a chat alert marks that chat read.
+
+   V124.0 (22 Dec 2026): an alert for a prospect's meeting opens the Sales Desk
+   and leaves an open Calendar where it is.
    ═══════════════════════════════════════════════════════════════════ */
 const ICON  = 'icons/marketing-calendar/favicon-192x192.png?v=champagneF7';
 const BADGE = 'icons/marketing-calendar/badge-96.png?v=1';
@@ -120,7 +123,9 @@ self.addEventListener('notificationclick', (e) => {
       const u = new URL(w.url);
       return u.origin === self.location.origin && (u.pathname === home || u.pathname === home + 'index.html');
     });
-    if (cal) {
+    const t = new URL(url, self.registration.scope);
+    const mine = t.origin === self.location.origin && (t.pathname === home || t.pathname === home + 'index.html');
+    if (cal && mine) {
       // the Calendar is already open: bring it forward and let it move
       // to the task itself, without reloading the page
       await cal.focus();
