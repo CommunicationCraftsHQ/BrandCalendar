@@ -1,4 +1,4 @@
-/* name="cc-tool-version" content="V1.2" — the kit's Conversation. Read by deploy.js from the first 8,000 bytes. */
+/* name="cc-tool-version" content="V1.3" — the kit's Conversation. Read by deploy.js from the first 8,000 bytes. */
 /* ══ CC SUITE KIT · CONVERSATION ═════════════════════════════════════
    V1.0 · 26 Dec 2026 · Chirag, 26 Dec ("CC Suite kit: versions and
    variations, starting with Conversation"), option A, plan 1.
@@ -29,7 +29,7 @@
    ════════════════════════════════════════════════════════════════════ */
 (function (root) {
   "use strict";
-  var VERSION = "V1.2";
+  var VERSION = "V1.3";
 
   /* The options a variation can switch off. Everything is on in the main
      item; a variation lists only what it turns off. */
@@ -40,6 +40,7 @@
   };
   /* the changes, newest first — the Kit page reads this */
   var CHANGES = [
+    { v: "V1.3", on: "26 Dec 2026", what: "Promotion and Creative confirmed on the kit: they draw their conversation with the same code as a task, so they moved with it in V1.0." },
     { v: "V1.2", on: "26 Dec 2026", what: "New switch: card on hover. Off in Chat, so a chat shows only the reaction row on hover." },
     { v: "V1.1", on: "26 Dec 2026", what: "The capsule (reactions, reply, pencil, bin) moves into the kit. 1:1 chats move onto the Chat variation." },
     { v: "V1.0", on: "26 Dec 2026", what: "First version, made from the task conversation. Chat added as a variation." }
@@ -52,8 +53,8 @@
   var USED_IN = [
     { tool: "Marketing Calendar", colour: "#C8102E", place: "Task", variation: "conversation", state: "live", note: "Deliver and milestone dividers are the task's add-ons" },
     { tool: "All tools", colour: "#4B5563", place: "1:1 Chat", variation: "chat", state: "live", note: "" },
-    { tool: "Marketing Calendar", colour: "#C8102E", place: "Promotion", variation: "conversation", state: "behind", note: "Same as tasks, not moved yet" },
-    { tool: "Marketing Calendar", colour: "#C8102E", place: "Creative", variation: "conversation", state: "behind", note: "Same as tasks, not moved yet" },
+    { tool: "Marketing Calendar", colour: "#C8102E", place: "Promotion", variation: "conversation", state: "live", note: "Same as a task, without Deliver" },
+    { tool: "Marketing Calendar", colour: "#C8102E", place: "Creative", variation: "conversation", state: "live", note: "Same as a task, without Deliver" },
     { tool: "Marketing Calendar", colour: "#C8102E", place: "Post feedback", variation: "", state: "own", note: "Adds rounds and resolve" },
     { tool: "Marketing Calendar", colour: "#C8102E", place: "Meeting", variation: "", state: "own", note: "Its own build" },
     { tool: "Marketing Calendar", colour: "#C8102E", place: "Mood board item", variation: "", state: "own", note: "Its own small build" },
