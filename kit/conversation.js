@@ -1,8 +1,8 @@
-/* name="cc-tool-version" content="V1.1" — the kit's Conversation. Read by deploy.js from the first 8,000 bytes. */
+/* name="cc-tool-version" content="V1.2" — the kit's Conversation. Read by deploy.js from the first 8,000 bytes. */
 /* ══ CC SUITE KIT · CONVERSATION ═════════════════════════════════════
-   V1.0 · 27 Dec 2026 · Chirag, 26 Dec ("CC Suite kit: versions and
+   V1.0 · 26 Dec 2026 · Chirag, 26 Dec ("CC Suite kit: versions and
    variations, starting with Conversation"), option A, plan 1.
-   V1.1 · 27 Dec 2026 · the capsule (the hover row: reactions, reply,
+   V1.1 · 26 Dec 2026 · the capsule (the hover row: reactions, reply,
    pencil, bin) moves into the kit from the Calendar, unchanged; the Chat
    variation (1:1 chats) draws its messages here; a look of its own for
    places that do not carry the Calendar's stylesheet (.ccv).
@@ -29,19 +29,39 @@
    ════════════════════════════════════════════════════════════════════ */
 (function (root) {
   "use strict";
-  var VERSION = "V1.1";
+  var VERSION = "V1.2";
 
   /* The options a variation can switch off. Everything is on in the main
      item; a variation lists only what it turns off. */
-  var OPTIONS = ["writing", "tags", "attach", "upload", "react", "reply", "edit"];
+  var OPTIONS = ["writing", "tags", "attach", "upload", "react", "reply", "edit", "lift"];
   var VARIATIONS = {
     conversation: { label: "Conversation", off: [] },
-    chat:         { label: "Chat",         off: ["attach", "upload"] }
+    chat:         { label: "Chat",         off: ["attach", "upload", "lift"] }
   };
   /* the changes, newest first — the Kit page reads this */
   var CHANGES = [
-    { v: "V1.1", on: "27 Dec 2026", what: "The capsule (reactions, reply, pencil, bin) moves into the kit. 1:1 chats move onto the Chat variation." },
-    { v: "V1.0", on: "27 Dec 2026", what: "First version, made from the task conversation. Chat added as a variation." }
+    { v: "V1.2", on: "26 Dec 2026", what: "New switch: card on hover. Off in Chat, so a chat shows only the reaction row on hover." },
+    { v: "V1.1", on: "26 Dec 2026", what: "The capsule (reactions, reply, pencil, bin) moves into the kit. 1:1 chats move onto the Chat variation." },
+    { v: "V1.0", on: "26 Dec 2026", what: "First version, made from the task conversation. Chat added as a variation." }
+  ];
+  /* the Kit page reads these: what each option is called, and every place a
+     conversation lives today. "live" = loads this file, so it is always on the
+     newest version; "behind" = the same build, not moved yet; "own" = its own copy. */
+  var LABELS = { writing: "Writing tools", tags: "@ tags", attach: "Attachments", upload: "File upload",
+    react: "Reactions", reply: "Reply", edit: "Edit, delete", lift: "Card on hover" };
+  var USED_IN = [
+    { tool: "Marketing Calendar", colour: "#C8102E", place: "Task", variation: "conversation", state: "live", note: "Deliver and milestone dividers are the task's add-ons" },
+    { tool: "All tools", colour: "#4B5563", place: "1:1 Chat", variation: "chat", state: "live", note: "" },
+    { tool: "Marketing Calendar", colour: "#C8102E", place: "Promotion", variation: "conversation", state: "behind", note: "Same as tasks, not moved yet" },
+    { tool: "Marketing Calendar", colour: "#C8102E", place: "Creative", variation: "conversation", state: "behind", note: "Same as tasks, not moved yet" },
+    { tool: "Marketing Calendar", colour: "#C8102E", place: "Post feedback", variation: "", state: "own", note: "Adds rounds and resolve" },
+    { tool: "Marketing Calendar", colour: "#C8102E", place: "Meeting", variation: "", state: "own", note: "Its own build" },
+    { tool: "Marketing Calendar", colour: "#C8102E", place: "Mood board item", variation: "", state: "own", note: "Its own small build" },
+    { tool: "Production Planner", colour: "#F59E0B", place: "Shoot notes", variation: "", state: "own", note: "Its own list of notes" },
+    { tool: "Sales Desk", colour: "#1F6FEB", place: "Hot lead notes", variation: "", state: "own", note: "Notes mixed with status changes" },
+    { tool: "Sales Desk", colour: "#1F6FEB", place: "For review", variation: "", state: "own", note: "One comment per review, no thread" },
+    { tool: "People & Access", colour: "#374151", place: "Help desk", variation: "", state: "own", note: "Its own list of messages" },
+    { tool: "MarTech", colour: "#2E8B57", place: "Dashboards · Work", variation: "", state: "own", note: "Client view, client-side messages only" }
   ];
   /* what a variation has on, as one object: {writing:true, attach:false, ...} */
   function opts(name) {
@@ -155,7 +175,7 @@
     var txt = String(rp.rest || "").replace(/<[^>]*>/g, "").trim() || /<img/i.test(rp.rest || "");
     var capsule = h.capsule ? cap({ mid: m.id, react: mayRx ? (h.react || []) : null, mine: mayRx ? h.rx(m).mine : null,
       reply: o.reply && !!h.act.reply && h.canReact(m), own: isMine, extra: h.capExtra ? h.capExtra(m) : "", act: h.act }) : "";
-    return '<div class="th-m tm' + (cli ? " cli" : "") + (me ? " me" : "") + (r.cont ? " cont" : "") + (m._pending ? " pend" : "") + '" data-mid="' + h.attr(m.id) + '">\n    '
+    return '<div class="th-m tm' + (cli ? " cli" : "") + (me ? " me" : "") + (r.cont ? " cont" : "") + (m._pending ? " pend" : "") + (o.lift === false ? " nolift" : "") + '" data-mid="' + h.attr(m.id) + '">\n    '
       + (r.cont ? "" : '<div class="tm-who">' + h.face(m, side) + "<b>" + who + "</b>\n      "
         + (kind ? '<span class="th-kind' + (cli ? " cli" : "") + '">' + kind + "</span>" : "") + "\n      "
         + by + '<span class="th-when">' + when + (m.edited_at ? " · edited" : "") + tail + "</span></div>")
@@ -188,8 +208,13 @@
     ".ccv .th-t{display:block;max-width:100%;padding:10px 13px;border-radius:12px;background:#F6F5F2;line-height:21.6px;overflow-wrap:anywhere;white-space:normal}",
     ".ccv .th-m.tm:not(.cont) .th-t{border-radius:4px 12px 12px}",
     ".ccv .th-m.tm.me .th-t{background:#FFF1EF}",
-    ".ccv .th-m.tm:hover .th-t{background:#F1EFEA}",
-    ".ccv .th-m.tm.me:hover .th-t{background:#FFE6E2}",
+    ".ccv .th-m.tm:not(.nolift):hover .th-t{background:#F1EFEA}",
+    ".ccv .th-m.tm.me:not(.nolift):hover .th-t{background:#FFE6E2}",
+    /* lift switched off (Chat, V1.2): no card on hover, only the reaction row; wins over the Calendar's own task rule */
+    ".ccv .th-m.tm.nolift:hover,.ccv .th-m.tm.nolift:has(> .cap.on){background:transparent!important;box-shadow:inset 0 1px 0 #F1EFEA!important}",
+    ".ccv .th-m.tm.nolift.cont:hover,.ccv .th-m.tm.nolift.cont:has(> .cap.on),.ccv .th-div + .th-m.tm.nolift:hover{box-shadow:none!important}",
+    ".ccv .th-m.tm.nolift:hover .th-t{background:#F6F5F2!important}",
+    ".ccv .th-m.tm.me.nolift:hover .th-t{background:#FFF1EF!important}",
     ".ccv .th-t ul,.ccv .th-t ol{margin:4px 0;padding-left:22px}.ccv .th-t li{margin:2px 0}",
     ".ccv .th-t a{color:#2B5FB0;text-decoration:none;font-weight:600}.ccv .th-t a:hover{text-decoration:underline}",
     ".ccv .th-t p{margin:0}",
@@ -222,5 +247,5 @@
     var st = document.createElement("style"); st.id = "ccconv-css"; st.textContent = CSS; document.head.appendChild(st);
   }
 
-  root.CCConv = { VERSION: VERSION, OPTIONS: OPTIONS, VARIATIONS: VARIATIONS, CHANGES: CHANGES, opts: opts, list: list, row: row, cap: cap, css: css, sameRun: sameRun };
+  root.CCConv = { VERSION: VERSION, OPTIONS: OPTIONS, VARIATIONS: VARIATIONS, CHANGES: CHANGES, LABELS: LABELS, USED_IN: USED_IN, opts: opts, list: list, row: row, cap: cap, css: css, sameRun: sameRun };
 })(typeof window !== "undefined" ? window : this);
