@@ -45,11 +45,12 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V124.7 Lisbon"/>
+<meta name="cc-tool-version" content="V124.8 Lisbon"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)||window.name==="cc-embed-cv"){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important} html.cc-embed #cht-row,html.cc-embed #cht-side,html.cc-embed #cht-win,html.cc-embed #cht-toast{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="kit/conversation.js"></script><!-- V124.8 — the kit's Conversation, loaded live from one address (Chirag, 26 Dec 2026, option A) -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
 <!-- HELSINKI, 17 Aug 2026: the shared look now lives in ONE file that every
      tool loads. The rules that used to sit in the block below are in there,
@@ -13631,60 +13632,42 @@ function brBackToRow(id){
 function brTabTo(e,k){ if(e){ e.preventDefault(); e.stopPropagation(); } BR_TAB=k; render(); }
 function brTask(){ return BR.tasks.find(t=>t.id===TASK.id)||((typeof PR_CTASK!=="undefined"&&PR_CTASK&&PR_CTASK.id===TASK.id)?PR_CTASK:null)||((typeof PR_TASK!=="undefined"&&PR_TASK&&PR_TASK.id===TASK.id)?PR_TASK:null); }   /* V118.86/87 — an open promotion or creative stands in as a task */
 
-/* ── the thread, with milestone dividers derived from the work ──────*/
-function threadHtml(t,msgs){
-  const ms=brMsFor(t.id);
-  /* A divider belongs where a milestone was APPROVED, not where it was
-     due — the due date is a plan and the approval is what happened. */
-  const marks=ms.filter(m=>m.approved_at)
-    .map((m,i)=>({at:m.approved_at,label:`${i+1} · ${m.name} · approved ${fmtShort(m.approved_at)}`}))
-    .sort((a,b)=>String(a.at).localeCompare(String(b.at)));
-  /* V108.7 — THE BRIEF IS NOT A MESSAGE AND NO LONGER PRETENDS TO BE.
-     It was drawn as one by the person who owns the task, which on an
-     imported task is nobody — so it arrived with a dash for a name and
-     the word Team beside it. It is pinned above the conversation now,
-     where it belongs, and this draws only what people actually wrote. */
-  const rows=[];
-  let mi=0, prev=null;
-  for(const m of (msgs||TASK.msgs)){
-    while(mi<marks.length && String(marks[mi].at)<=String(m.created_at)){
-      rows.push(`<div class="th-div"><span>${escHtml(marks[mi].label)}</span></div>`); mi++; prev=null;
-    }
-    /* 10 Oct — one person's run of messages shares one name line, the
-       way a chat app reads: same author, nothing between, within 20 min */
-    const cont=!!(prev && (prev.author_id||prev.author_name)===(m.author_id||m.author_name)
-      && prev.author_kind===m.author_kind
-      && (new Date(m.created_at)-new Date(prev.created_at))<20*60*1000);
-    rows.push(msgHtml(m,{cont}));
-    prev=m;
-  }
-  while(mi<marks.length){ rows.push(`<div class="th-div"><span>${escHtml(marks[mi].label)}</span></div>`); mi++; }
-  return rows.join("");
-}
-function msgHtml(m,o){
-  o=o||{};
-  const client=m.author_kind==="client";
-  const who=escHtml(nameShow(m.author_name,m.author_email,m.author_kind)||brPersonName(m.author_id)||"someone");
-  /* POSTED AS THE CLIENT, AND SAYING SO. Social loses this today: the
-     Ac Manager types what the client said on a call and the thread then
-     claims the client wrote it. The database refuses a client message
-     with no entered_by, and this line is why. */
-  const chg=taskReplyOf(m.body).chg;   /* V118.79 — a change note says how it was heard */
-  const by=chg&&m.entered_by?`<span class="th-by">· recorded by ${escHtml(brPersonName(m.entered_by))}</span>`
-    :client&&m.entered_by&&m.entered_by!==m.author_id?`<span class="th-by">· added by ${escHtml(brPersonName(m.entered_by))}, from a call</span>`:"";
-  /* THE BRIEF IS NOT A MESSAGE. It is drawn at the top of every thread
-     out of branding_tasks.brief and has no post_comments row at all, so
-     it gets no actions — Edit on it would look like it edits the brief
-     and would edit nothing. "Edit details" in the side panel does that. */
-  if(m._brief) return `<div class="th-m">
+/* ══ V124.8 · THE CONVERSATION IS THE KIT'S — Conversation V1.0 ═══════
+   Chirag, 26 Dec 2026 (kit versions and variations, option A, plan 1).
+   The list of messages is drawn by kit/conversation.js (CCConv), loaded
+   live from one address in <head>; this file no longer keeps its own copy.
+   What is the task's and nobody else's is handed over as ADD-ONS in the
+   host below: milestone dividers, the client side, the recorded-by line,
+   the pinned brief, deliveries and creatives in a reply. The look did not
+   change: the kit writes the same markup this file used to. */
+function taskConvHost(t){
+  return {
+    esc:escHtml, attr:escAttr,
+    /* add-on · a divider where a milestone was APPROVED, not where it was due */
+    marks: t?()=>brMsFor(t.id).filter(m=>m.approved_at)
+      .map((m,i)=>({at:m.approved_at,label:`${i+1} · ${m.name} · approved ${fmtShort(m.approved_at)}`}))
+      .sort((a,b)=>String(a.at).localeCompare(String(b.at))):null,
+    who:m=>nameShow(m.author_name,m.author_email,m.author_kind)||brPersonName(m.author_id)||"someone",
+    face:(m,side)=>brFace(m.author_id,"",side==="cli"),
+    /* add-on · the client's side */
+    side:m=>m.author_kind==="client"?"cli":"",
+    kind:m=>m.author_kind==="client"?"Client":"Team",
+    /* add-on · posted as the client, and saying so; a change note says how it was heard */
+    by:m=>{ const client=m.author_kind==="client", chg=taskReplyOf(m.body).chg;
+      return chg&&m.entered_by?`<span class="th-by">· recorded by ${escHtml(brPersonName(m.entered_by))}</span>`
+        :client&&m.entered_by&&m.entered_by!==m.author_id?`<span class="th-by">· added by ${escHtml(brPersonName(m.entered_by))}, from a call</span>`:""; },
+    when:fmtWhen, body:fbBody,
+    /* add-on · the brief is not a message and gets no actions */
+    special:m=>m._brief?`<div class="th-m">
     ${brFace(m.author_id)}
     <div class="th-b">
-      <div class="th-h"><b>${who}</b>
+      <div class="th-h"><b>${escHtml(nameShow(m.author_name,m.author_email,m.author_kind)||brPersonName(m.author_id)||"someone")}</b>
         <span class="th-kind">Team</span>
         <span class="th-when">${m.created_at?fmtWhen(m.created_at):""}</span></div>
       <div class="th-t">${fbBody(m.body||"")}</div>
-    </div></div>`;
-  if(TASK_EDITING===m.id) return `<div class="th-m">
+    </div></div>`:"",
+    editing:m=>TASK_EDITING===m.id,
+    editBox:m=>{ const client=m.author_kind==="client"; return `<div class="th-m">
     ${brFace(m.author_id,"",client)}
     <div class="th-b">
       <div id="th-edit-${escAttr(m.id)}" class="ccw rt" contenteditable="true" data-nodraft="1"
@@ -13694,46 +13677,29 @@ function msgHtml(m,o){
       <div style="display:flex;gap:6px;margin-top:7px;">
         <button class="btn btn-p btn-sm" onclick="taskSaveEdit('${escAttr(m.id)}')">Save</button>
         <button class="btn btn-g btn-sm" onclick="taskCancelEdit()">Cancel</button></div>
-    </div></div>`;
-  const counts={}; taskRxFor(m.id).forEach(r=>counts[r.emoji]=(counts[r.emoji]||0)+1);
-  const shown=REACTIONS_SHOWN.filter(e=>counts[e]).map(e=>
-    `<span class="has${taskMyRx(m.id,e)?" mine":""}" onclick="taskToggleRx('${escAttr(m.id)}','${e}')"
-       title="${taskRxFor(m.id).filter(r=>r.emoji===e).map(r=>escAttr(r.actor_name)).join(", ")}">${e} ${counts[e]}</span>`).join("");
-  const add=canComment()?`<span class="th-addrx">${REACTIONS.map(e=>
-    `<span onclick="taskToggleRx('${escAttr(m.id)}','${e}')" title="React">${e}</span>`).join("")}</span>`:"";
-  /* Edit and Delete on your OWN message only, and fbIsMine is the same
-     test the post chat uses — one answer to "is this mine", so the two
-     threads cannot come to disagree about it. */
-  const own=taskMsgMine(m)?`<button onclick="taskStartEdit('${escAttr(m.id)}')">Edit</button>
-      <button onclick="taskDeleteMsg('${escAttr(m.id)}')">Delete</button>`:"";
-  /* LYON — the same Download the post chat has, on the same terms. A task
-     thread is where a creative reaches the client for approval, so leaving
-     it out here would have left the feature half-built in the place it was
-     actually asked for. */
-  /* 10 Oct — Download lives on each file and as "Download all" under the
-     set, so it is no longer a third place on the message's own row */
-  const dl="";
-  const acts=`<div class="th-acts${shown?" always":""}">
-      <span class="th-rx">${shown}${add}</span><span class="rgt">${dl}${own}</span></div>`;
-  /* 10 Oct — MESSAGES C. The picture sits on the name line; everything
-     this person posted hangs under it. A continuing message has no name
-     line of its own. A reply to a file carries the file above its words. */
-  const rp=taskReplyOf(m.body), mine=(brIsClient()?client:!client)&&fbIsMine(m);
-  const when=m.created_at?fmtWhen(m.created_at):"";
-  return `<div class="th-m tm${client?" cli":""}${mine?" me":""}${o.cont?" cont":""}${m._pending?" pend":""}" data-mid="${escAttr(m.id)}">
-    ${o.cont?"":`<div class="tm-who">${brFace(m.author_id,"",client)}<b>${who}</b>
-      <span class="th-kind${client?" cli":""}">${client?"Client":"Team"}</span>
-      ${by}<span class="th-when">${when}${m.edited_at?" · edited":""}</span></div>`}
-    <div class="tm-b">
-      ${rp.aid?taskReplyQuote(rp.aid):rp.mid?taskReplyQuoteMsg(rp.mid):rp.chg?dlvChgQuote(rp.chg):rp.cr?prCrMsgCard(rp.cr):""}
-      ${!rp.cr&&(String(rp.rest||"").replace(/<[^>]*>/g,"").trim()||/<img/i.test(rp.rest||""))
-        ?`<div class="th-t" title="${escAttr(when)}">${fbBody(rp.rest)}${o.cont&&m.edited_at?` <span class="tm-ed">· edited</span>`:""}</div>`:""}
-      ${taskFilesHtml(m)
-       +uploadLiveBlock("message",m.id)
-       +uploadFailBlock("message",m.id)}
-      ${acts}
-    </div></div>`;
+    </div></div>`; },
+    /* add-on · a reply to a file or a message, a delivery change note, a creative's card */
+    reply:m=>{ const rp=taskReplyOf(m.body);
+      return {quote:rp.aid?taskReplyQuote(rp.aid):rp.mid?taskReplyQuoteMsg(rp.mid):rp.chg?dlvChgQuote(rp.chg):rp.cr?prCrMsgCard(rp.cr):"",
+        rest:rp.rest, hasCard:!!rp.cr}; },
+    files:m=>taskFilesHtml(m)+uploadLiveBlock("message",m.id)+uploadFailBlock("message",m.id),
+    rx:m=>({list:taskRxFor(m.id), mine:e=>taskMyRx(m.id,e)}),
+    canReact:()=>canComment(), react:REACTIONS, shown:REACTIONS_SHOWN,
+    mine:m=>taskMsgMine(m),
+    meSide:m=>{ const client=m.author_kind==="client"; return (brIsClient()?client:!client)&&fbIsMine(m); },
+    act:{react:"taskToggleRx",edit:"taskStartEdit",del:"taskDeleteMsg"}
+  };
 }
+const CONV_MISSING=`<div class="th-div"><span>The conversation could not load. Reload the page.</span></div>`;
+function threadHtml(t,msgs){
+  if(!window.CCConv) return CONV_MISSING;
+  return CCConv.list(msgs||TASK.msgs,taskConvHost(t),CCConv.opts("conversation"));
+}
+function msgHtml(m,o){
+  if(!window.CCConv) return CONV_MISSING;
+  return CCConv.row(m,taskConvHost(brTask()),CCConv.opts("conversation"),o||{});
+}
+
 /* ══ 10 Oct · FILES ON A MESSAGE, AND REPLYING TO ONE ═════════════════
    Chirag picked mockup 03's option B: a picture is a large tile, any other
    file is a page tile with its type, and hovering any tile gives Review,
@@ -15088,7 +15054,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V124.7 Lisbon";
+const TOOL_VERSION="V124.8 Lisbon";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
