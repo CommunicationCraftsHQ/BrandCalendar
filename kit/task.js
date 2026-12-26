@@ -1,0 +1,114 @@
+/* name="cc-tool-version" content="V1.0" — the kit's Task. Read by deploy.js from the first 8,000 bytes. */
+/* ══ CC SUITE KIT · TASK ═════════════════════════════════════════════
+   V1.0 · 26 Dec 2026 · Chirag, 26 Dec: outcomes are worked exactly like
+   tasks, so the task table and the opened task become a kit item first
+   (option B). Every tool draws a task-like thing from here.
+
+   TWO FILES, LOADED LIVE from https://communicationcraftshq.github.io/BrandCalendar/kit/
+     task.css  the look: the table, the row, the group band, the opened
+               row, its tabs and icon buttons, the brief, the thread sheet
+     task.js   this file: the markup shells
+   Each version is also published as task-V<n>.js / task-V<n>.css and
+   never changed again.
+
+   WHAT LIVES HERE: the frame of a row (colour bar, caret, name, the
+   cells in their order, the ··· slot), the group band, the opened row
+   (tabs, icon buttons, the brief strip, the sheet, the body, the message
+   box slot) and the brief card.
+   WHAT DOES NOT: the cells' contents and every menu. The place passes
+   them in (a host), so the Calendar's steps, deliveries and owner menus
+   stay the Calendar's, and People & Access passes its own.
+
+   The conversation inside is the kit's Conversation (kit/conversation.js).
+   A variation is Task with options switched off. Never a copy.
+   ════════════════════════════════════════════════════════════════════ */
+(function (root) {
+  "use strict";
+  var VERSION = "V1.0";
+  var OPTIONS = ["project", "status", "steps", "deliveries", "owner", "due", "link", "team", "client", "files", "brief", "history", "rail"];
+  var LABELS = { project: "Project", status: "Status", steps: "Milestones", deliveries: "Deliveries", owner: "Owner",
+    due: "Due", link: "Link", team: "Team", client: "Client tab", files: "Files tab", brief: "Brief tab",
+    history: "History tab", rail: "Deliveries panel" };
+  var VARIATIONS = {
+    task:    { label: "Task",    off: ["team"] },
+    outcome: { label: "Outcome", off: ["project", "steps", "deliveries", "link", "client", "rail"] }
+  };
+  var CHANGES = [
+    { v: "V1.0", on: "26 Dec 2026", what: "First version, made from the Calendar's task table and opened task. Outcome added as a variation." }
+  ];
+  var USED_IN = [
+    { tool: "Marketing Calendar", colour: "#C8102E", place: "Tasks", variation: "task", state: "live", note: "Steps, deliveries and the owner menu are the Calendar's add-ons" },
+    { tool: "People & Access", colour: "#374151", place: "Outcomes", variation: "outcome", state: "behind", note: "Next: built on this item" }
+  ];
+  function opts(name) {
+    var v = VARIATIONS[name] || VARIATIONS.task, o = {};
+    OPTIONS.forEach(function (k) { o[k] = v.off.indexOf(k) < 0; });
+    o.variation = VARIATIONS[name] ? name : "task";
+    return o;
+  }
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+
+  /* ── one row ──────────────────────────────────────────────────────
+     Every value arrives ready to print (escaped by the place):
+     r = { titleAttr, titleHtml, colour, openColour, dim, open, grip:{start,over,drop,end}|null,
+           onclick, badges:[html…], cells:[html…] in column order, menu }          */
+  function row(r) {
+    var g = r.grip;
+    return `<div class="brl-tr${r.dim ? ' dim' : ''}${g ? ' drg' : ''}${r.open ? ' opened' : ''}"
+    ${r.open ? `style="--brpj:${r.openColour}"` : ''}
+    onclick="${r.onclick}"
+    ${g ? `draggable="true" ondragstart="${g.start}" ondragover="${g.over}"
+      ondrop="${g.drop}" ondragend="${g.end}"` : ''}>
+    <div class="brl-sp" style="${r.colour ? `background:${r.colour}` : ''}"></div>
+    ${g ? '<span class="brl-grip" title="Drag to reorder"><i class="ti ti-grip-vertical"></i></span>' : ''}
+    <span class="brl-car">${r.open ? '⌄' : '›'}</span>
+    <div class="brl-nm"><span class="nmt" title="${r.titleAttr}">${r.titleHtml}</span>
+      ${(r.badges || []).join('\n      ')}</div>
+    ${r.cells.join('\n    ')}
+    ${r.menu}</div>`;
+  }
+
+  /* ── a group band (a project for a task, a group for an outcome) ── */
+  function band(b) {
+    return `<div class="brl-ph" data-pj="${b.id}"${b.attrs || ''}><div class="brl-sp" style="background:${b.colour};min-height:34px"></div>
+          <div class="pl"><span class="brl-pj" style="color:${b.colour}">◧ ${b.name}</span>
+          <small>${b.sub}</small></div></div>`;
+  }
+
+  /* ── the brief card ───────────────────────────────────────────────
+     p = { open, extraCls, edit (onclick or ""), more (onclick or ""), body (ready html) } */
+  function briefPin(p) {
+    if (!p.body) return "";
+    return `<div class="br-pin bb${p.open ? " open" : ""}${p.extraCls || ""}">
+    <div class="lbl">Brief<span class="act">${p.edit ? `<span onclick="event.stopPropagation();${p.edit}">Edit</span>` : ""}${p.more ? `<span onclick="${p.more}">${p.open ? "less" : "more"}</span>` : ""}</span></div>
+    <div class="bx">${p.body}</div></div><div class="br-start">Conversation</div>`;
+  }
+
+  /* ── the opened row ───────────────────────────────────────────────
+     p = { colour, tabs:[{k,label,on,onclick,tail}], icons: html, sheet: bool,
+           strip: words for the brief strip, body: html, composer: html }   */
+  function open(p) {
+    var tabs = p.tabs.map(function (t) {
+      return `<span class="${t.on ? "on" : ""}" onclick="${t.onclick}">${t.label}${t.tail || ""}</span>`;
+    });
+    return `<div class="br-open" style="--brpj:${p.colour}"><div class="br-in">
+    <div class="br-tabs">
+      ${tabs.join("\n      ")}
+      <span class="br-gap"></span>
+      ${p.icons}
+    </div>
+    ${p.sheet
+      ? `<div class="th-sheet"><div class="th-strip" onclick="thStripTop(event)"><span class="k">Brief</span><span class="tx">${p.strip}</span><span class="go"><i class="ti ti-arrow-up"></i> Back to brief</span></div>${p.body}${p.composer}</div>`
+      : p.body + p.composer}</div></div>`;
+  }
+
+  /* the look, for a place that is not the Calendar (the Calendar links task.css itself) */
+  var CSS_URL = "https://communicationcraftshq.github.io/BrandCalendar/kit/task.css";
+  function css() {
+    if (typeof document === "undefined" || document.getElementById("cctask-css")) return;
+    var l = document.createElement("link"); l.id = "cctask-css"; l.rel = "stylesheet"; l.href = CSS_URL; document.head.appendChild(l);
+  }
+
+  root.CCTask = { VERSION: VERSION, OPTIONS: OPTIONS, LABELS: LABELS, VARIATIONS: VARIATIONS, CHANGES: CHANGES, USED_IN: USED_IN,
+    opts: opts, row: row, band: band, briefPin: briefPin, open: open, css: css };
+})(typeof window !== "undefined" ? window : this);
