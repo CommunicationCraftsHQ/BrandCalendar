@@ -1,4 +1,4 @@
-/* name="cc-tool-version" content="V1.3" — the kit's live widgets: Sales and Production. */
+/* name="cc-tool-version" content="V1.4" — the kit's live widgets: Sales and Production. */
 /* ══ CC SUITE KIT · WIDGETS ══════════════════════════════════════════
    V1.0 · 27 Dec 2026 · Chirag approved mockup "01 - Outcome widgets".
    V1.1 · 27 Dec 2026 · option money:false — the Marketing Calendar shows % only, never an amount.
@@ -12,18 +12,24 @@
             head:false   no title row (the Client Centre's dashboard frame draws its own)
             list:false   no "Not billed yet" list · chart:false  no bars
             listTitle, listEmpty  the list's words (the Client Centre says "in Q3" for a longer period)
+   V1.4 · 27 Dec 2026 · Chirag approved mockup "04 - Sales widget by revenue stream":
+          the month's billing per revenue stream under the big figure (rupees and % of each stream's
+          target; % only without money), a stream on each "Not billed yet" entry, no subtitle, the count
+          line short and under the list, no due dates, and one colour rule: projection red, goal grey.
+          The title row's look now comes with the widget, so it reads the same in every tool.
    ONE copy of every live widget, reused everywhere. Loaded live from
      https://communicationcraftshq.github.io/BrandCalendar/kit/widget.js
 
    CCWidget.load(sb, outcomeId, day)  → Promise of the outcome's figures (outcome_widget_data, SQL 261)
    CCWidget.draw(data, opts)          → HTML for whichever widget it is
    CCWidget.sales(model, opts)        → the Sales card. model = { month:"2026-12", months:[{month,proj,sales}],
-        total, n, pct, still, waiting:[{client,what,no,amount,due,late}], goal, goal_pct, money, sel:[months] }
+        total, n, pct, still, waiting:[{client,what,no,amount,streams:[names]}], goal, goal_pct, money, sel:[months],
+        streams:[{name,billed,target} or {name,pct}], none }   (V1.4; opts.streams:false hides the stream figures)
    CCWidget.production(data, opts)    → the Production card
    opts.id + opts.onPick(month)       → a click on a bar or the period chip picks a month           */
 (function(root){
   "use strict";
-  var VERSION="V1.3";
+  var VERSION="V1.4";
   var M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],
       F=["January","February","March","April","May","June","July","August","September","October","November","December"];
   /* the Client Centre Dashboard's own look (clients.css, V12 Havana), under .ccwg so it never touches anything else */
@@ -31,6 +37,12 @@
     ".ccwg{background:#fff;border:1px solid #E8E6E1;border-radius:12px;margin:0 0 12px;overflow:hidden;color:var(--text,#111);font-size:13px}",
     ".ccwg.bare{border:0;border-radius:0;margin:0;background:transparent;overflow:visible}",
     ".ccwg .dc-h{min-height:46px}",
+    ".ccwg .dc-h{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 14px 0 20px;border-bottom:1px solid #F1EFEB;white-space:nowrap}",
+    ".ccwg .dc-h .dc-t{font-weight:800;font-size:14.5px}.ccwg .dc-h .sp{flex:1}",
+    ".ccwg .dc-h .dc-n{background:#F1EFEB;border-radius:6px;padding:0 7px;font-weight:700;font-size:12px;height:20px;display:inline-flex;align-items:center}",
+    ".ccwg .dc-h .dc-sub{color:var(--muted,#6B675F);font-weight:600;font-size:12px}",
+    ".ccwg .dc-h .dcf-tm{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 10px;border:1px solid #E7E3DC;border-radius:8px;background:#fff;font-size:12.5px;font-weight:700;cursor:pointer}",
+    ".ccwg .dc-h .dcf-tm i{font-size:14px;color:#55524C}.ccwg .dc-h .dcf-tm .cv{color:#8A867E;font-size:13px}",
     ".ccwg .ccwg-b{padding:6px 20px 14px;display:flex;flex-direction:column;min-width:0}",
     ".ccwg.bare .ccwg-b{padding:0}",
     ".ccwg .dsh-big{display:flex;align-items:baseline;gap:12px;margin:4px 0 2px;flex-wrap:wrap}",
@@ -41,20 +53,20 @@
     ".ccwg .delta.up{background:#E8F3EA;color:#1E6B2E}.ccwg .delta.dn{background:#FBECEA;color:var(--acc,#D23B2B)}.ccwg .delta.gl{background:#F1EFEA;color:#55524C}",
     ".ccwg .dsh-legend{display:flex;gap:14px;font-size:11.5px;color:var(--muted,#6B675F);margin-top:12px}",
     ".ccwg .dsh-legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}",
-    ".ccwg .dsh-legend i.ghost{background:#DCD8CF}.ccwg .dsh-legend i.bl{background:#2B6CB0}.ccwg .dsh-legend i.gline{width:12px;height:0;border-top:2px dashed #B8402F;border-radius:0;vertical-align:3px}",
+    ".ccwg .dsh-legend i.ghost{background:#F2C6C0}.ccwg .dsh-legend i.bl{background:#2B6CB0}.ccwg .dsh-legend i.gline{width:12px;height:0;border-top:2px dashed #8A867E;border-radius:0;vertical-align:3px}",
     ".ccwg .dsh-chart{position:relative;display:flex;align-items:flex-end;gap:6px;height:86px;margin:14px 0 4px}",
     ".ccwg .dsh-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;min-width:0}",
     ".ccwg .dsh-col>i{width:100%;border-radius:4px 4px 0 0;display:block;background:#DCD8CF}",
     ".ccwg .dsh-col>i.dark{background:#DCD8CF}.ccwg .dsh-col.on>i.dark{background:#111}",
     ".ccwg .dsh-pair{display:flex;gap:2px;width:100%;flex:1;align-items:flex-end}",
     ".ccwg .dsh-pair i{flex:1;display:block;border-radius:3px 3px 0 0}",
-    ".ccwg .dsh-pair i.ghost{background:#DCD8CF}.ccwg .dsh-pair i.bl{background:#2B6CB0}",
+    ".ccwg .dsh-pair i.ghost{background:#F2C6C0}.ccwg .dsh-pair i.bl{background:#2B6CB0}",
     ".ccwg .dsh-col.on .dsh-pair{outline:2px solid #111;outline-offset:1px;border-radius:3px}",
     ".ccwg .dsh-col em{font-style:normal;font-size:10px;color:var(--muted,#6B675F);font-weight:600}",
     ".ccwg .dsh-col.on em{color:#111;font-weight:800}",
     ".ccwg .dsh-chart.pick .dsh-col{cursor:pointer}.ccwg .dsh-chart.pick .dsh-col:hover em{color:#111}",
     ".ccwg .dsh-chart.pick .dsh-col:hover>i,.ccwg .dsh-chart.pick .dsh-col:hover .dsh-pair{filter:brightness(.92)}",
-    ".ccwg .ccwg-gl{position:absolute;left:0;right:0;border-top:2px dashed #B8402F;pointer-events:none}",
+    ".ccwg .ccwg-gl{position:absolute;left:0;right:0;border-top:2px dashed #8A867E;pointer-events:none}",
     ".ccwg .dsh-lh{font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--subtle,#9A968F);margin:14px 0 4px}",
     ".ccwg .dsh-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:7px 0;border-top:1px solid #F1EFEA;font-size:13px}",
     ".ccwg .dsh-lh+.dsh-row{border-top:0}",
@@ -71,6 +83,12 @@
     ".ccwg .dsh-trio b{display:block;font-size:16px}.ccwg .dsh-trio b small{font-size:12px;color:var(--muted,#6B675F);font-weight:600}",
     ".ccwg .dsh-trio span{font-size:11.5px;color:var(--muted,#6B675F);font-weight:600}",
     ".ccwg .dsh-trio .ok{color:#1E6B2E}.ccwg .dsh-trio .dn{color:var(--acc,#D23B2B)}",
+    ".ccwg .ccwg-st{grid-template-columns:repeat(4,1fr);row-gap:2px;padding:4px 0}.ccwg .ccwg-st div,.ccwg .ccwg-st div+div{border:0;padding:6px 12px 6px 0;min-width:0}",
+    ".ccwg .ccwg-st span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.ccwg .ccwg-st b small.ok{color:#1E6B2E}.ccwg .ccwg-st b small.gl{color:#8A867E}",
+    ".ccwg .ccwg-st .mu b,.ccwg .ccwg-st .mu span{color:var(--muted,#6B675F)}",
+    ".ccwg .ccwg-sc{color:var(--muted,#6B675F);font-size:12px;font-weight:600;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}",
+    ".ccwg .ccwg-cnt{margin-top:8px}",
+    "@media (max-width:480px){.ccwg .ccwg-st{grid-template-columns:repeat(2,1fr)}}",
     "@media (max-width:480px){.ccwg .dsh-trio b{font-size:14px}}"
   ].join("\n");
   function css(){
@@ -131,7 +149,7 @@
     var money=d.money!==false&&o.money!==false, mon=d.month||ms[ms.length-1].month, sel=d.sel||[mon];
     var goal=money?d.goal:(d.goal||null), still=d.still!=null?d.still:(d.waiting||[]).length;
     var h='<div class="ccwg dsh'+(o.head===false?' bare':'')+'" data-ccw="sales" data-v="'+VERSION+'">'+
-      head(o,"Sales",d.n,"what we actually billed",mon)+'<div class="ccwg-b">';
+      head(o,"Sales",d.n,"",mon)+'<div class="ccwg-b">';
     if(money){
       h+='<div class="dsh-big"><span class="n bl">'+inr(d.total)+'</span>'+
         (d.pct!=null?'<span class="delta '+(d.pct>=100?'up':'dn')+'">'+d.pct+'% of projection</span>':'')+
@@ -141,7 +159,17 @@
       h+='<div class="dsh-big"><span class="n bl">'+(p!=null?p+'%':'\u2014')+'</span><span class="cap">'+(d.goal_pct!=null?'of the goal':'of projection')+'</span>'+
         (d.goal_pct!=null&&d.pct!=null?'<span class="delta '+(d.pct>=100?'up':'dn')+'">'+d.pct+'% of projection</span>':'')+'</div>';
     }
-    h+='<div class="cap">'+plural(d.n||0,"invoice","invoices")+' billed \u00B7 '+still+' still to bill</div>';
+    /* V1.4 — the month's billing by revenue stream; % of each stream's goal in grey (green once reached) */
+    if(d.streams&&d.streams.length&&o.streams!==false){
+      h+='<div class="dsh-trio ccwg-st">';
+      d.streams.forEach(function(s){
+        var pc=s.pct!=null?s.pct:(s.target?Math.round((Number(s.billed)||0)/s.target*100):null);
+        if(money) h+='<div><b>'+inr(s.billed||0)+(pc!=null?' <small class="'+(pc>=100?'ok':'gl')+'">'+pc+'%</small>':'')+'</b><span>'+esc(s.name)+'</span></div>';
+        else h+='<div><b>'+(pc!=null?pc+'%':'\u2014')+'</b><span>'+esc(s.name)+'</span></div>';
+      });
+      if(money&&Number(d.none)>0) h+='<div class="mu"><b>'+inr(d.none)+'</b><span>Not sorted</span></div>';
+      h+='</div>';
+    }
     if(o.chart!==false){
       h+='<div class="dsh-legend"><span><i class="ghost"></i>Projection</span><span><i class="bl"></i>Sales</span>'+(goal?'<span><i class="gline"></i>Goal</span>':'')+'</div>';
       h+=bars(ms,sel,o.onPick?o.id:null,"proj","sales",{money:money,goal:goal});
@@ -152,11 +180,12 @@
       if(!w.length) h+='<div class="dsh-none">'+esc(o.listEmpty||('Everything due in '+F[t.m]+' is billed.'))+'</div>';
       w.forEach(function(r,i){
         h+='<div class="dsh-row'+(i>=10?' x':'')+'"><span class="c">'+esc(r.client)+'<small>'+esc(r.what)+(r.no?' \u00B7 '+esc(r.no):'')+'</small></span>'+
-          '<span class="pill '+(r.late?'rd':'am')+'">'+(r.late?r.late+(r.late===1?' day':' days')+' late':'Due '+dText(r.due))+'</span>'+
+          '<span class="ccwg-sc">'+esc((r.streams||[]).join(' \u00B7 '))+'</span>'+
           '<span class="v">'+full(r.amount)+'</span></div>';
       });
       if(w.length>10) h+='<span class="dsh-more" onclick="var c=this.closest(\'.ccwg\');c.classList.toggle(\'all\');this.textContent=c.classList.contains(\'all\')?\'Show less\':\'Show all '+w.length+'\'">Show all '+w.length+'</span>';
     }
+    h+='<div class="cap ccwg-cnt">'+(d.n||0)+' billed \u00B7 '+still+' to bill</div>';
     return h+'</div></div>';
   }
 
