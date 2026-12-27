@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V125.5 Porto"/>
+<meta name="cc-tool-version" content="V125.6 Porto"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)||window.name==="cc-embed-cv"){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important} html.cc-embed #cht-row,html.cc-embed #cht-side,html.cc-embed #cht-win,html.cc-embed #cht-toast{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -14520,7 +14520,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V125.5 Porto";
+const TOOL_VERSION="V125.6 Porto";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -68076,6 +68076,7 @@ body.dc-on #rvd-cust .sr .g{display:none}
     const ft=(left>0||n>SHOW)?`<div class="dc-ft">${left>0?`<span class="fa" onclick="dcMore('${k}')">Load more <em>· next ${Math.min(left,SHOW)} of ${left}</em></span>`:""}${left>0&&n>SHOW?'<span class="fd"></span>':""}${n>SHOW?`<span class="fa" onclick="dcLess('${k}')">Show less <em>· back to ${SHOW}</em></span>`:""}</div>`:"";
     return `<div class="dc-b">${rows.length?h:`<div class="dc-e">${S.empty||"Nothing here."}</div>`}</div>`+ft;
   }
+  window.dcTable=table;   /* V125.5 — one table for every Dashboard card; the Outcomes card draws its rows with it too */
   const COLS={};   /* the columns a section offers, for the ⋯ menu */
   COLS.pd=[{k:"b",l:"Brand",lock:1},{k:"mo",l:"Last three months"},{k:"dn",l:"Done"},{k:"bal",l:"Balance"}];   /* V122.59 */
 
@@ -71869,7 +71870,7 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
   const winL=k=>(WINS.find(w=>w[0]===k)||WINS[4])[1];
   const MS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   const SHOW=10;
-  const OCX=window.OCX={rows:[],ok:false,err:"",busy:false,at:0,back:0,q:"",open:new Set(),edit:null,del:null,draft:null,pick:null,saving:false,msgs:{},rx:{},tab:{},dm:{},reply:null,medit:null};
+  const OCX=window.OCX={rows:[],ok:false,err:"",busy:false,at:0,back:0,q:"",open:{has:id=>!!(window.DC&&DC.open&&DC.open["oc|"+id]),add:id=>{ DC.open["oc|"+id]=true; },delete:id=>{ delete DC.open["oc|"+id]; }},edit:null,del:null,draft:null,pick:null,saving:false,msgs:{},rx:{},tab:{},dm:{},reply:null,medit:null};
   const sec=()=>(RVD.p&&RVD.p.sections||[]).find(s=>s.k==="oc");
   const cw=()=>{ const c=document.getElementById("rvd-s-oc"); if(c&&c.clientWidth) return c.clientWidth; const s=sec(); const mw=((document.querySelector("#main .rvd-grid,#main")||{}).clientWidth)||1200; return mw*((s&&+s.w)||6)/6-60; };
   const narrow=()=>cw()<820;
@@ -72082,22 +72083,28 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
     let h=head(xs,S)+chips();
     if(!OCX.ok) return h+`<div class="dc-b"><div class="dc-e">${OCX.err?(/permission|policy/i.test(OCX.err)?"Needs the database update of 8 Dec (file 173).":"Could not load outcomes — "+E(OCX.err)):"Loading…"}</div></div>`;
     const th=(k,l)=>`<span class="so${so===k?" on":""}" onclick="ocxSort('${k}')">${l}${so===k?" ↓":""}</span>`;
-    let b=`<div class="dc-th" style="grid-template-columns:${gt}">${th("title","Outcome")}${hid("tm")?"":"<span>Team</span>"}${hid("du")?"":th("due","Due")}${hid("st")?"":th("status","Status")}${may()?"<span></span>":""}</div>`;
+    /* V125.5 — the rows are drawn by the Dashboard's one table (dcTable), like Deliveries and Pending payments */
+    const nw=narrow();
+    const cols=[{k:"title",lock:1,h:th("title","Outcome"),w:nw?"minmax(140px,1fr)":"minmax(200px,1.6fr)"},{k:"tm",l:"Team",w:nw?"minmax(90px,.8fr)":"minmax(160px,1.2fr)"},{k:"du",h:th("due","Due"),w:"64px"},{k:"st",h:th("status","Status"),w:"96px"}]
+      .concat(may()?[{k:"mn",lock:1,l:"",w:"24px"}]:[]);
+    const cell=(k,o)=>k==="title"?`<span class="ocx-tl"><span class="ocx-car">${OCX.open.has(o.id)?"⌄":"›"}</span><span class="t" title="${A(o.title||"")}">${E(o.title||"Untitled outcome")}</span></span>`
+      :k==="tm"?`<span>${team(o)}</span>`:k==="du"?`<span class="d">${day(o.due)}</span>`:k==="st"?pill(o)
+      :`<span class="oct-mn" onclick="event.stopPropagation();ocxMenu(event,'${o.id}')">⋯</span>`;
+    const any=base().length;
+    const tbl=window.dcTable?dcTable("oc",{cols,rows:xs,key:o=>o.id,kids:o=>opened(o),cell,
+      empty:(any?"No outcome matches.":"No outcomes for "+E(S.month?S.label:winL(win()).toLowerCase())+".")+(may()&&!any?" Use ⋯ › ＋ Add outcome.":"")}):"";
     const D=OCX.draft;
-    if(D){ b+=`<div class="dc-r ocx-new" style="grid-template-columns:${gt}" onclick="event.stopPropagation()"><span><input class="oc72-in" id="ocx-t" placeholder="What should be achieved" value="${A(D.title)}" oninput="OCX.draft.title=this.value" onkeydown="if(event.key==='Enter')ocxSave();if(event.key==='Escape')ocxCancel();"></span>`
+    if(!D) return h+tbl;
+    const gd=cols.filter(c=>c.lock||!hid(c.k)).map(c=>c.w).join(" ");
+    const draft=`<div class="dc-r ocx-new" style="grid-template-columns:${gd}" onclick="event.stopPropagation()"><span><input class="oc72-in" id="ocx-t" placeholder="What should be achieved" value="${A(D.title)}" oninput="OCX.draft.title=this.value" onkeydown="if(event.key==='Enter')ocxSave();if(event.key==='Escape')ocxCancel();"></span>`
         +(hid("tm")?"":`<span>${D.people.length?`<span class="ocx-tm" onclick="ocxPick(event,'draft')">${D.people.slice(0,2).map(id=>`<span>${emo(id)} ${E(nm(id))}</span>`).join("")}${D.people.length>2?`<span class="m">+${D.people.length-2}</span>`:""}</span>`:`<span class="ocx-un" onclick="ocxPick(event,'draft')">＋ People or a group</span>`}</span>`)
         +(hid("du")?"":`<span><input type="date" class="oc72-dt" style="max-width:100%;width:100%" value="${A(D.due||"")}" onchange="OCX.draft.due=this.value"></span>`)
         +(hid("st")?"":`<span class="dc-pl n" style="justify-self:start">Not started</span>`)+(may()?"<span></span>":"")+`</div>`
-        +`<div class="oc72-sv"><span style="margin-right:auto;color:var(--muted);font-size:12px">Adds to ${E(MS[new Date().getMonth()])} ${new Date().getFullYear()}</span><button class="no" onclick="ocxCancel()">Cancel</button><button class="ok" onclick="ocxSave()">${OCX.saving?"Saving…":"Save"}</button></div>`; }
-    const n=Math.max(SHOW,(window.DC&&DC.n&&DC.n.oc)||SHOW), show=xs.slice(0,n), left=xs.length-show.length;
-    show.forEach(o=>{ const op=OCX.open.has(o.id);
-      b+=`<div class="dc-r go${op?" open":""}" style="grid-template-columns:${gt}" onclick="ocxFlip('${o.id}')"><span class="ocx-tl"><span class="ocx-car">${op?"⌄":"›"}</span><span class="t" title="${A(o.title||"")}">${E(o.title||"Untitled outcome")}</span></span>`
-        +(hid("tm")?"":`<span>${team(o)}</span>`)+(hid("du")?"":`<span class="d">${day(o.due)}</span>`)+(hid("st")?"":pill(o))
-        +(may()?`<span class="oct-mn" onclick="event.stopPropagation();ocxMenu(event,'${o.id}')">⋯</span>`:"")+`</div>`;
-      if(op) b+=opened(o); });
-    if(!xs.length&&!D){ const any=base().length; b=`<div class="dc-e">${any?"No outcome matches.":"No outcomes for "+E(S.month?S.label:winL(win()).toLowerCase())+"."}${may()&&!any?" Use ⋯ › ＋ Add outcome.":""}</div>`; }
-    const ft=(left>0||n>SHOW)?`<div class="dc-ft">${left>0?`<span class="fa" onclick="dcMore('oc')">Load more <em>· next ${Math.min(left,SHOW)} of ${left}</em></span>`:""}${left>0&&n>SHOW?'<span class="fd"></span>':""}${n>SHOW?`<span class="fa" onclick="dcLess('oc')">Show less <em>· back to ${SHOW}</em></span>`:""}</div>`:"";
-    return h+`<div class="dc-b">${b}</div>`+ft;
+        +`<div class="oc72-sv"><span style="margin-right:auto;color:var(--muted);font-size:12px">Adds to ${E(MS[new Date().getMonth()])} ${new Date().getFullYear()}</span><button class="no" onclick="ocxCancel()">Cancel</button><button class="ok" onclick="ocxSave()">${OCX.saving?"Saving…":"Save"}</button></div>`;
+    /* a new outcome is written under the column headings, above the rows */
+    if(xs.length) return h+tbl.replace(/(<div class="dc-th"[^>]*>[\s\S]*?<\/div>)/,"$1"+draft);
+    return h+`<div class="dc-b"><div class="dc-th" style="grid-template-columns:${gd}">${cols.filter(c=>c.lock||!hid(c.k)).map(c=>`<span>${c.h||E(c.l||"")}</span>`).join("")}</div>${draft}</div>`;
+
   }
   const s0=rvdSec;
   rvdSec=function(k){ if(k==="oc"&&ON()&&(may()||OCX.rows.length)){ try{ return html(); }catch(e){ try{ console.warn("ocx",e); }catch(x){} } } return s0.apply(this,arguments); };
@@ -72115,6 +72122,8 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
   window.ocxSort=function(k){ const s=sec(); if(!s) return; const f=Object.assign({},F()); if(k==="due") delete f.so; else f.so=[k]; if(Object.keys(f).length) s.f=f; else delete s.f; save(); ocxRepaint(); };
   window.ocxStep=function(d){ const nb=Math.max(0,(OCX.back||0)+d); if(nb===OCX.back) return; OCX.back=nb; ocxRepaint(); };
   window.ocxFlip=function(id){ OCX.open.has(id)?OCX.open.delete(id):OCX.open.add(id); if(OCX.edit&&OCX.edit.id===id) OCX.edit=null; ocxRepaint(); };
+  /* the shared table opens a row with dcOpen; for this card it redraws only the card, so a draft survives */
+  { const d0=window.dcOpen; window.dcOpen=function(k,key){ if(k==="oc") return ocxFlip(key); return d0.apply(this,arguments); }; }
 
   /* ── the Period menu: the Daily updates one ── */
   function popAt(ev,m,w){ const t=ev&&(ev.currentTarget||ev.target), a=t&&t.getBoundingClientRect?t.getBoundingClientRect():null;
