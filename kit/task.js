@@ -1,4 +1,4 @@
-/* name="cc-tool-version" content="V1.2" — the kit's Task. Read by deploy.js from the first 8,000 bytes. */
+/* name="cc-tool-version" content="V1.3" — the kit's Task. Read by deploy.js from the first 8,000 bytes. */
 /* ══ CC SUITE KIT · TASK ═════════════════════════════════════════════
    V1.0 · 26 Dec 2026 · Chirag, 26 Dec: outcomes are worked exactly like
    tasks, so the task table and the opened task become a kit item first
@@ -24,7 +24,7 @@
    ════════════════════════════════════════════════════════════════════ */
 (function (root) {
   "use strict";
-  var VERSION = "V1.2";
+  var VERSION = "V1.3";
   var OPTIONS = ["project", "status", "steps", "deliveries", "owner", "due", "link", "team", "client", "files", "brief", "history", "rail"];
   var LABELS = { project: "Project", status: "Status", steps: "Milestones", deliveries: "Deliveries", owner: "Owner",
     due: "Due", link: "Link", team: "Team", client: "Client tab", files: "Files tab", brief: "Brief tab",
@@ -34,6 +34,7 @@
     outcome: { label: "Outcome", off: ["project", "steps", "deliveries", "link", "client", "rail"] }
   };
   var CHANGES = [
+    { v: "V1.3", on: "27 Dec 2026", what: "The look (task.css) is asked for with the minute in its address, so a change reaches every tool within a minute." },
     { v: "V1.2", on: "27 Dec 2026", what: "The brief works as in Tasks everywhere: a long brief shows 3 lines with Read the full brief, and a one-line strip stays pinned while a long conversation scrolls. No Conversation title under the brief, a plain full-width line." },
     { v: "V1.1", on: "27 Dec 2026", what: "Outcomes moved onto the kit: People & Access Outcomes and the Outcomes card on the Calendar Dashboard." },
     { v: "V1.0", on: "26 Dec 2026", what: "First version, made from the Calendar's task table and opened task. Outcome added as a variation." }
@@ -158,7 +159,7 @@
   var CSS_URL = "https://communicationcraftshq.github.io/BrandCalendar/kit/task.css";
   function css() {
     if (typeof document === "undefined" || document.getElementById("cctask-css")) return;
-    var l = document.createElement("link"); l.id = "cctask-css"; l.rel = "stylesheet"; l.href = CSS_URL; document.head.appendChild(l);
+    var l = document.createElement("link"); l.id = "cctask-css"; l.rel = "stylesheet"; l.href = CSS_URL + "?t=" + Math.floor(Date.now() / 6e4); document.head.appendChild(l);
   }
 
   root.CCTask = { VERSION: VERSION, OPTIONS: OPTIONS, LABELS: LABELS, VARIATIONS: VARIATIONS, CHANGES: CHANGES, USED_IN: USED_IN,
