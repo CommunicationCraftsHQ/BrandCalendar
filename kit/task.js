@@ -1,4 +1,4 @@
-/* name="cc-tool-version" content="V1.1" — the kit's Task. Read by deploy.js from the first 8,000 bytes. */
+/* name="cc-tool-version" content="V1.2" — the kit's Task. Read by deploy.js from the first 8,000 bytes. */
 /* ══ CC SUITE KIT · TASK ═════════════════════════════════════════════
    V1.0 · 26 Dec 2026 · Chirag, 26 Dec: outcomes are worked exactly like
    tasks, so the task table and the opened task become a kit item first
@@ -24,7 +24,7 @@
    ════════════════════════════════════════════════════════════════════ */
 (function (root) {
   "use strict";
-  var VERSION = "V1.1";
+  var VERSION = "V1.2";
   var OPTIONS = ["project", "status", "steps", "deliveries", "owner", "due", "link", "team", "client", "files", "brief", "history", "rail"];
   var LABELS = { project: "Project", status: "Status", steps: "Milestones", deliveries: "Deliveries", owner: "Owner",
     due: "Due", link: "Link", team: "Team", client: "Client tab", files: "Files tab", brief: "Brief tab",
@@ -34,6 +34,7 @@
     outcome: { label: "Outcome", off: ["project", "steps", "deliveries", "link", "client", "rail"] }
   };
   var CHANGES = [
+    { v: "V1.2", on: "27 Dec 2026", what: "The brief works as in Tasks everywhere: a long brief shows 3 lines with Read the full brief, and a one-line strip stays pinned while a long conversation scrolls. No Conversation title under the brief, a plain full-width line." },
     { v: "V1.1", on: "27 Dec 2026", what: "Outcomes moved onto the kit: People & Access Outcomes and the Outcomes card on the Calendar Dashboard." },
     { v: "V1.0", on: "26 Dec 2026", what: "First version, made from the Calendar's task table and opened task. Outcome added as a variation." }
   ];
@@ -79,8 +80,19 @@
 
   /* ── the brief card ───────────────────────────────────────────────
      p = { open, extraCls, edit (onclick or ""), more (onclick or ""), body (ready html) } */
+  /* V1.2 — p.clip: the brief is clipped to its first lines with "Read the full brief · N more lines" at the
+     bottom, and "Show less" once open (Chirag, 27 Dec: "the brief doesn't work the same way it works in the tasks").
+     The Calendar's Tasks page still adds its own bar, so the old shape stays for a call without clip. */
   function briefPin(p) {
     if (!p.body) return "";
+    if (p.clip) {
+      var bar = p.more ? (p.open
+        ? `<div class="bfm2" onclick="${p.more}">Show less <i class="ti ti-chevron-up"></i></div>`
+        : `<div class="bfm2" onclick="${p.more}"><span class="bfm2-t">Read the full brief</span> <i class="ti ti-chevron-down"></i></div>`) : "";
+      return `<div class="br-pin bb${p.open ? " open" : ""}${p.extraCls || ""}">
+    <div class="lbl">Brief<span class="act">${p.edit ? `<span onclick="event.stopPropagation();${p.edit}">Edit</span>` : ""}</span></div>
+    <div class="bx${p.open ? "" : " bf-cl"}">${p.body}</div>${bar}</div><div class="br-start"></div>`;
+    }
     return `<div class="br-pin bb${p.open ? " open" : ""}${p.extraCls || ""}">
     <div class="lbl">Brief<span class="act">${p.edit ? `<span onclick="event.stopPropagation();${p.edit}">Edit</span>` : ""}${p.more ? `<span onclick="${p.more}">${p.open ? "less" : "more"}</span>` : ""}</span></div>
     <div class="bx">${p.body}</div></div><div class="br-start">Conversation</div>`;
@@ -104,6 +116,44 @@
       : p.body + p.composer}</div></div>`;
   }
 
+  /* ── V1.2 · the pinned one-liner ──────────────────────────────────
+     strip(words) goes first inside a .th-sheet; it shows once the brief has scrolled out of a long
+     conversation, and a click goes back up to the brief. */
+  function plain(html) {
+    var w = String(html || "").replace(/></g, "> <").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+    return w.length > 140 ? w.slice(0, 138) + "…" : w;
+  }
+  function strip(briefHtml) {
+    var w = plain(briefHtml); if (!w) return "";
+    return `<div class="th-strip" onclick="CCTask.stripTop(event)"><span class="k">Brief</span><span class="tx">${w.replace(/</g, "&lt;")}</span><span class="go"><i class="ti ti-arrow-up"></i> Back to brief</span></div>`;
+  }
+  function stripSync(th) {
+    var sheet = th && th.closest && th.closest(".th-sheet"), st = sheet && sheet.querySelector(".th-strip"), pin = th && th.querySelector(".br-pin");
+    if (st) st.classList.toggle("on", !!pin && th.scrollTop > pin.offsetHeight - 16);
+  }
+  function stripTop(e) {
+    if (e) { e.preventDefault && e.preventDefault(); e.stopPropagation && e.stopPropagation(); }
+    var sheet = e && e.target && e.target.closest && e.target.closest(".th-sheet"), th = sheet && sheet.querySelector(".br-thread");
+    if (th) { th.scrollTop = 0; stripSync(th); }
+  }
+  /* "Read the full brief · N more lines", and the fade when a brief is longer than its clip */
+  function markBriefs() {
+    if (typeof document === "undefined") return;
+    var els = document.querySelectorAll(".br-pin .bx.bf-cl");
+    for (var i = 0; i < els.length; i++) {
+      var x = els[i]; x.classList.toggle("ov", x.scrollHeight > x.clientHeight + 2);
+      var lh = parseFloat(getComputedStyle(x).lineHeight) || 21, more = Math.round((x.scrollHeight - x.clientHeight) / lh);
+      var t = x.parentElement && x.parentElement.querySelector(".bfm2-t");
+      if (t) t.textContent = more > 0 ? "Read the full brief · " + more + " more line" + (more === 1 ? "" : "s") : "Read the full brief";
+    }
+  }
+  if (typeof document !== "undefined" && !root.__cctaskWatch) {
+    root.__cctaskWatch = true;
+    document.addEventListener("scroll", function (e) { var t = e.target; if (t && t.classList && t.classList.contains("br-thread")) stripSync(t); }, true);
+    var q = 0;
+    try { new MutationObserver(function () { if (!q) q = requestAnimationFrame(function () { q = 0; markBriefs(); }); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) { }
+  }
+
   /* the look, for a place that is not the Calendar (the Calendar links task.css itself) */
   var CSS_URL = "https://communicationcraftshq.github.io/BrandCalendar/kit/task.css";
   function css() {
@@ -112,5 +162,6 @@
   }
 
   root.CCTask = { VERSION: VERSION, OPTIONS: OPTIONS, LABELS: LABELS, VARIATIONS: VARIATIONS, CHANGES: CHANGES, USED_IN: USED_IN,
-    opts: opts, row: row, band: band, briefPin: briefPin, open: open, css: css };
+    opts: opts, row: row, band: band, briefPin: briefPin, open: open, css: css,
+    strip: strip, stripTop: stripTop, stripSync: stripSync, markBriefs: markBriefs };
 })(typeof window !== "undefined" ? window : this);

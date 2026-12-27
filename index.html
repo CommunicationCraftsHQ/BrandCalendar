@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V125.9 Porto"/>
+<meta name="cc-tool-version" content="V125.10 Porto"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)||window.name==="cc-embed-cv"){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important} html.cc-embed #cht-row,html.cc-embed #cht-side,html.cc-embed #cht-win,html.cc-embed #cht-toast{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -14520,7 +14520,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V125.9 Porto";
+const TOOL_VERSION="V125.10 Porto";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -41708,7 +41708,7 @@ function mdbDrawer(){
   const T=MDB.th.id===x.id?MDB.th:{loading:true,msgs:[]};
   const body=T.loading?`<div class="th-load">Loading the conversation…</div>`
     :T.err?`<div class="th-load">Could not load the conversation — ${escHtml(T.err)}</div>`
-    :(T.msgs.length?mdbKitList(T.msgs):`<div class="mdb-meta">No messages yet.</div>`);   /* V125.3 — the kit's Conversation */
+    :(T.msgs.length?mdbKitList(T.msgs):"");   /* V125.10 — no empty-state line (Chirag, 27 Dec) */   /* V125.3 — the kit's Conversation */
   const keep=document.getElementById("mdbc-in");
   const view_=x.embed_url?`<iframe src="${escAttr(x.embed_url)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`
     :x.media_path?`<video controls playsinline data-mdbv="${escAttr(x.media_path)}"></video>`
@@ -71872,7 +71872,7 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
   const winL=k=>(WINS.find(w=>w[0]===k)||WINS[4])[1];
   const MS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   const SHOW=10;
-  const OCX=window.OCX={rows:[],ok:false,err:"",busy:false,at:0,back:0,q:"",open:{has:id=>!!(window.DC&&DC.open&&DC.open["oc|"+id]),add:id=>{ DC.open["oc|"+id]=true; },delete:id=>{ delete DC.open["oc|"+id]; }},edit:null,del:null,draft:null,pick:null,saving:false,msgs:{},rx:{},tab:{},dm:{},reply:null,medit:null,col:{},roles:null,rl:{},wd:{}};
+  const OCX=window.OCX={rows:[],ok:false,err:"",busy:false,at:0,back:0,q:"",open:{has:id=>!!(window.DC&&DC.open&&DC.open["oc|"+id]),add:id=>{ DC.open["oc|"+id]=true; },delete:id=>{ delete DC.open["oc|"+id]; }},edit:null,del:null,draft:null,pick:null,saving:false,msgs:{},rx:{},tab:{},dm:{},reply:null,medit:null,col:{},roles:null,rl:{},wd:{},bo:{},wm:{}};
   const sec=()=>(RVD.p&&RVD.p.sections||[]).find(s=>s.k==="oc");
   const cw=()=>{ const c=document.getElementById("rvd-s-oc"); if(c&&c.clientWidth) return c.clientWidth; const s=sec(); const mw=((document.querySelector("#main .rvd-grid,#main")||{}).clientWidth)||1200; return mw*((s&&+s.w)||6)/6-60; };
   const narrow=()=>cw()<820;
@@ -71982,7 +71982,7 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
   function msgsHtml(o){
     const ms=OCX.msgs[o.id];
     if(!ms) return '<div class="acx-m" style="padding:10px 4px;font-size:11.5px">Loading…</div>';
-    if(!ms.length) return '<div class="acx-m" style="padding:10px 4px;font-size:11.5px">No messages yet. Start the conversation below.</div>';
+    if(!ms.length) return "";   /* V125.10 — no empty-state line (Chirag, 27 Dec: they clutter the space) */
     const marks=[]; let last="";
     ms.forEach(m=>{ const d=new Date(m.created_at).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"}); if(d!==last){ last=d; marks.push({at:m.created_at,label:d}); } });
     const H={esc:E,attr:A,marks:()=>marks,
@@ -72012,12 +72012,16 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
       let wdg="";
       if(o.widget&&window.CCWidget){ try{ CCWidget.css(); }catch(e){}
         const w=OCX.wd[o.id];
-        if(w===undefined){ OCX.wd[o.id]=null; CCWidget.load(sb,o.id).then(d=>{ OCX.wd[o.id]=d; ocxRepaint(); },e=>{ OCX.wd[o.id]={error:String(e&&e.message||e)}; ocxRepaint(); }); }
+        if(w===undefined){ OCX.wd[o.id]=null; CCWidget.load(sb,o.id,OCX.wm[o.id]||null).then(d=>{ OCX.wd[o.id]=d; ocxRepaint(); },e=>{ OCX.wd[o.id]={error:String(e&&e.message||e)}; ocxRepaint(); }); }
         wdg=!w?'<div class="acx-m" style="padding:6px 4px 12px;font-size:11.5px">Loading the widget…</div>'
           :w.error?`<div class="acx-m" style="padding:6px 4px 12px;font-size:11.5px">The widget could not load — ${E(w.error)}</div>`
-          :CCWidget.draw(w,{money:false}); }
-      const pin=hasBody?T.briefPin({open:false,extraCls:"",edit:may()?`ocxEdit('${o.id}')`:"",more:"",body:`<div class="bf-cl">${wRender(o.body)}</div>`}):'<div class="br-start">Conversation</div>';
-      body=`<div class="dlv-main"><div class="th-sheet"><div class="br-thread">${wdg}${pin}<div class="ccv">${msgsHtml(o)}</div></div>`;
+          :CCWidget.draw(w,{money:false,id:"cal-"+o.id,onPick:m=>{ OCX.wm[o.id]=m+"-15"; delete OCX.wd[o.id]; ocxRepaint(); }}); }
+      /* V125.10 — the brief as in Tasks (Kit Task V1.2): clipped with Read the full brief, pinned first, the widget under
+         it, then a plain full-width line; the one-line strip shows while a long conversation scrolls */
+      const pin=hasBody&&T.strip?T.briefPin({clip:true,open:!!OCX.bo[o.id],extraCls:"",edit:may()?`ocxEdit('${o.id}')`:"",more:`event.stopPropagation();ocxBriefMore('${o.id}')`,body:wRender(o.body)}).replace(/<div class="br-start"><\/div>$/,"")
+        :hasBody?T.briefPin({open:false,extraCls:"",edit:may()?`ocxEdit('${o.id}')`:"",more:"",body:`<div class="bf-cl">${wRender(o.body)}</div>`}).replace(/<div class="br-start">Conversation<\/div>$/,""):"";
+      const mh=msgsHtml(o), line=(pin||wdg)&&mh?'<div class="br-start"></div>':(pin&&wdg?'<div class="br-start"></div>':"");
+      body=`<div class="dlv-main"><div class="th-sheet">${hasBody&&T.strip?T.strip(wRender(o.body)):""}<div class="br-thread">${pin}${wdg}${line}<div class="ccv">${mh}</div></div>`;
       const rq=OCX.reply&&OCX.reply.o===o.id?(OCX.msgs[o.id]||[]).find(m=>m.id===OCX.reply.m):null, ed=OCX.medit&&OCX.medit.o===o.id;
       const note=ed?`<div class="tm-qbar"><span>Editing your message</span><span class="x" onclick="event.stopPropagation();ocxStop()" title="Cancel">✕</span></div>`
         :rq?`<div class="tm-qbar"><span><b>${E(nm(rq.author_id))}</b> ${E(String(rq.body||"").replace(/<[^>]*>/g," ").trim().slice(0,100))}</span><span class="x" onclick="event.stopPropagation();ocxStop()" title="Not a reply">✕</span></div>`:"";
@@ -72059,6 +72063,7 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
       .subscribe(); }catch(e){ LIVE=null; }
   }
   window.ocxTab=function(oid,k){ OCX.tab[oid]=k; ocxRepaint(); };
+  window.ocxBriefMore=function(oid){ OCX.bo[oid]=!OCX.bo[oid]; ocxRepaint(); };
   window.ocxStop=function(){ OCX.reply=null; OCX.medit=null; ocxRepaint(); };
   window.ocxReact=async function(mid,emoji){ const r=await sb.rpc("outcome_react",{p_msg:mid,p_emoji:emoji}); if(r.error){ toast("Could not react — "+E(r.error.message),"err"); return; }
     const oid=Object.keys(OCX.msgs).find(k=>(OCX.msgs[k]||[]).some(m=>m.id===mid)); if(oid) loadMsgs(oid); };
