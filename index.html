@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V125.1 Porto"/>
+<meta name="cc-tool-version" content="V125.2 Porto"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)||window.name==="cc-embed-cv"){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important} html.cc-embed #cht-row,html.cc-embed #cht-side,html.cc-embed #cht-win,html.cc-embed #cht-toast{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -14520,7 +14520,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V125.1 Porto";
+const TOOL_VERSION="V125.2 Porto";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -65518,7 +65518,7 @@ async function bfcToggle(id,k,ev){
   };
   try{ if(RVD.loaded&&RVD.p) RVD.p=rvdNorm(RVD.p); }catch(e){}
   const sh=rvdShown;
-  rvdShown=function(){ return sh.apply(this,arguments).filter(s=>s.k!=="oc"||may()); };
+  rvdShown=function(){ return sh.apply(this,arguments).filter(s=>s.k!=="oc"||may()||(window.OCX&&OCX.rows&&OCX.rows.length)); };   /* V125.2 — the owner and the people on an outcome see the card too */
   /* Customise: the same row the other sections have */
   const ico=w=>{ let o=""; const n=w/2; for(let k=0;k<3;k++){ const x=0.6+k*7.4, part=Math.max(0,Math.min(1,n-k));
       o+=`<rect x="${x}" y="0.6" width="5.6" height="12.8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.2"/>`;
@@ -65528,7 +65528,7 @@ async function bfcToggle(id,k,ev){
   const c0=rvdCustHtml;
   rvdCustHtml=function(){
     let h=String(c0.apply(this,arguments));
-    if(!may()||h.indexOf('data-k="oc"')>-1) return h;
+    if(!(may()||(window.OCX&&OCX.rows&&OCX.rows.length))||h.indexOf('data-k="oc"')>-1) return h;
     const s=RVD.p.sections.find(x=>x.k==="oc"); if(!s) return h;
     const w=[6,4,3,2].indexOf(+s.w)>-1?+s.w:6;
     const row=`<div class="brow sr${s.on?"":" off"}" draggable="true" data-k="oc" onclick="rvdToggle('oc')"><span class="sv-grip" title="Drag to change the order"><i class="ti ti-grip-vertical"></i></span><span class="brk-bx${s.on?" on":""}">${s.on?"✓":""}</span><span class="bnm">Outcomes</span><span class="rvw-wd">${[6,4,3,2].map(x=>`<span class="${x===w?"on":""}" title="${TT[x]}" onclick="event.stopPropagation();rvdSetW('oc',${x})">${ico(x)}</span>`).join("")}</span></div>`;
@@ -71768,12 +71768,15 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
   const may=()=>{ try{ return oc72May(); }catch(e){ return false; } };
   const ON=()=>{ try{ return actorKind()!=="client"; }catch(e){ return false; } };
   const PA="https://communicationcraftshq.github.io/BrandCalendar/app.html#utilisation";
-  const RES=["On track","Met","Partly","Missed"], TONE={"Met":"g","On track":"b","Partly":"a","Missed":"r"};
+  const RES=["Not started","On track","Partly","Met","Missed"], TONE={"Met":"g","On track":"b","Partly":"a","Missed":"r","Not started":"n"};   /* V125.2 — the kit's five status words (Chirag, 26 Dec, option A) */
+  const stOf=o=>o.result||"Not started";
+  const own=o=>!!(ME&&ME.id)&&(o.user_id?o.user_id===ME.id:ids(o)[0]===ME.id);
+  const mayStat=o=>may()||own(o);
   const WINS=[["today","Today"],["yest","Yesterday"],["tw","This week"],["lw","Last week"],["tm","This month"],["lm","Last month"]];
   const winL=k=>(WINS.find(w=>w[0]===k)||WINS[4])[1];
   const MS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   const SHOW=10;
-  const OCX=window.OCX={rows:[],ok:false,err:"",busy:false,at:0,back:0,q:"",open:new Set(),edit:null,del:null,draft:null,pick:null,saving:false};
+  const OCX=window.OCX={rows:[],ok:false,err:"",busy:false,at:0,back:0,q:"",open:new Set(),edit:null,del:null,draft:null,pick:null,saving:false,msgs:{},rx:{},tab:{},dm:{},reply:null,medit:null};
   const sec=()=>(RVD.p&&RVD.p.sections||[]).find(s=>s.k==="oc");
   const cw=()=>{ const c=document.getElementById("rvd-s-oc"); if(c&&c.clientWidth) return c.clientWidth; const s=sec(); const mw=((document.querySelector("#main .rvd-grid,#main")||{}).clientWidth)||1200; return mw*((s&&+s.w)||6)/6-60; };
   const narrow=()=>cw()<820;
@@ -71812,23 +71815,23 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
 
   /* ── the rows: every month, read once a minute ── */
   async function load(force){
-    if(!may()||OCX.busy) return; if(!force&&OCX.ok&&Date.now()-OCX.at<60000) return; OCX.busy=true;
-    try{ const r=await sb.from("person_outcomes").select("id,user_id,people,title,due,result,sort,month,body").order("month",{ascending:false}).limit(2000);
+    if(!ON()||OCX.busy) return; if(!force&&OCX.ok&&Date.now()-OCX.at<60000) return; OCX.busy=true;
+    try{ const r=await sb.from("person_outcomes").select("id,user_id,people,title,due,result,sort,month,body,created_at,updated_at,created_by").order("month",{ascending:false}).limit(2000);
       if(r.error){ OCX.err=r.error.message; } else { OCX.rows=r.data||[]; OCX.ok=true; OCX.err=""; OCX.at=Date.now(); } }
     catch(e){ OCX.err=String(e&&e.message||e); }
     OCX.busy=false; try{ if(view==="review") rvdPaint(); }catch(e){}
   }
   const l0=rvdLoad;
-  rvdLoad=async function(force){ const r=await l0.apply(this,arguments); try{ if(ON()&&may()) load(!!force); }catch(e){} return r; };
+  rvdLoad=async function(force){ const r=await l0.apply(this,arguments); try{ if(ON()) load(!!force); }catch(e){} return r; };
   const inPeriod=(o,S)=>S.month?String(o.month||"").slice(0,10)===S.month:(o.due&&o.due>=S.from&&o.due<=S.to);
   function base(){ const S=span(); return OCX.rows.filter(o=>inPeriod(o,S)); }
   function rows(){
     const f=F(), st=Array.isArray(f.st)?f.st:[], pp=Array.isArray(f.p)?f.p:[], q=String(OCX.q||"").trim().toLowerCase();
-    const xs=base().filter(o=>(!st.length||st.indexOf(o.result||"Not set")>-1)
+    const xs=base().filter(o=>(!st.length||st.indexOf(stOf(o))>-1||(!o.result&&st.indexOf("Not set")>-1))
       &&(!pp.length||pp.some(p=>p==="__un"?!ids(o).length:ids(o).indexOf(p)>-1))
       &&(!q||String(o.title||"").toLowerCase().includes(q)||ids(o).some(id=>nm(id).toLowerCase().includes(q))));
     const t=(a,b)=>String(a.title||"").localeCompare(String(b.title||""),undefined,{sensitivity:"base"});
-    const rk=o=>{ const i=RES.indexOf(o.result); return i<0?9:i; }, so=sortK();
+    const rk=o=>{ const i=RES.indexOf(stOf(o)); return i<0?9:i; }, so=sortK();
     return xs.sort((a,b)=>so==="title"?t(a,b):so==="status"?(rk(a)-rk(b))||t(a,b):String(a.due||"9999").localeCompare(String(b.due||"9999"))||t(a,b));
   }
 
@@ -71838,8 +71841,8 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
     if(!xs.length) return `<span class="ocx-un"${go}>Unassigned</span>`;
     return `<span class="ocx-tm"${go}>${xs.slice(0,n).map(id=>`<span>${emo(id)} ${E(nm(id))}</span>`).join("")}${xs.length>n?`<span class="m">+${xs.length-n}</span>`:""}</span>`;
   }
-  const pill=o=>{ const p=`<span class="dc-pl ${TONE[o.result]||"n"}">${E(o.result||"Not set")}</span>`;
-    return may()?`<span class="ocx-st" onclick="event.stopPropagation();ocxStatus(event,'${o.id}')" title="Set the status">${p}</span>`:p; };
+  const pill=o=>{ const p=`<span class="dc-pl ${TONE[stOf(o)]||"n"}">${E(stOf(o))}</span>`;
+    return mayStat(o)?`<span class="ocx-st" onclick="event.stopPropagation();ocxStatus(event,'${o.id}')" title="Set the status">${p}</span>`:p; };
   function grid(){ const n=narrow(); return [n?"minmax(140px,1fr)":"minmax(200px,1.6fr)"].concat(hid("tm")?[]:[n?"minmax(90px,.8fr)":"minmax(160px,1.2fr)"]).concat(hid("du")?[]:["64px"]).concat(hid("st")?[]:["96px"]).concat(may()?["24px"]:[]).join(" "); }
   function head(xs,S){
     const met=xs.filter(o=>o.result==="Met").length, f=F(), cnt=["st","p"].filter(k=>Array.isArray(f[k])&&f[k].length).length;
@@ -71861,12 +71864,117 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
   }
   function opened(o){
     const ed=OCX.edit&&OCX.edit.id===o.id;
+    if(!ed&&window.CCTask&&window.CCConv){ try{ return kitOpen(o); }catch(e){ try{ console.warn("ocx kit",e); }catch(x){} } }
     if(ed) return `<div class="oct-op" onclick="event.stopPropagation()"><div class="lb">Outcome</div><input class="oc72-in" id="ocx-et" value="${A(OCX.edit.title)}"><div class="oct-two"><div><div class="lb">Due</div><input type="date" class="oc72-dt" id="ocx-ed" value="${A(OCX.edit.due||"")}"></div></div><div class="lb">Description</div><div class="oct-body oct-ce" id="ocx-eb" contenteditable="true">${o.body||""}</div><div class="oct-acts"><span class="ok" onclick="ocxEditSave()">Save</span><span onclick="OCX.edit=null;ocxRepaint()">Cancel</span></div></div>`;
     const tm=ids(o);
     return `<div class="oct-op" onclick="event.stopPropagation()"><div class="lb">Description</div><div class="oct-body">${o.body&&String(o.body).replace(/<[^>]*>/g,"").trim()?o.body:'<span class="acx-m">No description yet.</span>'}</div>`
       +(tm.length>1?`<div class="lb">Team</div><div class="oct-body">${tm.map(id=>E(nm(id))).join(", ")}</div>`:"")
       +(may()?`<div class="oct-acts"><span onclick="ocxEdit('${o.id}')"><i class="ti ti-pencil"></i> Edit</span><span class="del" onclick="ocxRemove('${o.id}')">${OCX.del===o.id?"Click again to remove":"Remove"}</span></div>`:"")+`</div>`;
   }
+  /* ══ V125.2 Porto — THE SAME OUTCOME AS PEOPLE & ACCESS (Chirag, 26 Dec 2026, plan step 3) ══
+     A row opens the kit's Task, variation Outcome: Conversation, Files, Brief, History, and the kit's
+     Conversation inside, on the same rows (outcome_messages, SQL file 256). The owner, the people on it and
+     admins talk in it; the owner and admins set the status. Adding, editing, people and removing stay with admins. */
+  const RX3=["👍","❤️","🙏"];
+  function msgsHtml(o){
+    const ms=OCX.msgs[o.id];
+    if(!ms) return '<div class="acx-m" style="padding:10px 4px">Loading…</div>';
+    if(!ms.length) return '<div class="acx-m" style="padding:10px 4px">No messages yet. Start the conversation below.</div>';
+    const marks=[]; let last="";
+    ms.forEach(m=>{ const d=new Date(m.created_at).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"}); if(d!==last){ last=d; marks.push({at:m.created_at,label:d}); } });
+    const H={esc:E,attr:A,marks:()=>marks,
+      who:m=>nm(m.author_id), face:m=>brFace(m.author_id,""), kind:()=>"Team", when:fmtWhen, body:s=>wRender(s),
+      special:m=>m.deleted_at?`<div class="th-m tm${m.author_id===ME.id?" me":""}" data-mid="${A(m.id)}"><div class="tm-who">${brFace(m.author_id,"")}<b>${E(nm(m.author_id))}</b><span class="th-when">${fmtWhen(m.created_at)}</span></div><div class="tm-b"><div class="th-t del">Message deleted</div></div></div>`:"",
+      reply:m=>{ if(!m.reply_to) return {quote:"",rest:m.body}; const q=ms.find(x=>x.id===m.reply_to);
+        return {quote:q?`<div class="tm-q tm-qm"><span><b>${E(nm(q.author_id))}</b> ${E(q.deleted_at?"Message deleted":String(q.body||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,140))}</span></div>`:"",rest:m.body}; },
+      files:()=>"",
+      rx:m=>({list:(OCX.rx[m.id]||[]).map(r=>({emoji:r.emoji,actor_name:nm(r.user_id)})),mine:e=>(OCX.rx[m.id]||[]).some(r=>r.user_id===ME.id&&r.emoji===e)}),
+      canReact:m=>!m.deleted_at, react:RX3, shown:RX3,
+      mine:m=>m.author_id===ME.id&&!m.deleted_at, meSide:m=>m.author_id===ME.id, editing:()=>false,
+      act:{react:"ocxReact",reply:"ocxReply",edit:"ocxMEdit",del:"ocxMDel"}, capsule:true};
+    return CCConv.list(ms,H,CCConv.opts("conversation"));
+  }
+  function kitOpen(o){
+    const T=CCTask, O=T.opts("outcome"), tb=OCX.tab[o.id]||"conv", ms=OCX.msgs[o.id];
+    if(!ms) loadMsgs(o.id);
+    const n=(ms||[]).filter(m=>!m.deleted_at).length;
+    const tabs=[["conv","Conversation",n?" · "+n:"",true],["files","Files","",O.files],["brief","Brief","",O.brief],["hist","History","",O.history]]
+      .filter(x=>x[3]).map(([k,l,tail])=>({k,label:l,tail,on:tb===k,onclick:`event.stopPropagation();ocxTab('${o.id}','${k}')`}));
+    const icons=may()?`<button class="br-ico" title="Edit details" onclick="event.stopPropagation();ocxEdit('${o.id}')"><i class="ti ti-pencil"></i></button>`:"";
+    const hasBody=o.body&&String(o.body).replace(/<[^>]*>/g,"").trim();
+    let body, composer="";
+    if(tb==="conv"){
+      const pin=hasBody?T.briefPin({open:false,extraCls:"",edit:may()?`ocxEdit('${o.id}')`:"",more:"",body:`<div class="bf-cl">${wRender(o.body)}</div>`}):'<div class="br-start">Conversation</div>';
+      body=`<div class="dlv-main"><div class="th-sheet"><div class="br-thread">${pin}<div class="ccv-oc">${msgsHtml(o)}</div></div>`;
+      const rq=OCX.reply&&OCX.reply.o===o.id?(OCX.msgs[o.id]||[]).find(m=>m.id===OCX.reply.m):null, ed=OCX.medit&&OCX.medit.o===o.id;
+      const note=ed?`<div class="tm-qbar"><span>Editing your message</span><span class="x" onclick="event.stopPropagation();ocxStop()" title="Cancel">✕</span></div>`
+        :rq?`<div class="tm-qbar"><span><b>${E(nm(rq.author_id))}</b> ${E(String(rq.body||"").replace(/<[^>]*>/g," ").trim().slice(0,100))}</span><span class="x" onclick="event.stopPropagation();ocxStop()" title="Not a reply">✕</span></div>`:"";
+      const draft=ed?wRender(OCX.medit.body):(OCX.dm[o.id]||"");
+      composer=`<div class="ccm-wrap">${note}<div class="ccm">${brFace(ME.id,"ccm-av")}
+        <div id="ocx-in-${A(o.id)}" data-oid="${A(o.id)}" class="ccw rt ocx-in" contenteditable="true" data-ph="Write a message" data-nodraft="1"
+          onkeydown="if(mentionKeyNav(event))return;if(rtEnterPosts(event,this)){event.preventDefault();closeMentionBox();ocxPost('${o.id}');}"
+          oninput="fbMentionKey(event,'ocx-in-${A(o.id)}',activeBrand,true)" onfocus="rtFocus(this)" onblur="mpBarHide();setTimeout(closeMentionBox,150)">${draft}</div>
+        <button class="ccm-send" onmousedown="event.preventDefault()" onclick="ocxPost('${o.id}')" title="Post"><i class="ti ti-arrow-up"></i></button></div></div></div></div>`;
+    } else if(tb==="files"){
+      body='<div class="acx-m" style="padding:16px 4px">No files yet. Files shared on an outcome will show here.</div>';
+    } else if(tb==="brief"){
+      body=`<div class="br-pin bb open"><div class="lbl">Brief${may()?`<span class="act"><span onclick="event.stopPropagation();ocxEdit('${o.id}')">Edit</span></span>`:""}</div><div class="bx">${hasBody?wRender(o.body):'<span class="acx-m">No brief yet.</span>'}</div></div>`;
+    } else {
+      const L=[];
+      if(o.created_at) L.push(`<div class="acx-m" style="padding:8px 4px">${E(o.created_by?nm(o.created_by):"Someone")} added this outcome · ${E(fmtWhen(o.created_at))}</div>`);
+      if(o.updated_at&&o.updated_at!==o.created_at) L.push(`<div class="acx-m" style="padding:8px 4px">Last changed · ${E(fmtWhen(o.updated_at))}</div>`);
+      body=L.join("")||'<div class="acx-m" style="padding:16px 4px">Nothing recorded yet.</div>';
+    }
+    return `<div class="ocx-kit" onclick="event.stopPropagation()">${T.open({colour:"#8A867E",tabs,icons,sheet:false,strip:"",body,composer})}</div>`;
+  }
+  async function loadMsgs(oid){
+    if(OCX.msgs[oid]===undefined) OCX.msgs[oid]=null;
+    try{
+      const r=await sb.from("outcome_messages").select("*").eq("outcome_id",oid).order("created_at");
+      if(r.error){ OCX.msgs[oid]=[]; toast("The conversation could not be read — "+E(r.error.message),"err"); ocxRepaint(); return; }
+      const list=r.data||[], idl=list.map(x=>x.id);
+      if(idl.length){ const x=await sb.from("outcome_reactions").select("*").in("message_id",idl); const by={}; (x.data||[]).forEach(y=>{ (by[y.message_id]=by[y.message_id]||[]).push(y); }); idl.forEach(id=>{ OCX.rx[id]=by[id]||[]; }); }
+      OCX.msgs[oid]=list;
+    }catch(e){ OCX.msgs[oid]=[]; }
+    ocxRepaint(); live();
+  }
+  let LIVE=null;
+  function live(){
+    if(LIVE) return;
+    try{ LIVE=sb.channel("ocx-msgs")
+      .on("postgres_changes",{event:"*",schema:"public",table:"outcome_messages"},p=>{ const oid=(p.new&&p.new.outcome_id)||(p.old&&p.old.outcome_id); if(oid&&OCX.msgs[oid]) loadMsgs(oid); })
+      .on("postgres_changes",{event:"*",schema:"public",table:"outcome_reactions"},()=>{ Object.keys(OCX.msgs).forEach(oid=>{ if(OCX.open.has(oid)&&OCX.msgs[oid]) loadMsgs(oid); }); })
+      .subscribe(); }catch(e){ LIVE=null; }
+  }
+  window.ocxTab=function(oid,k){ OCX.tab[oid]=k; ocxRepaint(); };
+  window.ocxStop=function(){ OCX.reply=null; OCX.medit=null; ocxRepaint(); };
+  window.ocxReact=async function(mid,emoji){ const r=await sb.rpc("outcome_react",{p_msg:mid,p_emoji:emoji}); if(r.error){ toast("Could not react — "+E(r.error.message),"err"); return; }
+    const oid=Object.keys(OCX.msgs).find(k=>(OCX.msgs[k]||[]).some(m=>m.id===mid)); if(oid) loadMsgs(oid); };
+  window.ocxReply=function(ev,mid){ if(ev) ev.stopPropagation(); const oid=Object.keys(OCX.msgs).find(k=>(OCX.msgs[k]||[]).some(m=>m.id===mid)); if(!oid) return;
+    OCX.medit=null; OCX.reply={o:oid,m:mid}; ocxRepaint(); setTimeout(()=>{ const b=document.getElementById("ocx-in-"+oid); if(b) b.focus(); },40); };
+  window.ocxMEdit=function(mid){ const oid=Object.keys(OCX.msgs).find(k=>(OCX.msgs[k]||[]).some(m=>m.id===mid)); if(!oid) return; const m=OCX.msgs[oid].find(x=>x.id===mid);
+    OCX.reply=null; OCX.medit={o:oid,m:mid,body:m.body}; ocxRepaint(); setTimeout(()=>{ const b=document.getElementById("ocx-in-"+oid); if(b) b.focus(); },40); };
+  window.ocxMDel=async function(mid){ if(!confirm("Delete this message?")) return; const r=await sb.rpc("outcome_msg_delete",{p_msg:mid});
+    if(r.error||!r.data){ toast("Could not delete — "+E(r.error?r.error.message:"not your message"),"err"); return; }
+    const oid=Object.keys(OCX.msgs).find(k=>(OCX.msgs[k]||[]).some(m=>m.id===mid)); if(oid) loadMsgs(oid); };
+  let POSTING=false;
+  window.ocxPost=async function(oid){
+    if(POSTING) return; const bx=document.getElementById("ocx-in-"+oid); if(!bx) return;
+    const v=String(rtValue(bx)||"").trim(); if(!v.replace(/<[^>]*>/g,"").trim()&&!/<img/i.test(v)) return;
+    if(v.length>8000){ toast("A message is up to 8000 characters","err"); return; }
+    POSTING=true;
+    try{
+      if(OCX.medit&&OCX.medit.o===oid){ const r=await sb.rpc("outcome_msg_edit",{p_msg:OCX.medit.m,p_body:v});
+        if(r.error||!r.data){ toast("Could not edit — "+E(r.error?r.error.message:"not your message"),"err"); return; }
+        OCX.medit=null; OCX.dm[oid]=""; await loadMsgs(oid); return; }
+      const a={p_outcome:oid,p_body:v}; if(OCX.reply&&OCX.reply.o===oid) a.p_reply=OCX.reply.m;
+      const r=await sb.rpc("outcome_msg_send",a);
+      if(r.error){ toast("Not sent — "+E(r.error.message),"err"); return; }
+      OCX.reply=null; OCX.dm[oid]=""; bx.innerHTML=""; await loadMsgs(oid);
+      setTimeout(()=>{ const b=document.getElementById("ocx-in-"+oid); if(b) b.focus(); },40);
+    } finally { POSTING=false; }
+  };
+
   function html(){
     load(false);
     const S=span(), xs=OCX.ok?rows():[], gt=grid(), so=sortK();
@@ -71878,7 +71986,7 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
     if(D){ b+=`<div class="dc-r ocx-new" style="grid-template-columns:${gt}" onclick="event.stopPropagation()"><span><input class="oc72-in" id="ocx-t" placeholder="What should be achieved" value="${A(D.title)}" oninput="OCX.draft.title=this.value" onkeydown="if(event.key==='Enter')ocxSave();if(event.key==='Escape')ocxCancel();"></span>`
         +(hid("tm")?"":`<span>${D.people.length?`<span class="ocx-tm" onclick="ocxPick(event,'draft')">${D.people.slice(0,2).map(id=>`<span>${emo(id)} ${E(nm(id))}</span>`).join("")}${D.people.length>2?`<span class="m">+${D.people.length-2}</span>`:""}</span>`:`<span class="ocx-un" onclick="ocxPick(event,'draft')">＋ People or a group</span>`}</span>`)
         +(hid("du")?"":`<span><input type="date" class="oc72-dt" style="max-width:100%;width:100%" value="${A(D.due||"")}" onchange="OCX.draft.due=this.value"></span>`)
-        +(hid("st")?"":`<span class="dc-pl n" style="justify-self:start">Not set</span>`)+(may()?"<span></span>":"")+`</div>`
+        +(hid("st")?"":`<span class="dc-pl n" style="justify-self:start">Not started</span>`)+(may()?"<span></span>":"")+`</div>`
         +`<div class="oc72-sv"><span style="margin-right:auto;color:var(--muted);font-size:12px">Adds to ${E(MS[new Date().getMonth()])} ${new Date().getFullYear()}</span><button class="no" onclick="ocxCancel()">Cancel</button><button class="ok" onclick="ocxSave()">${OCX.saving?"Saving…":"Save"}</button></div>`; }
     const n=Math.max(SHOW,(window.DC&&DC.n&&DC.n.oc)||SHOW), show=xs.slice(0,n), left=xs.length-show.length;
     show.forEach(o=>{ const op=OCX.open.has(o.id);
@@ -71891,13 +71999,16 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
     return h+`<div class="dc-b">${b}</div>`+ft;
   }
   const s0=rvdSec;
-  rvdSec=function(k){ if(k==="oc"&&ON()&&may()){ try{ return html(); }catch(e){ try{ console.warn("ocx",e); }catch(x){} } } return s0.apply(this,arguments); };
+  rvdSec=function(k){ if(k==="oc"&&ON()&&(may()||OCX.rows.length)){ try{ return html(); }catch(e){ try{ console.warn("ocx",e); }catch(x){} } } return s0.apply(this,arguments); };
   /* redraw just this card (keeps the search box in focus) */
   window.ocxRepaint=function(){
     const c=document.getElementById("rvd-s-oc"); if(!c){ try{ rvdPaint(); }catch(e){} return; }
     const a=document.activeElement, q=a&&a.classList&&a.classList.contains("ocx-q"), pos=q?a.selectionStart:0;
+    c.querySelectorAll(".ocx-in").forEach(b=>{ if(!(OCX.medit&&OCX.medit.o===b.dataset.oid)) OCX.dm[b.dataset.oid]=b.innerHTML; });   /* V125.2 — a draft survives a redraw */
+    const inBox=a&&a.classList&&a.classList.contains("ocx-in")?a.dataset.oid:null;
     try{ c.innerHTML=rvdSec("oc"); }catch(e){ try{ rvdPaint(); }catch(x){} return; }
     if(q){ const i=c.querySelector(".ocx-q"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(e){} } }
+    if(inBox){ const b=document.getElementById("ocx-in-"+inBox); if(b){ b.focus(); try{ const r=document.createRange(); r.selectNodeContents(b); r.collapse(false); const s=getSelection(); s.removeAllRanges(); s.addRange(r); }catch(e){} } }
   };
   window.ocxQ=function(v){ OCX.q=String(v||""); ocxRepaint(); };
   window.ocxSort=function(k){ const s=sec(); if(!s) return; const f=Object.assign({},F()); if(k==="due") delete f.so; else f.so=[k]; if(Object.keys(f).length) s.f=f; else delete s.f; save(); ocxRepaint(); };
@@ -71920,7 +72031,7 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
   let PV=null;
   function counts(k){
     const m=new Map(), add=v=>m.set(v,(m.get(v)||0)+1), xs=base();
-    if(k==="st"){ RES.concat(["Not set"]).forEach(v=>m.set(v,0)); xs.forEach(o=>add(o.result||"Not set")); return [...m.entries()]; }
+    if(k==="st"){ RES.forEach(v=>m.set(v,0)); xs.forEach(o=>add(stOf(o))); return [...m.entries()]; }
     xs.forEach(o=>{ const t=ids(o); if(!t.length) add("__un"); t.forEach(add); });
     return [...m.entries()].sort((a,b)=>b[1]-a[1]||(a[0]==="__un"?1:b[0]==="__un"?-1:nm(a[0]).localeCompare(nm(b[0]))));
   }
@@ -71946,7 +72057,7 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
   const COLS=[["tm","Team"],["du","Due"],["st","Status"]];
   function addMenu(){
     const m=document.getElementById("dc-pop"); if(!m||!(window.DC&&DC.menu==="oc")||m.querySelector(".ocx-mi")) return;
-    let top=(may()?`<div class="ocx-mi" onclick="ocxNew()"><i class="ti ti-plus"></i>Add outcome</div>`:"")+`<div class="ocx-mi" onclick="window.open('${PA}','_blank','noopener')"><i class="ti ti-external-link"></i>People &amp; Access ↗</div><div class="ocx-sep"></div>`;
+    let top=may()?`<div class="ocx-mi" onclick="ocxNew()"><i class="ti ti-plus"></i>Add outcome</div><div class="ocx-mi" onclick="window.open('${PA}','_blank','noopener')"><i class="ti ti-external-link"></i>People &amp; Access ↗</div><div class="ocx-sep"></div>`:"";
     m.insertAdjacentHTML("afterbegin",top);
     if(!m.querySelector(".ocx-cols")){ const hide=m.querySelector(".mi");
       const cols=`<div class="ml ocx-cols">Columns</div><div class="cr"><span class="nm">Outcome</span><span class="lk">always on</span><span class="tg on dis"></span></div>`
@@ -71983,11 +72094,18 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
     sync(); return true;
   }
   window.ocxStatus=function(ev,id){ const o=OCX.rows.find(x=>x.id===id); if(!o) return;
-    bfPop(ev,`<div class="bf-menu" style="min-width:170px">${RES.map(s=>`<div class="bf-mi" onclick="bfPopClose();ocxSet('${id}','${s}')"><span>${s}</span>${o.result===s?'<i class="ti ti-check" style="margin-left:auto"></i>':""}</div>`).join("")}<div class="bf-msep"></div><div class="bf-mi" onclick="bfPopClose();ocxSet('${id}','')"><span>Not set</span></div></div>`,true); };
-  window.ocxSet=(id,s)=>upd(id,{result:s||null});
+    if(!mayStat(o)) return;
+    bfPop(ev,`<div class="bf-menu" style="min-width:170px">${RES.map(s=>`<div class="bf-mi" onclick="bfPopClose();ocxSet('${id}','${s}')"><span>${s}</span>${stOf(o)===s?'<i class="ti ti-check" style="margin-left:auto"></i>':""}</div>`).join("")}</div>`,true); };
+  window.ocxSet=async function(id,s){
+    const o=OCX.rows.find(x=>x.id===id); if(!o||!s||stOf(o)===s) return;
+    const was=o.result; o.result=s; ocxRepaint();
+    const r=await sb.rpc("outcome_set_status",{p_id:id,p_result:s});
+    if(r.error){ o.result=was; ocxRepaint(); toast("Not saved — "+E(r.error.message),"err"); return; }
+    sync(); toast("Moved to "+s);
+  };
   window.ocxMenu=function(ev,id){ const o=OCX.rows.find(x=>x.id===id); if(!o) return;
     bfPop(ev,`<div class="bf-menu" style="min-width:180px"><div class="bf-mi" onclick="bfPopClose();ocxEdit('${id}')"><i class="ti ti-pencil"></i><span>Edit</span></div><div class="bf-mi" onclick="bfPopClose();ocxPick(null,'${id}')"><i class="ti ti-users"></i><span>Change people</span></div><div class="bf-msep"></div>`
-      +RES.map(s=>`<div class="bf-mi" onclick="bfPopClose();ocxSet('${id}','${s}')"><span>Mark ${s}</span>${o.result===s?'<i class="ti ti-check" style="margin-left:auto"></i>':""}</div>`).join("")
+      +RES.map(s=>`<div class="bf-mi" onclick="bfPopClose();ocxSet('${id}','${s}')"><span>Mark ${s}</span>${stOf(o)===s?'<i class="ti ti-check" style="margin-left:auto"></i>':""}</div>`).join("")
       +`<div class="bf-msep"></div><div class="bf-mi" style="color:var(--acc)" onclick="bfPopClose();OCX.del='${id}';ocxRemove('${id}')"><i class="ti ti-trash"></i><span>Remove</span></div></div>`,true); };
   window.ocxEdit=function(id){ const o=OCX.rows.find(x=>x.id===id); if(!o) return; OCX.open.add(id); OCX.edit={id,title:o.title||"",due:o.due||""}; ocxRepaint(); setTimeout(()=>{ const i=document.getElementById("ocx-et"); if(i) i.focus(); },30); };
   window.ocxEditSave=async function(){ const e=OCX.edit; if(!e) return;
@@ -72042,7 +72160,7 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
     try{ const h=document.querySelector("#rvd-s-oc .dc-h[data-k=oc]"); if(h&&h.dataset.b!==String(bucket())) ocxRepaint(); }catch(e){} return r; };
   rvPaint=function(){ rvdPaint(); };
   try{ strip(); }catch(e){}
-  try{ if(view==="review"&&ON()&&may()) load(true); }catch(e){}
+  try{ if(view==="review"&&ON()) load(true); }catch(e){}
 })();
 </script>
 <script id="sd-bell-55">
