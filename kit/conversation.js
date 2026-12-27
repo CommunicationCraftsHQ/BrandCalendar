@@ -1,4 +1,4 @@
-/* name="cc-tool-version" content="V1.3" — the kit's Conversation. Read by deploy.js from the first 8,000 bytes. */
+/* name="cc-tool-version" content="V1.4" — the kit's Conversation. Read by deploy.js from the first 8,000 bytes. */
 /* ══ CC SUITE KIT · CONVERSATION ═════════════════════════════════════
    V1.0 · 26 Dec 2026 · Chirag, 26 Dec ("CC Suite kit: versions and
    variations, starting with Conversation"), option A, plan 1.
@@ -29,7 +29,7 @@
    ════════════════════════════════════════════════════════════════════ */
 (function (root) {
   "use strict";
-  var VERSION = "V1.3";
+  var VERSION = "V1.4";
 
   /* The options a variation can switch off. Everything is on in the main
      item; a variation lists only what it turns off. */
@@ -40,6 +40,7 @@
   };
   /* the changes, newest first — the Kit page reads this */
   var CHANGES = [
+    { v: "V1.4", on: "27 Dec 2026", what: "Five more places on the kit: Mood board item and Help desk in the Calendar, Help desk in People & Access, Shoot notes in the Planner, Hot lead notes in the Sales Desk, the Dashboards' Tasks tab. Meeting minutes and For review are not conversations and leave this list." },
     { v: "V1.3", on: "26 Dec 2026", what: "Promotion and Creative confirmed on the kit: they draw their conversation with the same code as a task, so they moved with it in V1.0." },
     { v: "V1.2", on: "26 Dec 2026", what: "New switch: card on hover. Off in Chat, so a chat shows only the reaction row on hover." },
     { v: "V1.1", on: "26 Dec 2026", what: "The capsule (reactions, reply, pencil, bin) moves into the kit. 1:1 chats move onto the Chat variation." },
@@ -55,14 +56,13 @@
     { tool: "All tools", colour: "#4B5563", place: "1:1 Chat", variation: "chat", state: "live", note: "" },
     { tool: "Marketing Calendar", colour: "#C8102E", place: "Promotion", variation: "conversation", state: "live", note: "Same as a task, without Deliver" },
     { tool: "Marketing Calendar", colour: "#C8102E", place: "Creative", variation: "conversation", state: "live", note: "Same as a task, without Deliver" },
-    { tool: "Marketing Calendar", colour: "#C8102E", place: "Post feedback", variation: "", state: "own", note: "Adds rounds and resolve" },
-    { tool: "Marketing Calendar", colour: "#C8102E", place: "Meeting", variation: "", state: "own", note: "Its own build" },
-    { tool: "Marketing Calendar", colour: "#C8102E", place: "Mood board item", variation: "", state: "own", note: "Its own small build" },
-    { tool: "Production Planner", colour: "#F59E0B", place: "Shoot notes", variation: "", state: "own", note: "Its own list of notes" },
-    { tool: "Sales Desk", colour: "#1F6FEB", place: "Hot lead notes", variation: "", state: "own", note: "Notes mixed with status changes" },
-    { tool: "Sales Desk", colour: "#1F6FEB", place: "For review", variation: "", state: "own", note: "One comment per review, no thread" },
-    { tool: "People & Access", colour: "#374151", place: "Help desk", variation: "", state: "own", note: "Its own list of messages" },
-    { tool: "MarTech", colour: "#2E8B57", place: "Dashboards · Work", variation: "", state: "own", note: "Client view, client-side messages only" }
+    { tool: "Marketing Calendar", colour: "#C8102E", place: "Post feedback", variation: "", state: "own", note: "Adds rounds and resolve; kept as it is for now (Chirag, 27 Dec)" },
+    { tool: "Marketing Calendar", colour: "#C8102E", place: "Mood board item", variation: "conversation", state: "live", note: "No reactions on a general board's picture (it has no brand)" },
+    { tool: "Marketing Calendar", colour: "#C8102E", place: "Help desk", variation: "conversation", state: "live", note: "Status moves and Me too are grey lines in the list" },
+    { tool: "People & Access", colour: "#374151", place: "Help desk", variation: "conversation", state: "live", note: "Status moves and Me too are grey lines in the list" },
+    { tool: "Production Planner", colour: "#F59E0B", place: "Shoot notes", variation: "conversation", state: "live", note: "Files under a note are the Planner's chips" },
+    { tool: "Sales Desk", colour: "#1F6FEB", place: "Hot lead notes", variation: "conversation", state: "live", note: "Stage moves, steps and attached documents are grey lines" },
+    { tool: "MarTech", colour: "#2E8B57", place: "Dashboards · Tasks", variation: "conversation", state: "live", note: "Client view: reading and files; the client writes in its own box" }
   ];
   /* what a variation has on, as one object: {writing:true, attach:false, ...} */
   function opts(name) {

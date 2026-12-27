@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V125.2 Porto"/>
+<meta name="cc-tool-version" content="V125.3 Porto"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)||window.name==="cc-embed-cv"){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important} html.cc-embed #cht-row,html.cc-embed #cht-side,html.cc-embed #cht-win,html.cc-embed #cht-toast{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -14520,7 +14520,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V125.2 Porto";
+const TOOL_VERSION="V125.3 Porto";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -41708,7 +41708,7 @@ function mdbDrawer(){
   const T=MDB.th.id===x.id?MDB.th:{loading:true,msgs:[]};
   const body=T.loading?`<div class="th-load">Loading the conversation…</div>`
     :T.err?`<div class="th-load">Could not load the conversation — ${escHtml(T.err)}</div>`
-    :(T.msgs.length?T.msgs.map(mdbMsgHtml).join(""):`<div class="mdb-meta">No messages yet.</div>`);
+    :(T.msgs.length?mdbKitList(T.msgs):`<div class="mdb-meta">No messages yet.</div>`);   /* V125.3 — the kit's Conversation */
   const keep=document.getElementById("mdbc-in");
   const view_=x.embed_url?`<iframe src="${escAttr(x.embed_url)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`
     :x.media_path?`<video controls playsinline data-mdbv="${escAttr(x.media_path)}"></video>`
@@ -41733,6 +41733,7 @@ function mdbDrawer(){
         <div class="mdb-meta">Added by <b>${escHtml(mdbWho(x.created_by))}</b>${x.created_at?" · "+fmtWhen(x.created_at):""}${x.pin_url&&x.source_url&&x.pin_url!==x.source_url?` · <a href="${escAttr(x.pin_url)}" target="_blank" rel="noopener">pinned on Pinterest</a>`:""}</div>
         <div class="mdb-thread"><div class="mdb-l">Conversation</div>${body}
           <div class="ccm-wrap" data-drop="mood:">
+            ${mdbNoteBar()}
             <div class="ccm">
               ${brFace(ME.id,"ccm-av")}
               <div id="mdbc-in" class="ccw rt" contenteditable="true" data-ph="Write a message" data-att="mood"
@@ -41761,6 +41762,46 @@ function mdbStage(files){
   if(MDB.open) mdbDrawer();
 }
 function mdbUnstage(i){ MDB.staged.splice(i,1); mdbDrawer(); }
+/* ══ V125.3 Porto — A MOOD BOARD PICTURE'S CONVERSATION IS THE KIT'S (Chirag, 27 Dec 2026) ══
+   The same list as a task: reactions, reply, edit and delete on your own message, files under it.
+   Same rows (post_comments, mood_item_id); a reply is the Calendar's [[msg:<id>]] marker. A general
+   board's picture has no brand, so its messages take no reactions (comment_reactions needs one). */
+function mdbKitList(msgs){
+  if(!window.CCConv) return CONV_MISSING;
+  const marks=[]; let last="";
+  msgs.forEach(m=>{ if(!m.created_at) return; const d=new Date(m.created_at).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"}); if(d!==last){ last=d; marks.push({at:m.created_at,label:d}); } });
+  const nmOf=m=>nameShow(m.author_name,m.author_email,m.author_kind)||brPersonName(m.author_id)||"someone";
+  const H={esc:escHtml,attr:escAttr,marks:()=>marks,
+    who:nmOf, face:m=>brFace(m.author_id,""), kind:()=>"Team", when:fmtWhen, body:fbBody,
+    reply:m=>{ const rp=taskReplyOf(m.body); const q=rp.mid?msgs.find(x=>x.id===rp.mid):null;
+      return {quote:q?`<div class="tm-q tm-qm"><span><b>${escHtml(nmOf(q))}</b> ${escHtml(String(taskReplyOf(q.body).rest||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,140))}</span></div>`:"",rest:rp.rest}; },
+    files:m=>mediaBlock(assetsFor("message",m.id))+uploadLiveBlock("message",m.id)+uploadFailBlock("message",m.id),
+    rx:m=>({list:(MDB.rx&&MDB.rx[m.id]||[]).map(r=>({emoji:r.emoji,actor_name:r.actor_name||String(r.actor_email||"").split("@")[0]})),
+      mine:e=>(MDB.rx&&MDB.rx[m.id]||[]).some(r=>String(r.actor_email||"").toLowerCase()===String(ME.email||"").toLowerCase()&&r.emoji===e)}),
+    canReact:m=>!!m.brand_id&&!m._pending, react:REACTIONS, shown:REACTIONS_SHOWN,
+    mine:m=>fbIsMine(m)&&!m._pending, meSide:m=>fbIsMine(m), editing:()=>false,
+    act:{react:"mdbReact",reply:"mdbReply",edit:"mdbMEdit",del:"mdbMsgDelete"}, capsule:true};
+  return CCConv.list(msgs,H,CCConv.opts("conversation"));
+}
+function mdbNoteBar(){
+  const msgs=(MDB.th&&MDB.th.msgs)||[];
+  if(MDB.medit) return `<div class="tm-qbar"><span>Editing your message</span><span class="x" onclick="mdbNoteStop()" title="Cancel">✕</span></div>`;
+  const q=MDB.reply?msgs.find(x=>x.id===MDB.reply):null; if(!q) return "";
+  return `<div class="tm-qbar"><span><b>${escHtml(nameShow(q.author_name,q.author_email,q.author_kind)||"someone")}</b> ${escHtml(String(taskReplyOf(q.body).rest||"").replace(/<[^>]*>/g," ").trim().slice(0,100))}</span><span class="x" onclick="mdbNoteStop()" title="Not a reply">✕</span></div>`;
+}
+function mdbNoteStop(){ MDB.reply=null; MDB.medit=null; const b=document.getElementById("mdbc-in"); if(b) b.innerHTML=""; mdbDrawer(); }
+const mdbReplyWrap=body=>(MDB.reply?"[[msg:"+MDB.reply+"]]":"")+body;
+function mdbReply(ev,mid){ if(ev&&ev.stopPropagation) ev.stopPropagation(); MDB.medit=null; MDB.reply=mid; mdbDrawer(); setTimeout(()=>{ const b=document.getElementById("mdbc-in"); if(b) b.focus(); },40); }
+function mdbMEdit(mid){ const m=((MDB.th&&MDB.th.msgs)||[]).find(x=>x.id===mid); if(!m||!fbIsMine(m)) return;
+  MDB.reply=null; MDB.medit=m; mdbDrawer(); setTimeout(()=>{ const b=document.getElementById("mdbc-in"); if(b){ b.innerHTML=wRender(taskReplyOf(m.body).rest); b.focus(); } },40); }
+async function mdbReact(mid,emoji){
+  const m=((MDB.th&&MDB.th.msgs)||[]).find(x=>x.id===mid); if(!m||!m.brand_id) return;
+  const me=String(ME.email||"").toLowerCase(), has=(MDB.rx&&MDB.rx[mid]||[]).some(r=>String(r.actor_email||"").toLowerCase()===me&&r.emoji===emoji);
+  const r=has?await sb.from("comment_reactions").delete().eq("comment_id",mid).eq("actor_email",ME.email||"").eq("emoji",emoji)
+    :await sb.from("comment_reactions").insert([{comment_id:mid,brand_id:m.brand_id,actor_email:ME.email||"",actor_name:actorName(),emoji}]);
+  if(r.error){ toast("Could not react — "+escHtml(r.error.message),"err"); return; }
+  mdbThLoad(MDB.open);
+}
 function mdbMsgHtml(m){
   const who=escHtml(nameShow(m.author_name,m.author_email,m.author_kind)||brPersonName(m.author_id)||"someone");
   const own=fbIsMine(m)?`<div class="th-acts"><span class="th-rx"></span><span class="rgt">
@@ -41779,6 +41820,7 @@ async function mdbThLoad(id){
     if(c.error) throw new Error(c.error.message);
     const live=(c.data||[]).filter(x=>!x.deleted_at&&x.mood_item_id===id);
     try{ await loadAssetsFor("message",live.map(x=>x.id)); }catch(e){}
+    try{ const x=live.length?await sb.from("comment_reactions").select("*").in("comment_id",live.map(m=>m.id)):{data:[]}; const by={}; (x.data||[]).forEach(r=>{ (by[r.comment_id]=by[r.comment_id]||[]).push(r); }); MDB.rx=by; }catch(e){ MDB.rx={}; }   /* V125.3 */
     MDB.th={id,msgs:live,loading:false,err:""};
     MDB.counts[id]=live.length;
   }catch(e){ MDB.th={id,msgs:[],loading:false,err:String(e&&e.message||e)}; }
@@ -41791,7 +41833,7 @@ async function mdbPost(){
     const body=box?rtValue(box):"";
     if(!id||(!body&&!MDB.staged.length)) return;
     const row={id:"c"+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36),
-      mood_item_id:id, brand_id:activeBrand, body, author_kind:"team", author_name:actorName(),
+      mood_item_id:id, brand_id:activeBrand, body:mdbReplyWrap(body), author_kind:"team", author_name:actorName(),
       author_email:ME.email||"", author_id:ME.id||null, mentions:brMentions(body)};
     /* V118.70 — shows at once, faint; the box empties first */
     const pend={...row,created_at:new Date().toISOString(),_pending:true};
@@ -48856,7 +48898,10 @@ async function hdThLoad(id){
   if(HD.open!==id) return;
   let rels=[];
   if(hdAdmin()){ const r=await sb.from("helpdesk_releases").select("id,version").is("deleted_at",null).order("created_at",{ascending:false}); rels=(r&&r.data)||[]; }
-  HD.th={id,ask,msgs:((m&&m.data)||[]).filter(x=>x.ask_id===id),files,metoo:((t&&t.data)||[]).filter(x=>x.ask_id===id).map(x=>x.user_id),rels};
+  const hdMsgs=((m&&m.data)||[]).filter(x=>x.ask_id===id), hdIds=hdMsgs.filter(x=>x.kind!=="status"&&x.kind!=="metoo").map(x=>x.id);
+  let hdRx={}; try{ if(hdIds.length){ const x=await sb.from("helpdesk_ask_reactions").select("message_id,user_id,emoji").in("message_id",hdIds); (x.data||[]).forEach(r=>{ (hdRx[r.message_id]=hdRx[r.message_id]||[]).push(r); }); } }catch(e){}   /* V125.3 — SQL file 257 */
+  if(HD.open!==id) return;
+  HD.th={id,ask,msgs:hdMsgs,files,metoo:((t&&t.data)||[]).filter(x=>x.ask_id===id).map(x=>x.user_id),rels,rx:hdRx};
   hdList();
 }
 
@@ -48991,6 +49036,30 @@ function hdComposer(id,ph,send){
         ${send?`<button class="ccm-send" onclick="${send}" title="Post"><i class="ti ti-arrow-up"></i></button>`:""}
       </div>${hdStagedHtml()}</div>`;
 }
+/* V125.3 Porto — an ask's messages are the kit's Conversation: reactions, reply, edit and delete on
+   your own; a status move and a Me too stay grey lines in the same list (Chirag, 27 Dec 2026) */
+function hdKitThread(T,name,filesOf){
+  if(!window.CCConv) return CONV_MISSING;
+  const who=uid=>hdHandle(hdEmailOf(uid))||"someone";
+  const line=(html,at)=>`<div class="th-div"><span>${html} · ${escHtml(hdWhenAt(at))}</span></div>`;
+  const H={esc:escHtml,attr:escAttr,marks:()=>[],
+    who:m=>who(m.author_id), face:m=>brFace(m.author_id,""), when:hdWhenAt, kind:()=>"Team", body:x=>wRender(x),
+    special:m=>m.kind==="status"?line(`<b>${name(m.author_id)}</b> moved it to ${escHtml((HD_STATUSES.find(x=>x[0]===m.to_status)||[0,m.to_status])[1])}`,m.created_at)
+      :m.kind==="metoo"?line(`<b>${name(m.author_id)}</b> pressed Me too`,m.created_at):"",
+    reply:m=>{ const q=m.reply_to?T.msgs.find(x=>x.id===m.reply_to):null;
+      return {quote:q?`<div class="tm-q tm-qm"><span><b>${escHtml(who(q.author_id))}</b> ${escHtml(String(q.body||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,140))}</span></div>`:"",rest:m.body}; },
+    files:m=>hdFilesHtml(filesOf(m.id)),
+    rx:m=>({list:((T.rx||{})[m.id]||[]).map(r=>({emoji:r.emoji,actor_name:who(r.user_id)})),mine:e=>((T.rx||{})[m.id]||[]).some(r=>r.user_id===ME.id&&r.emoji===e)}),
+    canReact:m=>!m._pending, react:REACTIONS, shown:REACTIONS,
+    mine:m=>m.author_id===ME.id&&!m._pending, meSide:m=>m.author_id===ME.id, editing:()=>false,
+    act:{react:"hdReact",reply:"hdReply",edit:"hdMEdit",del:"hdMDel"}, capsule:true};
+  return CCConv.list(T.msgs,H,CCConv.opts("conversation"));
+}
+function hdKitBar(T){
+  if(HD.medit) return `<div class="tm-qbar"><span>Editing your message</span><span class="x" onclick="hdNoteStop()" title="Cancel">✕</span></div>`;
+  const q=HD.reply?T.msgs.find(x=>x.id===HD.reply):null; if(!q) return "";
+  return `<div class="tm-qbar"><span><b>${escHtml(hdHandle(hdEmailOf(q.author_id))||"someone")}</b> ${escHtml(String(q.body||"").replace(/<[^>]*>/g," ").trim().slice(0,100))}</span><span class="x" onclick="hdNoteStop()" title="Not a reply">✕</span></div>`;
+}
 function hdOpenHtml(r){
   const T=HD.th&&HD.th.id===r.id?HD.th:{loading:true};
   if(T.loading) return `<div class="hd-open"><div class="hd-txt" style="color:var(--muted)">Loading the ask…</div><div></div></div>`;
@@ -48998,17 +49067,12 @@ function hdOpenHtml(r){
   const a=T.ask, admin=hdAdmin(), mine=T.metoo.includes(ME.id);
   const filesOf=mid=>T.files.filter(f=>(f.message_id||null)===mid);
   const name=uid=>escHtml(hdHandle(hdEmailOf(uid))||"someone");
-  const thread=T.msgs.map(m=>m.kind==="status"
-      ?`<div class="hd-sys" data-gate="sys-status"><b>${name(m.author_id)}</b> moved it to ${hdTag(m.to_status)}<span>· ${escHtml(hdWhenAt(m.created_at))}</span></div>`
-    :m.kind==="metoo"
-      ?`<div class="hd-sys" data-gate="sys-metoo"><b>${name(m.author_id)}</b> pressed Me too<span>· ${escHtml(hdWhenAt(m.created_at))}</span></div>`
-    :`<div class="th-m${m._pending?" pend":""}" data-gate="msg">${hdFace(hdEmailOf(m.author_id))}<div class="th-b"><div class="th-h"><b>${name(m.author_id)}</b><span class="th-when">${escHtml(hdWhenAt(m.created_at))}</span></div>
-        ${m.body?`<div class="th-t">${wRender(m.body)}</div>`:""}${hdFilesHtml(filesOf(m.id))}</div></div>`).join("");
+  const thread=hdKitThread(T,name,filesOf);   /* V125.3 — the kit's Conversation */
   return `<div class="hd-open" data-gate="ask" data-status="${escAttr(a.status)}">
     <div>
       ${a.body?`<div class="hd-txt">${wRender(a.body)}</div>`:""}
       ${hdFilesHtml(filesOf(null))}
-      <div class="hd-thread">${thread}${hdComposer("hdc-in","Write a message",`hdPost('${escAttr(a.id)}')`)}</div>
+      <div class="hd-thread">${thread}${hdKitBar(T)}${hdComposer("hdc-in","Write a message",`hdPost('${escAttr(a.id)}')`)}</div>
     </div>
     <div class="hd-facts">
       <div class="hd-fact"><span>Status</span><span class="v">${admin
@@ -49090,8 +49154,25 @@ async function hdRaise(){
     await hdLoad();
   }finally{ HD.busy=false; hdList(); }
 }
+/* V125.3 — reactions, reply, edit and delete on an ask's messages */
+function hdNoteStop(){ HD.reply=null; HD.medit=null; const b=document.getElementById("hdc-in"); if(b) b.innerHTML=""; hdList(); }
+function hdReply(ev,mid){ if(ev&&ev.stopPropagation) ev.stopPropagation(); HD.medit=null; HD.reply=mid; hdList(); setTimeout(()=>{ const b=document.getElementById("hdc-in"); if(b) b.focus(); },40); }
+function hdMEdit(mid){ const m=(HD.th&&HD.th.msgs||[]).find(x=>x.id===mid); if(!m||m.author_id!==ME.id) return; HD.reply=null; HD.medit=m; hdList();
+  setTimeout(()=>{ const b=document.getElementById("hdc-in"); if(b){ b.innerHTML=wRender(m.body||""); b.focus(); } },40); }
+async function hdMDel(mid){ if(!confirm("Delete this message?")) return;
+  const r=await sb.from("helpdesk_ask_messages").update({deleted_at:new Date().toISOString()}).eq("id",mid);
+  if(r.error){ toast("Could not delete — "+escHtml(r.error.message),"err"); return; } if(HD.th) hdThLoad(HD.th.id); }
+async function hdReact(mid,emoji){
+  const has=((HD.th&&HD.th.rx||{})[mid]||[]).some(r=>r.user_id===ME.id&&r.emoji===emoji);
+  const r=has?await sb.from("helpdesk_ask_reactions").delete().eq("message_id",mid).eq("user_id",ME.id).eq("emoji",emoji)
+    :await sb.from("helpdesk_ask_reactions").insert([{message_id:mid,emoji}]);
+  if(r.error){ toast("Could not react — "+escHtml(r.error.message),"err"); return; } if(HD.th) hdThLoad(HD.th.id); }
 async function hdPost(id){
   if(HD.busy) return;
+  if(HD.medit){ const box0=document.getElementById("hdc-in"), v=box0?rtValue(box0):""; if(!v) return;
+    const r=await sb.from("helpdesk_ask_messages").update({body:v,edited_at:new Date().toISOString()}).eq("id",HD.medit.id);
+    if(r.error){ toast("Could not edit — "+escHtml(r.error.message),"err"); return; }
+    HD.medit=null; if(box0) box0.innerHTML=""; await hdThLoad(id); return; }
   const box=document.getElementById("hdc-in"), body=box?rtValue(box):"";
   if(!body&&!HD.staged.length) return;
   HD.busy=true;
@@ -49100,10 +49181,10 @@ async function hdPost(id){
     const pend={id:"pend"+Date.now().toString(36),ask_id:id,author_id:ME.id,kind:"msg",body,created_at:new Date().toISOString(),_pending:true};
     const r=await wSendAtOnce({box,
       show(){ if(HD.th&&HD.th.id===id&&HD.th.msgs){ HD.th.msgs.push(pend); hdList(); } },
-      send(){ return sb.from("helpdesk_ask_messages").insert([{ask_id:id,body}]).select("id").single(); },
+      send(){ return sb.from("helpdesk_ask_messages").insert([{ask_id:id,body,reply_to:HD.reply||null}]).select("id").single(); },
       hide(){ if(HD.th&&HD.th.msgs){ HD.th.msgs=HD.th.msgs.filter(m=>m!==pend); hdList(); } }});
     if(r.error||!r.data){ toast("Not posted — "+escHtml((r.error&&r.error.message)||"try again"),"err"); return; }
-    const staged=HD.staged; HD.staged=[];
+    const staged=HD.staged; HD.staged=[]; HD.reply=null;
     for(const f of staged){ const e=await hdPut(id,r.data.id,f); if(e) toast(e,"err"); }
   }finally{ HD.busy=false; }
   await hdThLoad(id); hdLoad();
@@ -53971,7 +54052,7 @@ mdbBulkTrash=async function(){
       const body=box?rtValue(box):"";
       if(!id||!body) return;
       const row={id:"c"+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36),
-        mood_item_id:id, brand_id:null, body, author_kind:"team", author_name:actorName(),
+        mood_item_id:id, brand_id:null, body:mdbReplyWrap(body), author_kind:"team", author_name:actorName(),
         author_email:ME.email||"", author_id:ME.id||null, mentions:brMentions(body)};
       const pend={...row,created_at:new Date().toISOString(),_pending:true};
       const r=await wSendAtOnce({box,
@@ -53981,6 +54062,21 @@ mdbBulkTrash=async function(){
       if(r.error){ toast("Could not post — "+escHtml(r.error.message),"err"); return; }
       await mdbThLoad(id);
     }finally{ MDB.posting=false; }
+  };
+})();
+
+/* V125.3 — editing your own message, and the reply line goes once the reply is sent */
+(function(){
+  const before=mdbPost;
+  mdbPost=async function(){
+    if(MDB.medit){
+      const m=MDB.medit, box=document.getElementById("mdbc-in"), v=box?rtValue(box):""; if(!v) return;
+      const rp=taskReplyOf(m.body), keepTag=rp.mid?"[[msg:"+rp.mid+"]]":"";
+      const r=await sb.from("post_comments").update({body:keepTag+v,edited_at:new Date().toISOString()}).eq("id",m.id);
+      if(r.error){ toast("Could not edit — "+escHtml(r.error.message),"err"); return; }
+      MDB.medit=null; if(box) box.innerHTML=""; await mdbThLoad(MDB.open); return;
+    }
+    const out=await before.apply(this,arguments); MDB.reply=null; try{ if(MDB.open) mdbDrawer(); }catch(e){} return out;
   };
 })();
 
@@ -63082,17 +63178,12 @@ svxPage=function(){ return Object.keys(SVA).find(p=>SVA[p].view===view&&(!SVA[p]
     const a=T.ask;
     const filesOf=mid=>T.files.filter(f=>(f.message_id||null)===mid);
     const name=uid=>escHtml(hdHandle(hdEmailOf(uid))||"someone");
-    const thread=T.msgs.map(m=>m.kind==="status"
-        ?`<div class="hd-sys" data-gate="sys-status"><b>${name(m.author_id)}</b> moved it to ${hdTag(m.to_status)}<span>· ${escHtml(hdWhenAt(m.created_at))}</span></div>`
-      :m.kind==="metoo"
-        ?`<div class="hd-sys" data-gate="sys-metoo"><b>${name(m.author_id)}</b> pressed Me too<span>· ${escHtml(hdWhenAt(m.created_at))}</span></div>`
-      :`<div class="th-m${m._pending?" pend":""}" data-gate="msg">${hdFace(hdEmailOf(m.author_id))}<div class="th-b"><div class="th-h"><b>${name(m.author_id)}</b><span class="th-when">${escHtml(hdWhenAt(m.created_at))}</span></div>
-        ${m.body?`<div class="th-t">${wRender(m.body)}</div>`:""}${hdFilesHtml(filesOf(m.id))}</div></div>`).join("");
+    const thread=hdKitThread(T,name,filesOf);   /* V125.3 — the kit's Conversation */
     return `<div class="hd-open hd-conv" data-gate="ask" data-status="${escAttr(a.status)}">
     <div>
       ${a.body?`<div class="hd-txt">${wRender(a.body)}</div>`:""}
       ${hdFilesHtml(filesOf(null))}
-      <div class="hd-thread">${thread}${hdComposer("hdc-in","Write a message",`hdPost('${escAttr(a.id)}')`)}</div>
+      <div class="hd-thread">${thread}${hdKitBar(T)}${hdComposer("hdc-in","Write a message",`hdPost('${escAttr(a.id)}')`)}</div>
     </div>
   </div>`;
   };
