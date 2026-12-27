@@ -1,4 +1,4 @@
-/* name="cc-tool-version" content="V1.0" — the kit's Task. Read by deploy.js from the first 8,000 bytes. */
+/* name="cc-tool-version" content="V1.1" — the kit's Task. Read by deploy.js from the first 8,000 bytes. */
 /* ══ CC SUITE KIT · TASK ═════════════════════════════════════════════
    V1.0 · 26 Dec 2026 · Chirag, 26 Dec: outcomes are worked exactly like
    tasks, so the task table and the opened task become a kit item first
@@ -24,7 +24,7 @@
    ════════════════════════════════════════════════════════════════════ */
 (function (root) {
   "use strict";
-  var VERSION = "V1.0";
+  var VERSION = "V1.1";
   var OPTIONS = ["project", "status", "steps", "deliveries", "owner", "due", "link", "team", "client", "files", "brief", "history", "rail"];
   var LABELS = { project: "Project", status: "Status", steps: "Milestones", deliveries: "Deliveries", owner: "Owner",
     due: "Due", link: "Link", team: "Team", client: "Client tab", files: "Files tab", brief: "Brief tab",
@@ -34,11 +34,13 @@
     outcome: { label: "Outcome", off: ["project", "steps", "deliveries", "link", "client", "rail"] }
   };
   var CHANGES = [
+    { v: "V1.1", on: "27 Dec 2026", what: "Outcomes moved onto the kit: People & Access Outcomes and the Outcomes card on the Calendar Dashboard." },
     { v: "V1.0", on: "26 Dec 2026", what: "First version, made from the Calendar's task table and opened task. Outcome added as a variation." }
   ];
   var USED_IN = [
     { tool: "Marketing Calendar", colour: "#C8102E", place: "Tasks", variation: "task", state: "live", note: "Steps, deliveries and the owner menu are the Calendar's add-ons" },
-    { tool: "People & Access", colour: "#374151", place: "Outcomes", variation: "outcome", state: "behind", note: "Next: built on this item" }
+    { tool: "People & Access", colour: "#374151", place: "People › All outcomes", variation: "outcome", state: "live", note: "Table, group bands and the opened outcome" },
+    { tool: "Marketing Calendar", colour: "#C8102E", place: "Dashboard › Outcomes card", variation: "outcome", state: "live", note: "The card keeps the Dashboard's row; an outcome opens as the kit's" }
   ];
   function opts(name) {
     var v = VARIATIONS[name] || VARIATIONS.task, o = {};
