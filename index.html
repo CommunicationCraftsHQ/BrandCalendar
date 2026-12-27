@@ -45,13 +45,13 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V125.8 Porto"/>
+<meta name="cc-tool-version" content="V125.9 Porto"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)||window.name==="cc-embed-cv"){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important} html.cc-embed #cht-row,html.cc-embed #cht-side,html.cc-embed #cht-win,html.cc-embed #cht-toast{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="kit/conversation.js"></script>
-<script src="kit/chat.js"></script><script src="kit/task.js"></script><!-- V125.1 — the kit's Task (Task V1.0): the task table and the opened task --><script src="kit/month.js"></script><!-- V124.10 — the kit's Month widget: the month chip and ⋯ on the Calendar page and Posts --><!-- V124.9 — the kit's Chat (Chat variation of Conversation V1.1): one copy for every tool --><!-- V124.8 — the kit's Conversation, loaded live from one address (Chirag, 26 Dec 2026, option A) -->
+<script src="kit/chat.js"></script><script src="kit/task.js"></script><!-- V125.1 — the kit's Task (Task V1.0): the task table and the opened task --><script src="kit/month.js"></script><script src="kit/widget.js"></script><!-- V125.9 — the kit's live widgets (Sales, Production): one copy for outcomes and dashboards --><!-- V124.10 — the kit's Month widget: the month chip and ⋯ on the Calendar page and Posts --><!-- V124.9 — the kit's Chat (Chat variation of Conversation V1.1): one copy for every tool --><!-- V124.8 — the kit's Conversation, loaded live from one address (Chirag, 26 Dec 2026, option A) -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css"/>
 <!-- HELSINKI, 17 Aug 2026: the shared look now lives in ONE file that every
      tool loads. The rules that used to sit in the block below are in there,
@@ -14520,7 +14520,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V125.8 Porto";
+const TOOL_VERSION="V125.9 Porto";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -71872,7 +71872,7 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
   const winL=k=>(WINS.find(w=>w[0]===k)||WINS[4])[1];
   const MS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   const SHOW=10;
-  const OCX=window.OCX={rows:[],ok:false,err:"",busy:false,at:0,back:0,q:"",open:{has:id=>!!(window.DC&&DC.open&&DC.open["oc|"+id]),add:id=>{ DC.open["oc|"+id]=true; },delete:id=>{ delete DC.open["oc|"+id]; }},edit:null,del:null,draft:null,pick:null,saving:false,msgs:{},rx:{},tab:{},dm:{},reply:null,medit:null,col:{},roles:null,rl:{}};
+  const OCX=window.OCX={rows:[],ok:false,err:"",busy:false,at:0,back:0,q:"",open:{has:id=>!!(window.DC&&DC.open&&DC.open["oc|"+id]),add:id=>{ DC.open["oc|"+id]=true; },delete:id=>{ delete DC.open["oc|"+id]; }},edit:null,del:null,draft:null,pick:null,saving:false,msgs:{},rx:{},tab:{},dm:{},reply:null,medit:null,col:{},roles:null,rl:{},wd:{}};
   const sec=()=>(RVD.p&&RVD.p.sections||[]).find(s=>s.k==="oc");
   const cw=()=>{ const c=document.getElementById("rvd-s-oc"); if(c&&c.clientWidth) return c.clientWidth; const s=sec(); const mw=((document.querySelector("#main .rvd-grid,#main")||{}).clientWidth)||1200; return mw*((s&&+s.w)||6)/6-60; };
   const narrow=()=>cw()<820;
@@ -72008,8 +72008,16 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
     const hasBody=o.body&&String(o.body).replace(/<[^>]*>/g,"").trim();
     let body, composer="";
     if(tb==="conv"){
+      /* V125.9 — the outcome's live widget from the kit, pinned above the conversation; never an amount in the Calendar */
+      let wdg="";
+      if(o.widget&&window.CCWidget){ try{ CCWidget.css(); }catch(e){}
+        const w=OCX.wd[o.id];
+        if(w===undefined){ OCX.wd[o.id]=null; CCWidget.load(sb,o.id).then(d=>{ OCX.wd[o.id]=d; ocxRepaint(); },e=>{ OCX.wd[o.id]={error:String(e&&e.message||e)}; ocxRepaint(); }); }
+        wdg=!w?'<div class="acx-m" style="padding:6px 4px 12px;font-size:11.5px">Loading the widget…</div>'
+          :w.error?`<div class="acx-m" style="padding:6px 4px 12px;font-size:11.5px">The widget could not load — ${E(w.error)}</div>`
+          :CCWidget.draw(w,{money:false}); }
       const pin=hasBody?T.briefPin({open:false,extraCls:"",edit:may()?`ocxEdit('${o.id}')`:"",more:"",body:`<div class="bf-cl">${wRender(o.body)}</div>`}):'<div class="br-start">Conversation</div>';
-      body=`<div class="dlv-main"><div class="th-sheet"><div class="br-thread">${pin}<div class="ccv">${msgsHtml(o)}</div></div>`;
+      body=`<div class="dlv-main"><div class="th-sheet"><div class="br-thread">${wdg}${pin}<div class="ccv">${msgsHtml(o)}</div></div>`;
       const rq=OCX.reply&&OCX.reply.o===o.id?(OCX.msgs[o.id]||[]).find(m=>m.id===OCX.reply.m):null, ed=OCX.medit&&OCX.medit.o===o.id;
       const note=ed?`<div class="tm-qbar"><span>Editing your message</span><span class="x" onclick="event.stopPropagation();ocxStop()" title="Cancel">✕</span></div>`
         :rq?`<div class="tm-qbar"><span><b>${E(nm(rq.author_id))}</b> ${E(String(rq.body||"").replace(/<[^>]*>/g," ").trim().slice(0,100))}</span><span class="x" onclick="event.stopPropagation();ocxStop()" title="Not a reply">✕</span></div>`:"";

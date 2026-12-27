@@ -1,6 +1,7 @@
-/* name="cc-tool-version" content="V1.0" — the kit's live widgets: Sales and Production. */
+/* name="cc-tool-version" content="V1.1" — the kit's live widgets: Sales and Production. */
 /* ══ CC SUITE KIT · WIDGETS ══════════════════════════════════════════
    V1.0 · 27 Dec 2026 · Chirag approved mockup "01 - Outcome widgets".
+   V1.1 · 27 Dec 2026 · option money:false — the Marketing Calendar shows % of goal only, never an amount.
    ONE copy of every live widget, reused everywhere (outcomes, dashboards).
    Variations are options of the same widget, never a copy.
      · Sales       billed in the month (Client Centre rule), % of the goal,
@@ -18,10 +19,10 @@
    CCWidget.load(sb, outcomeId, d)   → Promise of the outcome's figures
    CCWidget.draw(data, opts)         → HTML for whichever widget it is
    CCWidget.sales(data, opts) / CCWidget.production(data, opts)
-       opts = { compact:false }                                          */
+       opts = { money:false } hides every amount (Marketing Calendar rule); % of goal only                                          */
 (function(root){
   "use strict";
-  var VERSION="V1.0";
+  var VERSION="V1.1";
   var M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],
       F=["January","February","March","April","May","June","July","August","September","October","November","December"];
   var CSS=[
@@ -74,7 +75,7 @@
   function sales(d,o){
     o=o||{}; var ms=(d&&d.months)||[]; if(!ms.length) return "";
     var last=ms[ms.length-1], t=ym(last.month), mon=F[t.m]+" "+t.y;
-    var goal=Number(d.goals&&d.goals.amount)||0, money=!!d.money;
+    var goal=Number(d.goals&&d.goals.amount)||0, money=!!d.money&&o.money!==false;   /* opts.money:false — the Marketing Calendar never shows amounts */
     var h='<div class="ccw ccw-sales" data-ccw="sales" data-v="'+VERSION+'">'+head("Sales","From Client Centre \u00B7 live",mon);
     if(money){
       h+='<div><span class="ccw-big">'+inr(last.total)+'<small>billed in '+F[t.m]+'</small></span>'+
@@ -83,7 +84,7 @@
          (d.unbilled!=null?' \u00B7 '+d.unbilled+' still to bill this month':'')+'</div>';
     } else {
       h+=(last.pct==null?'<div class="ccw-none">No goal set yet.</div>'
-         :'<div><span class="ccw-big">'+last.pct+'%<small>of the goal in '+F[t.m]+'</small></span></div><div class="ccw-sub">Amounts are seen by the owner and admins.</div>');
+         :'<div><span class="ccw-big">'+last.pct+'%<small>of the goal in '+F[t.m]+'</small></span></div><div class="ccw-sub">'+(o.money===false?'Amounts are in the Client Centre.':'Amounts are seen by the owner and admins.')+'</div>');
     }
     /* bars: rupees for those who see money, % for everyone else */
     var vals=ms.map(function(x){ return money?(Number(x.total)||0):(Number(x.pct)||0); });
