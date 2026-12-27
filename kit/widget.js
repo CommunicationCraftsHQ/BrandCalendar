@@ -1,4 +1,4 @@
-/* name="cc-tool-version" content="V1.4" — the kit's live widgets: Sales and Production. */
+/* name="cc-tool-version" content="V1.5" — the kit's live widgets: Sales and Production. */
 /* ══ CC SUITE KIT · WIDGETS ══════════════════════════════════════════
    V1.0 · 27 Dec 2026 · Chirag approved mockup "01 - Outcome widgets".
    V1.1 · 27 Dec 2026 · option money:false — the Marketing Calendar shows % only, never an amount.
@@ -17,6 +17,12 @@
           target; % only without money), a stream on each "Not billed yet" entry, no subtitle, the count
           line short and under the list, no due dates, and one colour rule: projection red, goal grey.
           The title row's look now comes with the widget, so it reads the same in every tool.
+   V1.5 · 27 Dec 2026 · Chirag approved mockup "06 - Sales widget by revenue stream" (with International and
+          Advantage swapped): the big figure and the stream figures share one row; every stream figure, and
+          Not sorted, can be clicked and lists the invoices billed in it (its share of each); "Show not billed"
+          goes back. The picked figure turns blue. Fixed order and short names: Creative, Production house,
+          Performance mkt, Influencer & PR, Experience & print, International, Advantage, Not sorted.
+          Streams travel as keys (cr, ph, pm, pr, ex, int, adv); names are given here.
    ONE copy of every live widget, reused everywhere. Loaded live from
      https://communicationcraftshq.github.io/BrandCalendar/kit/widget.js
 
@@ -29,7 +35,7 @@
    opts.id + opts.onPick(month)       → a click on a bar or the period chip picks a month           */
 (function(root){
   "use strict";
-  var VERSION="V1.4";
+  var VERSION="V1.5";
   var M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],
       F=["January","February","March","April","May","June","July","August","September","October","November","December"];
   /* the Client Centre Dashboard's own look (clients.css, V12 Havana), under .ccwg so it never touches anything else */
@@ -88,6 +94,14 @@
     ".ccwg .ccwg-st .mu b,.ccwg .ccwg-st .mu span{color:var(--muted,#6B675F)}",
     ".ccwg .ccwg-sc{color:var(--muted,#6B675F);font-size:12px;font-weight:600;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}",
     ".ccwg .ccwg-cnt{margin-top:8px}",
+    ".ccwg .ccwg-top{display:flex;gap:18px;align-items:flex-start}",
+    ".ccwg .ccwg-top .dsh-big{flex-direction:column;align-items:flex-start;gap:6px;margin:4px 0 0;min-width:160px}",
+    ".ccwg .ccwg-top{border-bottom:1px solid var(--div,#E8E6E1);padding-bottom:8px}.ccwg .ccwg-top .ccwg-st{flex:1;margin:0;border:0}",
+    ".ccwg .ccwg-bn+.dsh-row{border-top:0}",
+    ".ccwg .ccwg-st div[data-k]{cursor:pointer;border-radius:8px;padding:6px 8px!important;margin-left:-8px}.ccwg .ccwg-st div[data-k]:hover b{color:#2B6CB0}",
+    ".ccwg .ccwg-st div.on b,.ccwg .ccwg-st div.on span{color:#2B6CB0!important}.ccwg .ccwg-st span{font-size:11px}",
+    ".ccwg .ccwg-x{float:right;text-transform:none;letter-spacing:0;font-size:12px;font-weight:700;color:var(--acc,#D23B2B);cursor:pointer}",
+    "@media (max-width:560px){.ccwg .ccwg-top{flex-direction:column}}",
     "@media (max-width:480px){.ccwg .ccwg-st{grid-template-columns:repeat(2,1fr)}}",
     "@media (max-width:480px){.ccwg .dsh-trio b{font-size:14px}}"
   ].join("\n");
@@ -142,6 +156,25 @@
     return h+'</div>';
   }
 
+  /* V1.5 — the streams' order and short names (Chirag, mockup 06) */
+  var SK=["cr","ph","pm","pr","ex","int","adv"];
+  var SN={cr:"Creative",ph:"Production house",pm:"Performance mkt",pr:"Influencer & PR",ex:"Experience & print",int:"International",adv:"Advantage"};
+  var SOLD={"Remaining creative":"cr","Production house":"ph","Performance marketing":"pm","Influencer & PR":"pr","Experience design & printing":"ex","Experience & print":"ex","International clients":"int","International":"int","Advantage":"adv","Creative":"cr"};
+  function sk(x){ return SN[x]?x:(SOLD[x]||x); }
+  function sname(x){ return SN[sk(x)]||String(x); }
+  /* a click on a stream figure: the list shows that stream's billed invoices, or goes back */
+  function _stream(el,k){
+    var c=el.closest(".ccwg"); if(!c) return;
+    var now=c.getAttribute("data-pick")===k?"":k;
+    c.setAttribute("data-pick",now);
+    c.querySelectorAll(".ccwg-st [data-k]").forEach(function(x){ x.classList.toggle("on",x.getAttribute("data-k")===now); });
+    var any=0;
+    c.querySelectorAll(".ccwg-br").forEach(function(r){ var on=now&&r.getAttribute("data-k")===now; r.style.display=on?"":"none"; if(on) any++; });
+    var t=c.querySelector(".ccwg-bh"); if(t){ t.style.display=now?"":"none"; var n=t.querySelector(".nm"); if(n) n.textContent=now==="none"?"Not sorted":(SN[now]||now); }
+    var e=c.querySelector(".ccwg-bn"); if(e) e.style.display=now&&!any?"":"none";
+    c.querySelectorAll(".ccwg-wl").forEach(function(x){ x.style.display=now?"none":""; });
+  }
+
   /* ── SALES — the Client Centre Dashboard's Sales card ── */
   function sales(d,o){
     css(); o=o||{}; d=d||{}; var ms=d.months||[]; if(!ms.length) return "";
@@ -150,6 +183,7 @@
     var goal=money?d.goal:(d.goal||null), still=d.still!=null?d.still:(d.waiting||[]).length;
     var h='<div class="ccwg dsh'+(o.head===false?' bare':'')+'" data-ccw="sales" data-v="'+VERSION+'">'+
       head(o,"Sales",d.n,"",mon)+'<div class="ccwg-b">';
+    h+='<div class="ccwg-top">';
     if(money){
       h+='<div class="dsh-big"><span class="n bl">'+inr(d.total)+'</span>'+
         (d.pct!=null?'<span class="delta '+(d.pct>=100?'up':'dn')+'">'+d.pct+'% of projection</span>':'')+
@@ -159,31 +193,45 @@
       h+='<div class="dsh-big"><span class="n bl">'+(p!=null?p+'%':'\u2014')+'</span><span class="cap">'+(d.goal_pct!=null?'of the goal':'of projection')+'</span>'+
         (d.goal_pct!=null&&d.pct!=null?'<span class="delta '+(d.pct>=100?'up':'dn')+'">'+d.pct+'% of projection</span>':'')+'</div>';
     }
-    /* V1.4 — the month's billing by revenue stream; % of each stream's goal in grey (green once reached) */
+    /* V1.4/V1.5 — the month's billing by revenue stream, beside the big figure; % of each stream's goal in grey */
     if(d.streams&&d.streams.length&&o.streams!==false){
+      var byk={}; d.streams.forEach(function(s){ byk[sk(s.k||s.name)]=s; });
       h+='<div class="dsh-trio ccwg-st">';
-      d.streams.forEach(function(s){
+      SK.forEach(function(k){
+        var s=byk[k]; if(!s) return;
         var pc=s.pct!=null?s.pct:(s.target?Math.round((Number(s.billed)||0)/s.target*100):null);
-        if(money) h+='<div><b>'+inr(s.billed||0)+(pc!=null?' <small class="'+(pc>=100?'ok':'gl')+'">'+pc+'%</small>':'')+'</b><span>'+esc(s.name)+'</span></div>';
-        else h+='<div><b>'+(pc!=null?pc+'%':'\u2014')+'</b><span>'+esc(s.name)+'</span></div>';
+        if(money) h+='<div data-k="'+k+'" onclick="CCWidget._stream(this,\''+k+'\')"><b>'+inr(s.billed||0)+(pc!=null?' <small class="'+(pc>=100?'ok':'gl')+'">'+pc+'%</small>':'')+'</b><span>'+esc(SN[k])+'</span></div>';
+        else h+='<div class="np"><b>'+(pc!=null?pc+'%':'\u2014')+'</b><span>'+esc(SN[k])+'</span></div>';
       });
-      if(money&&Number(d.none)>0) h+='<div class="mu"><b>'+inr(d.none)+'</b><span>Not sorted</span></div>';
+      if(money&&Number(d.none)>0) h+='<div class="mu" data-k="none" onclick="CCWidget._stream(this,\'none\')"><b>'+inr(d.none)+'</b><span>Not sorted</span></div>';
       h+='</div>';
     }
+    h+='</div>';
     if(o.chart!==false){
       h+='<div class="dsh-legend"><span><i class="ghost"></i>Projection</span><span><i class="bl"></i>Sales</span>'+(goal?'<span><i class="gline"></i>Goal</span>':'')+'</div>';
       h+=bars(ms,sel,o.onPick?o.id:null,"proj","sales",{money:money,goal:goal});
     }
-    if(money&&o.list!==false&&d.waiting){
-      var t=ymOf(mon), w=d.waiting;
-      h+='<div class="dsh-lh">'+esc(o.listTitle||('Not billed yet in '+F[t.m]))+'</div>';
-      if(!w.length) h+='<div class="dsh-none">'+esc(o.listEmpty||('Everything due in '+F[t.m]+' is billed.'))+'</div>';
-      w.forEach(function(r,i){
-        h+='<div class="dsh-row'+(i>=10?' x':'')+'"><span class="c">'+esc(r.client)+'<small>'+esc(r.what)+(r.no?' \u00B7 '+esc(r.no):'')+'</small></span>'+
-          '<span class="ccwg-sc">'+esc((r.streams||[]).join(' \u00B7 '))+'</span>'+
+    if(money&&o.list!==false&&d.billed){
+      var tb=ymOf(mon);
+      h+='<div class="dsh-lh ccwg-bh" style="display:none">Billed in '+F[tb.m]+' \u00B7 <span class="nm"></span><span class="ccwg-x" onclick="CCWidget._stream(this,this.closest(\'.ccwg\').getAttribute(\'data-pick\'))">Show not billed</span></div>';
+      h+='<div class="dsh-none ccwg-bn" style="display:none">Nothing billed in this stream.</div>';
+      d.billed.forEach(function(r){
+        var ks=(r.streams||[]).map(sk);
+        h+='<div class="dsh-row ccwg-br" data-k="'+esc(r.k?sk(r.k):'none')+'" style="display:none"><span class="c">'+esc(r.client)+'<small>'+esc(r.what)+(r.no?' \u00B7 '+esc(r.no):'')+'</small></span>'+
+          '<span class="ccwg-sc">'+esc(ks.length?ks.map(function(x){ return SN[x]||x; }).join(' \u00B7 '):'No stream')+'</span>'+
           '<span class="v">'+full(r.amount)+'</span></div>';
       });
-      if(w.length>10) h+='<span class="dsh-more" onclick="var c=this.closest(\'.ccwg\');c.classList.toggle(\'all\');this.textContent=c.classList.contains(\'all\')?\'Show less\':\'Show all '+w.length+'\'">Show all '+w.length+'</span>';
+    }
+    if(money&&o.list!==false&&d.waiting){
+      var t=ymOf(mon), w=d.waiting;
+      h+='<div class="dsh-lh ccwg-wl">'+esc(o.listTitle||('Not billed yet in '+F[t.m]))+'</div>';
+      if(!w.length) h+='<div class="dsh-none ccwg-wl">'+esc(o.listEmpty||('Everything due in '+F[t.m]+' is billed.'))+'</div>';
+      w.forEach(function(r,i){
+        h+='<div class="dsh-row ccwg-wl'+(i>=10?' x':'')+'"><span class="c">'+esc(r.client)+'<small>'+esc(r.what)+(r.no?' \u00B7 '+esc(r.no):'')+'</small></span>'+
+          '<span class="ccwg-sc">'+esc((r.streams||[]).map(sname).join(' \u00B7 '))+'</span>'+
+          '<span class="v">'+full(r.amount)+'</span></div>';
+      });
+      if(w.length>10) h+='<span class="dsh-more ccwg-wl" onclick="var c=this.closest(\'.ccwg\');c.classList.toggle(\'all\');this.textContent=c.classList.contains(\'all\')?\'Show less\':\'Show all '+w.length+'\'">Show all '+w.length+'</span>';
     }
     h+='<div class="cap ccwg-cnt">'+(d.n||0)+' billed \u00B7 '+still+' to bill</div>';
     return h+'</div></div>';
@@ -216,7 +264,7 @@
     var a={ p_outcome:id }; if(day) a.p_month=day;
     return Promise.resolve(sb.rpc("outcome_widget_data",a)).then(function(r){ if(r.error) throw r.error; return r.data; });
   }
-  root.CCWidget={ version:VERSION, css:css, load:load, draw:draw, sales:sales, production:production, inr:inr,
+  root.CCWidget={ version:VERSION, _stream:_stream, css:css, load:load, draw:draw, sales:sales, production:production, inr:inr,
     _pick:_pick, _period:_period,
     list:[{ key:"sales", name:"Sales", ver:VERSION }, { key:"production", name:"Production", ver:VERSION }] };
 })(typeof window!=="undefined"?window:this);
