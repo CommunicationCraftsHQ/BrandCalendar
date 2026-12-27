@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V125.4 Porto"/>
+<meta name="cc-tool-version" content="V125.5 Porto"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)||window.name==="cc-embed-cv"){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important} html.cc-embed #cht-row,html.cc-embed #cht-side,html.cc-embed #cht-win,html.cc-embed #cht-toast{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -14520,7 +14520,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V125.4 Porto";
+const TOOL_VERSION="V125.5 Porto";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -71879,8 +71879,15 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
   const sortK=()=>{ const so=F().so; return Array.isArray(so)&&so[0]?so[0]:"due"; };
   const hid=c=>{ const s=sec(); return !!(s&&Array.isArray(s.c)&&s.c.indexOf(c)>-1); };
   const ids=o=>Array.isArray(o.people)&&o.people.length?o.people:(o.user_id?[o.user_id]:[]);
-  const nm=id=>{ try{ const p=acPerson(id); return p?(p.name||"Someone"):"Someone"; }catch(e){ return "Someone"; } };
-  const emo=id=>{ try{ return acEmoji(acPerson(id)); }catch(e){ return ""; } };
+  /* V125.4 — names and faces the suite's finalised way (as the chat and @tags, V122.10): the name from
+     Your profile, else the sign-in handle tidied ("dipak.u" → "Dipak U"); the photo where there is one,
+     else the emoji. A person search matches the name, the handle and the email. */
+  const pName=p=>{ if(!p) return "Someone"; const d=String(p.dname||"").trim(); if(d) return d;
+    const h=String(p.name||String(p.email||"").split("@")[0]||"Someone"); return h.replace(/[._-]+/g," ").replace(/\b\w/g,c=>c.toUpperCase()).trim(); };
+  const pFace=p=>{ try{ if(p&&p.photo&&typeof pfUrl==="function"){ const u=pfUrl(p.photo); if(u) return `<img src="${A(u)}" alt="" style="width:18px;height:18px;border-radius:50%;object-fit:cover;vertical-align:-4px">`; } }catch(e){} return p&&p.emoji?E(p.emoji):"·"; };
+  const pHit=(p,q)=>{ if(!q) return true; if(!p) return false; return [pName(p),p.name,p.email].some(x=>String(x||"").toLowerCase().includes(q)); };
+  const nm=id=>{ try{ return pName(acPerson(id)); }catch(e){ return "Someone"; } };
+  const emo=id=>{ try{ return pFace(acPerson(id)); }catch(e){ return ""; } };
   const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
   const day=s=>{ if(!s) return "—"; const a=String(s).split("-").map(Number); return a[2]+" "+MS[a[1]-1]; };
   const save=()=>{ try{ rvdPrefsSave(); }catch(e){} try{ localStorage.removeItem("cc-rvd-view-"+(ME&&ME.id||"")); }catch(e){} setTimeout(()=>{ try{ svSide("review"); }catch(e){} },0); };
@@ -72122,7 +72129,7 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
   window.ocxWin=function(w){ popClose(); const s=sec(); if(!s) return; if(w==="tm") delete s.t; else s.t=w; OCX.back=0; save(); ocxRepaint(); };
 
   /* ── ＋ Filter: Status, Person (and Search on a narrow card) ── */
-  let PV=null;
+  let PV=null, PQ="";
   function counts(k){
     const m=new Map(), add=v=>m.set(v,(m.get(v)||0)+1), xs=base();
     if(k==="st"){ RES.forEach(v=>m.set(v,0)); xs.forEach(o=>add(stOf(o))); return [...m.entries()]; }
@@ -72131,8 +72138,11 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
   }
   function fHtml(){
     const f=F();
-    if(PV){ const on=new Set(f[PV]||[]), xs=counts(PV);
-      return `<div class="dcf-bk" onclick="ocxFShow('')">‹ ${PV==="st"?"Status":"Person"}</div>`+(xs.length?xs.map(([v,c])=>`<div class="dcf-it" onclick="ocxTog('${A(v)}')"><span class="brk-bx${on.has(v)?" on":""}">${on.has(v)?"✓":""}</span>${PV==="p"?(v==="__un"?"Not assigned":emo(v)+" "+E(nm(v))):E(v)}<span class="c">${c}</span></div>`).join(""):`<div class="dcf-none">Nothing to pick here.</div>`); }
+    if(PV){ const on=new Set(f[PV]||[]), q=PQ.trim().toLowerCase(), xs=counts(PV).filter(([v])=>PV!=="p"||!q||(v==="__un"?"not assigned".includes(q):pHit(acPerson(v),q)));
+      const rowsH=xs.length?xs.map(([v,c])=>`<div class="dcf-it" onclick="ocxTog('${A(v)}')"><span class="brk-bx${on.has(v)?" on":""}">${on.has(v)?"✓":""}</span>${PV==="p"?(v==="__un"?"Not assigned":emo(v)+" "+E(nm(v))):E(v)}<span class="c">${c}</span></div>`).join(""):`<div class="dcf-none">${q?"No one by that name.":"Nothing to pick here."}</div>`;
+      return `<div class="dcf-bk" onclick="ocxFShow('')">‹ ${PV==="st"?"Status":"Person"}</div>`
+        +(PV==="p"?`<input class="ocx-pq" placeholder="Search people" value="${A(PQ)}" oninput="ocxPQ(this.value)">`:"")
+        +`<div id="ocx-pfl">${rowsH}</div>`; }
     return `<div class="dcf-hd">Filter by…</div>`+(narrow()?`<input class="ocx-pq" placeholder="Search outcomes or people" value="${A(OCX.q)}" oninput="ocxQ(this.value)">`:"")
       +`<div class="dcf-it" onclick="ocxFShow('st')"><i class="ti ti-progress-check"></i>Status<span class="c">${(f.st||[]).length?(f.st||[]).length+" picked":"›"}</span></div>`
       +`<div class="dcf-it" onclick="ocxFShow('p')"><i class="ti ti-user"></i>Person<span class="c">${(f.p||[]).length?(f.p||[]).length+" picked":"›"}</span></div>`;
@@ -72142,9 +72152,11 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
     const was=document.getElementById("dcf-pop"), mine=was&&was.dataset.ocx==="f"; popClose(); if(mine) return;
     PV=null; const m=document.createElement("div"); m.id="dcf-pop"; m.dataset.ocx="f"; m.innerHTML=fHtml(); m.addEventListener("click",e=>e.stopPropagation()); document.body.appendChild(m); popAt(ev,m);
   };
-  window.ocxFShow=function(v){ PV=v||null; const m=document.getElementById("dcf-pop"); if(m) m.innerHTML=fHtml(); };
+  window.ocxFShow=function(v){ PV=v||null; PQ=""; const m=document.getElementById("dcf-pop"); if(m){ m.innerHTML=fHtml(); const i=m.querySelector(".ocx-pq"); if(i) i.focus(); } };
+  /* typing in the person search redraws only the list, so the box keeps its focus */
+  window.ocxPQ=function(v){ PQ=String(v||""); const m=document.getElementById("dcf-pop"); if(!m) return; const keep=PQ; const tmp=document.createElement("div"); tmp.innerHTML=fHtml(); const l=tmp.querySelector("#ocx-pfl"), cur=m.querySelector("#ocx-pfl"); if(l&&cur) cur.innerHTML=l.innerHTML; PQ=keep; };
   window.ocxTog=function(v){ const s=sec(); if(!s||!PV) return; const f=Object.assign({},F()), cur=new Set(f[PV]||[]); cur.has(v)?cur.delete(v):cur.add(v); f[PV]=[...cur]; if(!f[PV].length) delete f[PV];
-    if(Object.keys(f).length) s.f=f; else delete s.f; save(); ocxRepaint(); const m=document.getElementById("dcf-pop"); if(m) m.innerHTML=fHtml(); };
+    if(Object.keys(f).length) s.f=f; else delete s.f; save(); ocxRepaint(); const m=document.getElementById("dcf-pop"); if(m){ const at=m.querySelector(".ocx-pq"); const had=at&&document.activeElement===at; m.innerHTML=fHtml(); if(had){ const i=m.querySelector(".ocx-pq"); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } } } };
   window.ocxClear=function(k){ const s=sec(); if(!s) return; const f=Object.assign({},F()); if(k) delete f[k]; else { delete f.st; delete f.p; OCX.q=""; } if(Object.keys(f).length) s.f=f; else delete s.f; save(); ocxRepaint(); };
 
   /* ── the card ⋯ menu: ＋ Add outcome and People & Access first, then Width, Columns, Hide ── */
@@ -72224,10 +72236,10 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
   function pickRows(q){
     const c=new Set(cur(OCX.pick)), qq=String(q||"").trim().toLowerCase();
     const gs=(OC72.groups||[]).filter(g=>!qq||g.label.toLowerCase().includes(qq)).map(g=>({...g,add:g.ids.filter(id=>!c.has(id))})).filter(g=>g.add.length);
-    const ps=oc72Staff().filter(p=>!qq||String(p.name||"").toLowerCase().includes(qq)||String(p.email||"").toLowerCase().includes(qq));
+    const ps=oc72Staff().filter(p=>pHit(p,qq)).sort((a,b)=>pName(a).localeCompare(pName(b)));
     let h="";
     if(gs.length) h+=`<div class="gh">Groups</div>`+gs.map(g=>`<div class="t" onclick="ocxAddGroup('${A(g.key)}')"><span class="gi"><i class="ti ti-users-group"></i></span><span class="nm">${E(g.label)}</span><span class="n2">+${g.add.length}</span></div>`).join("");
-    if(ps.length) h+=`<div class="gh">People</div>`+ps.map(p=>`<div class="t${c.has(p.id)?" on":""}" onclick="ocxToggle('${p.id}')"><span class="ck">${c.has(p.id)?"✓":""}</span><span class="nm">${acEmoji(p)} ${E(p.name||p.email)}</span></div>`).join("");
+    if(ps.length) h+=`<div class="gh">People</div>`+ps.map(p=>`<div class="t${c.has(p.id)?" on":""}" onclick="ocxToggle('${p.id}')"><span class="ck">${c.has(p.id)?"✓":""}</span><span class="nm">${pFace(p)} ${E(pName(p))}</span></div>`).join("");
     if(c.size) h+=`<div class="bf-msep"></div><div class="t clr" onclick="ocxSetPeople([])"><span class="nm">Clear: keep it unassigned</span></div>`;
     return h||`<div class="none">No one matches.</div>`;
   }
