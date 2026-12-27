@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V125.7 Porto"/>
+<meta name="cc-tool-version" content="V125.8 Porto"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)||window.name==="cc-embed-cv"){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important} html.cc-embed #cht-row,html.cc-embed #cht-side,html.cc-embed #cht-win,html.cc-embed #cht-toast{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -14520,7 +14520,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V125.7 Porto";
+const TOOL_VERSION="V125.8 Porto";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -71919,7 +71919,7 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
   /* ── the rows: every month, read once a minute ── */
   async function load(force){
     if(!ON()||OCX.busy) return; if(!force&&OCX.ok&&Date.now()-OCX.at<60000) return; OCX.busy=true;
-    try{ const r=await sb.from("person_outcomes").select("id,user_id,people,title,due,result,sort,month,body,created_at,updated_at,created_by").order("month",{ascending:false}).limit(2000);
+    try{ const r=await sb.from("person_outcomes").select("*").order("month",{ascending:false}).limit(2000);   /* V125.8 — every column, so group_id comes too */
       if(r.error){ OCX.err=r.error.message; } else { OCX.rows=r.data||[]; OCX.ok=true; OCX.err=""; OCX.at=Date.now(); } }
     catch(e){ OCX.err=String(e&&e.message||e); }
     OCX.busy=false; try{ if(view==="review") rvdPaint(); }catch(e){}
@@ -72085,15 +72085,17 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
     let h=head(xs,S)+chips();
     if(!OCX.ok) return h+`<div class="dc-b"><div class="dc-e">${OCX.err?(/permission|policy/i.test(OCX.err)?"Needs the database update of 8 Dec (file 173).":"Could not load outcomes — "+E(OCX.err)):"Loading…"}</div></div>`;
     const th=(k,l)=>`<span class="so${so===k?" on":""}" onclick="ocxSort('${k}')">${l}${so===k?" ↓":""}</span>`;
-    /* V125.7 — the rows are the kit's Task row, variation Outcome, exactly as People & Access › All outcomes
-       (Chirag, 27 Dec 2026, option A): Status, Owner, Due, Team; grouped by the owner's role */
+    /* V125.7 — the rows are the kit's Task row, variation Outcome, exactly as People & Access › Outcomes
+       (Chirag, 27 Dec 2026, option A): Status, Owner, Due, Team.
+       V125.8 — grouped by the outcome's own group (made in People & Access › Outcomes), No group last */
     const T=window.CCTask; roles();
     const PILL={"Not started":"p-plan","On track":"p-cli","Partly":"p-draft","Met":"p-done","Missed":"p-stop"};
     const ownerOf=o=>o.user_id||ids(o)[0]||null;
-    const GREY="#6B7280", RC={account_manager:"#B7791F",creator:"#2F855A",production_manager:"#7C3AED",performance_marketer:"#D62828"};
-    const R=OCX.roles, grpOf=o=>{ const id=ownerOf(o); if(!id) return "__none"; return R?(OCX.rl[id]||"__none"):"__all"; };
-    const grpName=k=>k==="__none"?"No owner yet":k==="__all"?"Outcomes":((R&&R.find(r=>r.key===k)||{}).label||String(k).replace(/_/g," "));
-    const grpSort=k=>{ if(!R) return 0; const i=R.findIndex(r=>r.key===k); return i<0?99:i; };
+    const GREY="#6B7280", GM=new Map((OCX.roles||[]).map(g=>[g.id,g]));
+    const grpOf=o=>o.group_id&&GM.has(o.group_id)?o.group_id:"__none";
+    const grpName=k=>k==="__none"?"No group":(GM.get(k)||{}).name||"Group";
+    const grpSort=k=>k==="__none"?1e6:((GM.get(k)||{}).sort||0);
+    const RC=new Proxy({},{get:(_,k)=>k==="__none"?GREY:((GM.get(k)||{}).colour||GREY)});
     const sh=d=>{ if(!d) return ""; const x=new Date(d+"T00:00:00"); return x.toLocaleDateString("en-GB",{day:"numeric",month:"short"}); };
     const dim='<span class="nsdim">—</span>';
     const stCell=o=>{ const st=stOf(o), m=mayStat(o); return `<div class="brl-stw"><span class="brl-pill ${PILL[st]||"p-plan"}${m?" may":""}"${m?` onclick="event.stopPropagation();ocxStatus(event,'${o.id}')" title="Set the status"`:""}><i></i>${E(st)}${m?"<b>▾</b>":""}</span></div>`; };
@@ -72145,13 +72147,12 @@ html body.cht-has aside.sidebar>#cc-ver{flex:none;margin-top:0;padding:6px 16px 
   window.ocxQ=function(v){ OCX.q=String(v||""); ocxRepaint(); };
   window.ocxSort=function(k){ const s=sec(); if(!s) return; const f=Object.assign({},F()); if(k==="due") delete f.so; else f.so=[k]; if(Object.keys(f).length) s.f=f; else delete s.f; save(); ocxRepaint(); };
   window.ocxStep=function(d){ const nb=Math.max(0,(OCX.back||0)+d); if(nb===OCX.back) return; OCX.back=nb; ocxRepaint(); };
-  /* V125.7 — the owner's role groups the rows, as People & Access. Only admins can read everyone's role;
-     anyone else sees one plain group. */
-  let RL=false;
-  function roles(){ if(RL) return; RL=true; (async()=>{ try{
-    const a=await sb.from("suite_roles").select("key,label,sort").order("sort");
-    const b=await sb.from("profiles").select("id,suite_role");
-    if(!a.error&&!b.error&&(b.data||[]).length>1){ OCX.roles=a.data||[]; (b.data||[]).forEach(x=>{ OCX.rl[x.id]=x.suite_role||""; }); ocxRepaint(); }
+  /* V125.8 — the groups made in People & Access › Outcomes (SQL 258); read once a minute with the rows */
+  let RL=0;
+  function roles(){ if(Date.now()-RL<60000) return; RL=Date.now(); (async()=>{ try{
+    const a=await sb.from("outcome_groups").select("id,name,colour,sort").is("deleted_at",null).order("sort");
+    const was=JSON.stringify(OCX.roles||[]); OCX.roles=a.error?[]:(a.data||[]);
+    if(JSON.stringify(OCX.roles)!==was) ocxRepaint();
   }catch(e){} })(); }
   window.ocxDup=async function(id){ const o=OCX.rows.find(x=>x.id===id); if(!o||!may()) return;
     const r=await sb.from("person_outcomes").insert({user_id:o.user_id,people:o.people,month:o.month,due:o.due,body:o.body,title:"Copy of "+(o.title||"outcome"),sort:(o.sort||0)+1,created_by:ME.id}).select("id");
