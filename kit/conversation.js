@@ -1,4 +1,4 @@
-/* name="cc-tool-version" content="V1.4" — the kit's Conversation. Read by deploy.js from the first 8,000 bytes. */
+/* name="cc-tool-version" content="V1.5" — the kit's Conversation. Read by deploy.js from the first 8,000 bytes. */
 /* ══ CC SUITE KIT · CONVERSATION ═════════════════════════════════════
    V1.0 · 26 Dec 2026 · Chirag, 26 Dec ("CC Suite kit: versions and
    variations, starting with Conversation"), option A, plan 1.
@@ -29,7 +29,7 @@
    ════════════════════════════════════════════════════════════════════ */
 (function (root) {
   "use strict";
-  var VERSION = "V1.4";
+  var VERSION = "V1.5";
 
   /* The options a variation can switch off. Everything is on in the main
      item; a variation lists only what it turns off. */
@@ -40,6 +40,7 @@
   };
   /* the changes, newest first — the Kit page reads this */
   var CHANGES = [
+    { v: "V1.5", on: "27 Dec 2026", what: "In the Calendar, the Mood board and Help desk conversations wear the kit's own look (they had the list without its hover row). The Dashboards' Tasks tab is the Calendar's Client view, so it uses the task conversation." },
     { v: "V1.4", on: "27 Dec 2026", what: "Five more places on the kit: Mood board item and Help desk in the Calendar, Help desk in People & Access, Shoot notes in the Planner, Hot lead notes in the Sales Desk, the Dashboards' Tasks tab. Meeting minutes and For review are not conversations and leave this list." },
     { v: "V1.3", on: "26 Dec 2026", what: "Promotion and Creative confirmed on the kit: they draw their conversation with the same code as a task, so they moved with it in V1.0." },
     { v: "V1.2", on: "26 Dec 2026", what: "New switch: card on hover. Off in Chat, so a chat shows only the reaction row on hover." },
@@ -62,7 +63,7 @@
     { tool: "People & Access", colour: "#374151", place: "Help desk", variation: "conversation", state: "live", note: "Status moves and Me too are grey lines in the list" },
     { tool: "Production Planner", colour: "#F59E0B", place: "Shoot notes", variation: "conversation", state: "live", note: "Files under a note are the Planner's chips" },
     { tool: "Sales Desk", colour: "#1F6FEB", place: "Hot lead notes", variation: "conversation", state: "live", note: "Stage moves, steps and attached documents are grey lines" },
-    { tool: "MarTech", colour: "#2E8B57", place: "Dashboards · Tasks", variation: "conversation", state: "live", note: "Client view: reading and files; the client writes in its own box" }
+    { tool: "MarTech", colour: "#2E8B57", place: "Dashboards · Tasks", variation: "conversation", state: "live", note: "Shows the Calendar's Client view, so it is the task conversation" }
   ];
   /* what a variation has on, as one object: {writing:true, attach:false, ...} */
   function opts(name) {
