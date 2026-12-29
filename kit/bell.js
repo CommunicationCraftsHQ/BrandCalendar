@@ -1,5 +1,5 @@
-/* name="cc-tool-version" content="V1.0" — THE KIT · NOTIFICATIONS */
-/* ══ THE KIT · NOTIFICATIONS — V1.0, 28 Dec 2026 ══════════════════════════════════════════
+/* name="cc-tool-version" content="V1.1" — THE KIT · NOTIFICATIONS */
+/* ══ THE KIT · NOTIFICATIONS — V1.1, 29 Dec 2026 ══════════════════════════════════════════
    Chirag, 28 Dec: "The notification tool across CC suite needs to work the same just like
    conversations. The current Marketing Calendar Notification is the base." Mock-up "01 -
    Notifications in every tool", approved the same day.
@@ -12,11 +12,13 @@
    The Calendar keeps its own live message list and hands it to panel(); every other tool mounts.
    ONE LINE PER CONVERSATION (his choice A): ten messages in a task are one line, "10 messages",
    one on the count, and one click clears them.
+   V1.1 (mock-up 03, his choice B): the Marketing Calendar on top, then a block for every other tool
+   with its own icon; a line starts with the brand, what it is about comes under it.
    This file never reads a tool's globals. Read marks go to the tables the tools already used, so
    read in one tool is read in all. */
 (function(root){
 "use strict";
-const VERSION="V1.0";
+const VERSION="V1.1";
 const OPTIONS=["reviews","mentions","messages","shoots","seen","readall","mute","settings"];
 const LABELS={reviews:"Waiting for your review",mentions:"Mentions",messages:"Messages by brand",shoots:"Shoots",seen:"Seen, kept two days",readall:"Mark all read",mute:"Mute a brand",settings:"Alert settings"};
 const VARIATIONS={
@@ -24,11 +26,12 @@ const VARIATIONS={
   phone:{label:"Phone page",off:[]}
 };
 const CHANGES=[
+  {v:"V1.1",on:"29 Dec 2026",what:"Marketing Calendar first, then a block for each other tool, which can be folded. Every line starts with the brand. Names read as names."},
   {v:"V1.0",on:"28 Dec 2026",what:"First version. The Marketing Calendar's bell for every tool: one line per conversation, reviews waiting for you on top, Sales Desk tags in the same list."}
 ];
 const USED_IN=[
   {tool:"Marketing Calendar",colour:"#D62828",place:"Black bar",variation:"full",state:"live",note:""},
-  {tool:"Marketing Calendar",colour:"#D62828",place:"Alerts page on a phone",variation:"phone",state:"live",note:""},
+  {tool:"Marketing Calendar",colour:"#D62828",place:"Alerts page on a phone",variation:"phone",state:"live",note:"Same blocks and order"},
   {tool:"Sales Desk",colour:"#D23B2B",place:"Black bar",variation:"full",state:"live",note:""},
   {tool:"Production Planner",colour:"#0EA5A5",place:"Black bar",variation:"full",state:"live",note:"Also lists shoot notes, trashed shoots and missing reports"},
   {tool:"Client Centre",colour:"#2B6CB0",place:"Black bar",variation:"full",state:"own",note:"No bell yet, next step"},
@@ -39,8 +42,14 @@ const USED_IN=[
 
 const BASE="https://communicationcraftshq.github.io/";
 const CAL=BASE+"BrandCalendar/index.html", PLAN=BASE+"BrandCalendar/production/", SALES=BASE+"ProposalBank/index.html";
-const SD={id:"tool:sales",name:"Sales Desk",color:"#D23B2B"};
 const GREY="#6B6B6B";
+const low=s=>String(s||"").toLowerCase();
+/* "ekanshi.p" reads as "Ekanshi P"; a name somebody chose is left alone */
+const pretty=n=>{ n=String(n==null?"":n).trim(); return /^[a-z][a-z0-9]*([._-][a-z0-9]+)*$/.test(n)?n.split(/[._-]/).map(w=>w[0].toUpperCase()+w.slice(1)).join(" "):n; };
+/* the tools a line can belong to, in the order the bell shows them; the third word is its icon's folder */
+const TOOLS=[["cal","Marketing Calendar","marketing-calendar"],["sales","Sales Desk","proposal-bank"],["prod","Production Planner","production-planner"],["people","People & Access","cc-platform"]];
+const SHUT_KEY="cc-bell-shut";
+const client=n=>({id:"client:"+low(n||"a prospect"),name:n||"A prospect",mute:false});
 const M3=["","Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const STEP=50, MAX=200, KEEP_MS=2*864e5, EVERY_MS=120000;
 const KEEP_KEY="cc-read-keep-men";
@@ -49,7 +58,6 @@ const PUSHES=[["all","All messages"],["mentions","Only my @mentions"],["off","Of
 
 /* ── words ── */
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const low=s=>String(s||"").toLowerCase();
 function timeLabel(iso){
   const d=new Date(iso); if(!iso||isNaN(d)) return "";
   const now=new Date(), yd=new Date(now); yd.setDate(now.getDate()-1);
@@ -108,59 +116,57 @@ const clears=(lines,keep)=>lines.filter(i=>!i.stay&&!(keep&&i.mention));
 const word=(n,more)=>n+(more?"+":"");
 
 /* ── the drawing ── */
-const CAM='<svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="M2.6 6.5h12.2a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H2.6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z"/><path d="M18.4 10.6 22.3 7.8a.7.7 0 0 1 1.1.57v7.26a.7.7 0 0 1-1.1.57l-3.9-2.8v-2.8Z"/></svg>';
-const initials=s=>{ const p=String(s||"?").split(/[\s.@_-]+/).filter(Boolean); return ((p[0]||"?")[0]+((p[1]||"")[0]||(p[0]||"")[1]||"")).toUpperCase(); };
-function dest(it,grouped){
-  return `<span class="dest${grouped?" nobrand":""}">${grouped?"":`<span class="bd" style="background:${esc(it.group.color||GREY)}"></span><span class="gn">${esc(it.group.name)}</span>`}<span class="tab">${esc(it.tab)}</span></span>`;
-}
 function row(it,o){
   o=o||{}; const act=it.go?` onclick="${it.go}"`:` data-bell="open" data-k="${esc(it.conv)}"`;
-  const tip=it.tip?` title="${esc(it.tip)}"`:"";
-  if(it.kind==="news") return `<div class="nrow unread nshoot"${act}${tip}>
-      <span class="nav-av"${it.faceStyle?` style="${it.faceStyle}"`:""}>${it.face||esc(initials(it.who))}</span>
-      <div class="nbody">
-        <div class="msg"><span class="ntag k-${esc(it.tag.k)}">${it.tag.cam?`<span class="ncam" aria-hidden="true">${CAM}</span>`:""}${esc(it.tag.word)}</span>${esc(it.head)}</div>
-        <div class="attr">${it.tab?dest(it,o.grouped):""}${esc(it.line)}<span class="when">${esc(timeLabel(it.at))}</span></div>
-      </div></div>`;
-  const rev=it.kind==="review", n=!o.seen&&it.n>1?it.n:0;
-  return `<div class="nrow nc${o.seen?" seen":" unread"}${it.mention||rev?" men":""}"${act}${tip}>
-      <div class="nc-ctx">${dest(it,o.grouped)}</div>
-      ${rev&&!it.text?"":`<div class="nc-q${it.dim?" dim":""}">${it.html||(it.dim?esc(it.text):rich(it.text))}</div>`}
-      <div class="nc-ft"><span class="who">${esc(it.who)}</span>${rev?'<span class="cnt">asked for your review</span>':""}${it.client?'<span class="nkind">· client</span>':""}${n?`<span class="cnt">· ${n} messages</span>`:""}${it.mention?'<span class="at">@ you</span>':""}${o.seen&&it.seenAt?`<span class="seenmark">· seen ${esc(timeLabel(it.seenAt))}</span>`:""}<span class="when">${esc(timeLabel(it.at))}</span></div>
+  const tip=it.tip?` title="${esc(it.tip)}"`:"", news=it.kind==="news", rev=it.kind==="review", n=!o.seen&&it.n>1?it.n:0;
+  const say=news?`<div class="nc-n"><span class="ntag k-${esc(it.tag.k)}">${esc(it.tag.word)}</span>${esc(it.line)}</div>`
+    :rev&&!it.text?"":`<div class="nc-q${it.dim?" dim":""}">${it.html||(it.dim?esc(it.text):rich(it.text))}</div>`;
+  return `<div class="nrow nc${o.seen?" seen":" unread"}${it.mention||rev?" men":""}${news?" nshoot":""}"${act}${tip}>
+      ${o.grouped?"":`<div class="nc-b">${esc(it.group.name)}</div>`}<div class="nc-w${o.grouped?" top":""}">${esc(it.tab)}</div>
+      ${say}
+      <div class="nc-ft"><span class="who">${esc(pretty(it.who))}</span>${rev?'<span class="cnt">asked for your review</span>':""}${it.client?'<span class="nkind">· client</span>':""}${n?`<span class="cnt">· ${n} messages</span>`:""}${it.mention?'<span class="at">@ you</span>':""}${o.seen&&it.seenAt?`<span class="seenmark">· seen ${esc(timeLabel(it.seenAt))}</span>`:""}<span class="when">${esc(timeLabel(it.at))}</span></div>
     </div>`;
+}
+/* ── the blocks: the Calendar first, then every other tool that has something ── */
+function byTool(lines){ return TOOLS.map(t=>({k:t[0],name:t[1],lines:lines.filter(i=>(i.tool||"cal")===t[0])})).filter(b=>b.lines.length); }
+const shutNow=()=>{ try{ return JSON.parse(localStorage.getItem(SHUT_KEY)||"{}")||{}; }catch(e){ return {}; } };
+const isShut=k=>k!=="cal"&&!!shutNow()[k];
+function flip(k){ const s=shutNow(); if(s[k]) delete s[k]; else s[k]=1; try{ localStorage.setItem(SHUT_KEY,JSON.stringify(s)); }catch(e){} }
+function toolHead(b,act){
+  const t=TOOLS.find(x=>x[0]===b.k), fold=b.k!=="cal", shut=isShut(b.k);
+  return `<div class="nth${fold?" f":""}"${fold?`${act?` onclick="${act}"`:` data-bell="fold" data-k="${b.k}"`} role="button" aria-expanded="${!shut}"`:""}><img src="${BASE}BrandCalendar/icons/${t[2]}/favicon-48x48.png" alt="">${esc(b.name)}<span class="ngn">${b.lines.length}</span>${fold?`<i class="ti ti-chevron-${shut?"right":"down"}"></i>`:""}</div>`;
 }
 const opts=(list,v)=>list.map(([k,l])=>`<option value="${k}"${String(v)===k?" selected":""}>${l}</option>`).join("");
 function settings(o){
-  const list=(h,rows,w,to)=>rows&&rows.length?`<div class="npmuted"><div class="npmh">${h}</div>${rows.map(b=>`<div class="npmr"><span class="bdot" style="background:${esc(b.color||GREY)}"></span><span class="nm">${esc(b.name)}</span><button class="nword" data-bell="${to}" data-k="${esc(b.id)}">${w}</button></div>`).join("")}</div>`:"";
+  const list=(h,rows,w,to)=>rows&&rows.length?`<div class="npmuted"><div class="npmh">${h}</div>${rows.map(b=>`<div class="npmr"><span class="nm">${esc(b.name)}</span><button class="nword" data-bell="${to}" data-k="${esc(b.id)}">${w}</button></div>`).join("")}</div>`:"";
   return `<div class="npset">Settings</div>${list("Brands you follow",o.follow,"Unfollow","mute")}${list("Muted brands",o.muted,"Unmute","unmute")}`
     +(o.push==null?"":`<div class="npmail nppush"><i class="ti ti-device-mobile"></i><span class="nm">Pop-up alerts</span><select data-bell="push"${o.pushBusy?" disabled":""}>${opts(PUSHES,o.push)}</select></div>`)
     +(o.mail==null?"":`<div class="npmail"><i class="ti ti-mail"></i><span class="nm">Email me when tagged</span><select data-bell="mail">${opts(EVERY,o.mail)}</select></div>`);
 }
 /* the whole panel. o = {lines (folded), seen (folded), tab, more, full, muteWord, ...settings} */
 function panel(o){
-  const all=o.lines||[], rev=all.filter(i=>i.kind==="review"), men=all.filter(i=>i.kind!=="review"&&i.mention),
-        rest=all.filter(i=>i.kind!=="review"&&!i.mention),
+  const all=o.lines||[], tab=o.tab==="all"?"all":"mention", yours=i=>i.kind==="review"||!!i.mention, men=all.filter(yours),
         /* a kept @mention is still unread: it is not listed again as seen */
-        still=new Set(men.map(i=>i.conv)), seen=(o.seen||[]).filter(i=>!still.has(i.conv)), tab=o.tab==="all"?"all":"mention";
+        still=new Set(men.map(i=>i.conv)), seen=(o.seen||[]).filter(i=>!still.has(i.conv));
   let h=`<div class="nphead"><b>Notifications</b>${all.length||o.more?'<span class="mark" data-bell="ask">Mark all read</span>':""}</div>`;
   const end=(o.more?(o.full?`<div class="npend">The latest ${MAX}. Older ones have left the bell.</div>`:`<div class="npmore" data-bell="more">Load ${STEP} more</div>`):"")+settings(o);
   if(!all.length&&!seen.length) return h+'<div class="npempty">Nothing waiting for you.</div>'+end;
   const t=(k,l,n,w)=>`<span class="ntab${tab===k?" on":""}${n?"":" zero"}" data-bell="tab" data-k="${k}">${l} <span class="c">${w||n}</span></span>`;
-  h+=`<div class="ntabs">${t("mention","Mentions",rev.length+men.length)}${t("all","All",all.length,word(all.length,o.more))}</div>`;
-  if(rev.length) h+=`<div class="nsec men">Waiting for your review · ${rev.length}</div>`+rev.map(i=>row(i)).join("");
-  if(men.length) h+=`<div class="nsec men">Mentioned you · ${men.length}</div>`+men.map(i=>row(i)).join("");
-  if(tab==="mention"){
-    if(!rev.length&&!men.length) h+='<div class="npempty">Nobody is waiting on you.</div>';
-    if(seen.length) h+='<div class="nsec grey">Seen · kept two days</div>'+seen.map(i=>row(i,{seen:true})).join("");
-  }else{
-    const by=new Map(); rest.forEach(i=>{ const g=by.get(i.group.id); if(g) g.push(i); else by.set(i.group.id,[i]); });
+  h+=`<div class="ntabs">${t("mention","Mentions",men.length)}${t("all","All",all.length,word(all.length,o.more))}</div>`;
+  const sec=(w,xs)=>xs.length?`<div class="nsec men">${w} · ${xs.length}</div>`+xs.map(i=>row(i)).join(""):"";
+  byTool(tab==="all"?all:men).forEach(b=>{
+    h+=toolHead(b); if(isShut(b.k)) return;
+    h+=sec("Waiting for your review",b.lines.filter(i=>i.kind==="review"))+sec("Mentioned you",b.lines.filter(i=>i.kind!=="review"&&i.mention));
+    const by=new Map(); b.lines.filter(i=>!yours(i)).forEach(i=>{ const g=by.get(i.group.id); if(g) g.push(i); else by.set(i.group.id,[i]); });
     by.forEach((xs,id)=>{ const g=xs[0].group, w=(o.muteWord&&o.muteWord(id))||"Mute";
-      h+=`<div class="ngh"><span class="bdot" style="background:${esc(g.color||GREY)}"></span>
-      ${esc(g.name)}${g.mute===false?"":`
+      h+=`<div class="ngh">${esc(g.name)}${g.mute===false?"":`
       <button class="nmute" title="${esc(w)} ${esc(g.name)}" data-bell="mute" data-k="${esc(id)}"><i class="ti ti-bell-off"></i></button>`}
       <span class="ngn">${xs.length}</span></div>`+xs.map(i=>row(i,{grouped:true})).join(""); });
-    if(!all.length) h+='<div class="npempty">Nothing waiting for you.</div>';
-  }
+  });
+  if(tab==="mention"){
+    if(!men.length) h+='<div class="npempty">Nobody is waiting on you.</div>';
+    if(seen.length) h+='<div class="nsec grey">Seen · kept two days</div>'+seen.map(i=>row(i,{seen:true})).join("");
+  }else if(!all.length) h+='<div class="npempty">Nothing waiting for you.</div>';
   return h+end;
 }
 const keepOn=()=>{ try{ return localStorage.getItem(KEEP_KEY)!=="0"; }catch(e){ return true; } };
@@ -182,7 +188,8 @@ function wire(el,on){
     if(!t||!el.contains(t)){ if(!(ev.target.closest&&ev.target.closest(".nrd"))) close(); if(!(ev.target.closest&&ev.target.closest("[onclick]"))) ev.stopPropagation(); return; }
     const k=t.dataset.k, a=t.dataset.bell; if(t.tagName==="SELECT"){ ev.stopPropagation(); return; }
     ev.stopPropagation();
-    if(a==="ask"){ if(!close()) ask(); }
+    if(a==="fold"){ flip(k); o.redraw(); }
+    else if(a==="ask"){ if(!close()) ask(); }
     else if(a==="keep"){ keepSet(!keepOn()); close(); ask(); }
     else if(a==="readall"){ if(!t.disabled){ t.disabled=true; o.readall(keepOn()); } }
     else if(a==="tab") o.tab(k); else if(a==="more") o.more();
@@ -212,14 +219,14 @@ function askedFor(p){
   return p.rough_year?((M3[p.rough_month]||"")+" "+p.rough_year).trim():"";
 }
 function shootLine(k,p){
-  const who=String(p.requested_email||"").split("@")[0]||"somebody", w=dated(p)?p.date_day+" "+M3[p.date_month]:"", a=askedFor(p);
+  const who=pretty(String(p.requested_email||"").split("@")[0])||"Somebody", w=dated(p)?p.date_day+" "+M3[p.date_month]:"", a=askedFor(p);
   return k==="accepted"?(w?"Now on "+w:"It has a date"):k==="cancelled"||k==="trashed"?(w?"It was on "+w:"It had no date yet")
     :k==="asked"?(a?who+" asked for "+a:who+" asked, no date named"):k==="withdrawn"?who+" took the request back"
     :k==="status"?(w?"It was on "+w+". Did it happen?":"Did it happen?"):k==="report"?"Completed, but nothing written up":"";
 }
 function shootItem(p,k,group,o){
   o=o||{};
-  return Object.assign({conv:"s"+p.id+(o.key||""),kind:"news",group,tab:"Plan · Production",tag:{k,word:SHOOT_WORDS[k]||"Changed",cam:true},head:shootWhat(p),line:shootLine(k,p),
+  return Object.assign({conv:"s"+p.id+(o.key||""),kind:"news",group,tab:"Shoot · "+shootWhat(p),tool:"prod",tag:{k,word:SHOOT_WORDS[k]||"Changed"},line:shootLine(k,p),
     who:o.who||String(p.requested_email||"").split("@")[0]||"Production",at:p.deleted_at||p.updated_at||p.requested_at||null,shoot:p.id,tip:"Opens the Production Planner"},o.extra||{});
 }
 
@@ -227,10 +234,10 @@ function shootItem(p,k,group,o){
 async function get(q){ try{ const r=await q; return r&&!r.error&&r.data!=null?r.data:null; }catch(e){ return null; } }
 async function people(sb){
   const by={}, rows=await get(sb.from("people_directory").select("id,email,display_name"))||[];
-  rows.forEach(p=>{ const e=low(p.email), n=p.display_name||e.split("@")[0]; if(e){ by[e]=n; by[e.split("@")[0]]=n; } if(p.id) by[p.id]=n; });
+  rows.forEach(p=>{ const e=low(p.email), n=p.display_name||pretty(e.split("@")[0]); if(e){ by[e]=n; by[e.split("@")[0]]=n; } if(p.id) by[p.id]=n; });
   return by;
 }
-const nameIn=(P,email,name)=>(P&&P[low(email)])||name||String(email||"").split("@")[0]||"Someone";
+const nameIn=(P,email,name)=>(P&&P[low(email)])||pretty(name||String(email||"").split("@")[0])||"Someone";
 /* reviews waiting for me, answers to mine, and Sales Desk tags. ctx = {sb, uid, email, people} */
 async function extras(ctx){
   const sb=ctx.sb, P=ctx.people||{};
@@ -241,23 +248,23 @@ async function extras(ctx){
   const was=ctx.uid===extras.uid?extras.last:{}; sd=sd||was.sd; rv=rv||was.rv; extras.uid=ctx.uid; extras.last={sd,rv};
   const out=[];
   (sd||[]).forEach(x=>{ const mt=x.meeting_id, q=quote(x.body,{me:ctx.email,people:P,mention:true});
-    out.push({conv:mt?"sm"+mt:"sl"+x.lead_id,kind:"msg",group:Object.assign({mute:false},SD),tab:(x.client_name||"A prospect")+(x.meeting_title?" · "+x.meeting_title:""),text:q.text,dim:q.dim,
+    out.push({conv:mt?"sm"+mt:"sl"+x.lead_id,kind:"msg",group:client(x.client_name),tab:x.meeting_title?"Meeting · "+x.meeting_title:"Prospect",text:q.text,dim:q.dim,
       who:nameIn(P,x.author_email,x.author_name),mention:true,at:x.created_at,lead:x.lead_id,meeting:mt||null,tool:"sales",tip:"Opens the Sales Desk"}); });
   const R=rv||[], ids=t=>[...new Set(R.filter(r=>r.subject_type===t).map(r=>r.subject_id))], names={};
   const p=ids("proposal"), f=ids("questionnaire");
   const [a,b]=await Promise.all([p.length?get(sb.from("pb_proposals").select("id,client_name").in("id",p)):null, f.length?get(sb.from("q_forms").select("id,client_name").in("id",f)):null]);
   (a||[]).concat(b||[]).forEach(x=>{ names[x.id]=x.client_name; });
-  R.forEach(r=>{ const mine=r.status==="pending", what=(r.subject_type==="proposal"?"Proposal":"Questionnaire")+" · "+(names[r.subject_id]||"Untitled");
+  R.forEach(r=>{ const mine=r.status==="pending", what=r.subject_type==="proposal"?"Proposal":"Questionnaire", group=client(names[r.subject_id]||"Untitled");
     out.push(mine
-      ?{conv:"r"+r.id,kind:"review",stay:true,group:Object.assign({mute:false},SD),tab:what,text:plain(r.sender_note).slice(0,200),who:nameIn(P,r.requested_by_email),at:r.requested_at,review:r.id,subject:{type:r.subject_type,id:r.subject_id},tool:"sales",tip:"Opens the Sales Desk"}
-      :{conv:"a"+r.id,kind:"msg",group:Object.assign({mute:false},SD),tab:what,text:r.status==="approved"?"Approved":"Asked for changes"+(plain(r.decision_note)?": "+plain(r.decision_note).slice(0,160):""),
+      ?{conv:"r"+r.id,kind:"review",stay:true,group,tab:what,text:plain(r.sender_note).slice(0,200),who:nameIn(P,r.requested_by_email),at:r.requested_at,review:r.id,subject:{type:r.subject_type,id:r.subject_id},tool:"sales",tip:"Opens the Sales Desk"}
+      :{conv:"a"+r.id,kind:"msg",group,tab:what,text:r.status==="approved"?"Approved":"Asked for changes"+(plain(r.decision_note)?": "+plain(r.decision_note).slice(0,160):""),
         who:nameIn(P,r.reviewer_email),at:r.decided_at,answer:r.id,subject:{type:r.subject_type,id:r.subject_id},tool:"sales",tip:"Opens the Sales Desk"}); });
   return out;
 }
 /* a message row from unread_notifications, recent_seen_mentions or held_mentions, as an item */
 function message(r,ctx){
-  const k=r.meeting_id?["m",r.meeting_id,"Plan",r.meeting_title||"a meeting"]:r.creative_id?["c",r.creative_id,"Promotions",r.creative_title||"an ad creative"]
-    :r.task_id?["t",r.task_id,"Tasks",r.task_title||"a task"]:["p",r.post_id,"Posts",dayLabel(r.post_year,r.post_month,r.post_date)];
+  const k=r.meeting_id?["m",r.meeting_id,"Meeting",r.meeting_title||"a meeting"]:r.creative_id?["c",r.creative_id,"Creative",r.creative_title||"an ad creative"]
+    :r.task_id?["t",r.task_id,"Task",r.task_title||"a task"]:["p",r.post_id,"Post",dayLabel(r.post_year,r.post_month,r.post_date)];
   const q=quote(r.body,{me:ctx.email,people:ctx.people,mention:r.mentions_me});
   return {conv:k[0]+k[1],kind:"msg",group:{id:r.brand_id,name:r.brand_name||"",color:GREY},tab:k[2]+" · "+k[3],text:q.text,dim:q.dim,
     who:r.author_kind==="client"?(r.author_name||"Client"):nameIn(ctx.people,r.author_email,r.author_name),client:r.author_kind==="client",
@@ -340,14 +347,19 @@ async function pushPut(ctx,v){
 function mount(el,host){
   css();
   const ctx={sb:host.sb,uid:host.me.id,email:host.me.email||"",people:{}};
-  const S={rows:[],seen:[],x:[],shoots:[],led:[],prefs:{},team:new Set(),names:{},want:STEP,more:false,tab:"mention",mail:null,push:null,open:false,fin:null,last:0,busy:false,again:false,dead:false};
+  const S={rows:[],seen:[],x:[],shoots:[],led:[],prefs:{},team:new Set(),names:{},want:STEP,more:false,tab:"mention",mail:null,push:null,open:false,fin:null,last:0,asked:new Set(),busy:false,again:false,dead:false};
   el.classList.add("ccb");
   el.innerHTML='<button class="bell" data-gate="bell" type="button" title="Notifications" aria-label="Notifications"><i class="ti ti-bell"></i><span class="badge zero">0</span></button><div class="npanel" data-gate="bell-menu"></div>';
   const btn=el.querySelector(".bell"), badge=el.querySelector(".badge"), box=el.querySelector(".npanel");
   const say=(t,err)=>{ if(host.toast) host.toast(t,err); };
   const muted=b=>!!(S.prefs[b]&&S.prefs[b].muted);
-  const lines=()=>fold(S.rows.map(r=>Object.assign(message(r,ctx),r._held?{held:true}:{})).concat(S.x,S.shoots,S.led,(host.extra?host.extra(ctx):[])||[]).filter(i=>i.kind==="review"||!muted(i.group.id)));
+  const lines=()=>fold(S.rows.map(r=>Object.assign(message(r,ctx),r._held?{held:true}:{})).concat(S.x,S.shoots,S.led,named(own())).filter(i=>i.kind==="review"||!muted(i.group.id)));
   const seenLines=()=>fold(S.seen.filter(r=>!muted(r.brand_id)&&Date.now()-new Date(r.seen_at)<KEEP_MS).map(r=>message(r,ctx))).sort((a,b)=>new Date(b.seenAt)-new Date(a.seenAt));
+  /* a tool may list only its active brands: the name of a past or trashed one is read here, once */
+  const own=()=>(host.extra?host.extra(ctx):[])||[];
+  const named=xs=>xs.map(i=>i.group.name?i:Object.assign({},i,{group:Object.assign({},i.group,{name:S.names[i.group.id]||"A brand"})}));
+  async function nameMissing(){ const need=[...new Set(own().filter(i=>!i.group.name).map(i=>i.group.id))].filter(b=>b&&!S.names[b]&&!S.asked.has(b));
+    if(!need.length) return; need.forEach(b=>S.asked.add(b)); (await get(ctx.sb.from("brands").select("id,name").in("id",need))||[]).forEach(b=>{ S.names[b.id]=b.name; }); draw(); }
   const brandRow=id=>({id,name:S.names[id]||"A brand",color:GREY});
   const pick=f=>Object.keys(S.prefs).filter(b=>f(S.prefs[b],b)&&S.names[b]).map(brandRow).sort((a,b)=>a.name.localeCompare(b.name));
   function draw(){
@@ -383,7 +395,7 @@ function mount(el,host){
     if(S.fin){ const led=await get(sb.rpc("ledger_requests_open")); if(led) S.led=led.map(ledgerItem); }
     S.last=Date.now(); S.busy=false; if(S.dead) return;
     if(host.onRows) host.onRows(S.rows.filter(r=>!muted(r.brand_id)));
-    draw(); if(S.again){ S.again=false; load(); }
+    draw(); nameMissing(); if(S.again){ S.again=false; load(); }
   }
   async function first(){
     const sb=ctx.sb, me=low(ctx.email);
@@ -395,7 +407,7 @@ function mount(el,host){
   function hide(){ S.open=false; box.classList.remove("open"); }
   const on={
     lines, hasMore:()=>S.more,
-    tab:k=>{ S.tab=k; draw(); },
+    tab:k=>{ S.tab=k; draw(); }, redraw:()=>draw(),
     more:()=>{ S.want=Math.min(MAX,S.want+STEP); load(); },
     open:k=>{
       const it=lines().find(i=>i.conv===k)||seenLines().find(i=>i.conv===k); if(!it) return;
@@ -434,10 +446,10 @@ function mount(el,host){
   root.addEventListener("cc-bell",load);
   const iv=setInterval(()=>{ if(document.visibilityState==="visible") load(); },EVERY_MS);
   first();
-  return { reload:load, redraw:draw, lines, context:ctx, destroy(){ S.dead=true; clearInterval(iv); document.removeEventListener("mousedown",away); document.removeEventListener("keydown",key); document.removeEventListener("visibilitychange",soon); root.removeEventListener("focus",soon); root.removeEventListener("cc-bell",load); el.innerHTML=""; } };
+  return { reload:load, redraw(){ draw(); nameMissing(); }, lines, context:ctx, destroy(){ S.dead=true; clearInterval(iv); document.removeEventListener("mousedown",away); document.removeEventListener("keydown",key); document.removeEventListener("visibilitychange",soon); root.removeEventListener("focus",soon); root.removeEventListener("cc-bell",load); el.innerHTML=""; } };
 }
 /* finance only: an account manager asked for a ledger; a click says it was sent */
-function ledgerItem(x){ return {conv:"l"+x.id,kind:"news",stay:true,group:{id:x.client_id,name:x.client_name||"",color:GREY},tab:"",tag:{k:"ledger",word:"Ledger"},head:"Ledger requested for "+x.client_name,line:(x.asked_by_name||"An account manager")+" asked · click when sent",who:x.asked_by_name||"Account manager",at:x.asked_at,ledger:x.id,client_name:x.client_name}; }
+function ledgerItem(x){ return {conv:"l"+x.id,kind:"news",stay:true,group:{id:x.client_id,name:x.client_name||"",color:GREY},tab:"Ledger request",tool:"cal",tag:{k:"ledger",word:"Ledger"},line:"Click when sent",who:x.asked_by_name||"Account manager",at:x.asked_at,ledger:x.id,client_name:x.client_name}; }
 
 /* ── the look: the Calendar's own rules, moved here unchanged ── */
 const CSS=`.nrow.nshoot .msg{display:flex;align-items:center;gap:7px;font-weight:600;}
@@ -584,9 +596,19 @@ const CSS=`.nrow.nshoot .msg{display:flex;align-items:center;gap:7px;font-weight
 .nrd.nra .nra-go{height:38px;margin-top:10px;font-size:13.5px;border-radius:10px;}
 .nrd.nra .nra-go:hover{background:#2A2A2A;}
 /* new with the kit */
+.nth{display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;font-weight:700;color:var(--text,#0D0D0D);background:#F1EFEA;border-bottom:1px solid rgba(13,13,13,.06);}
+.nth.f{cursor:pointer;} .nth.f:hover{background:#EBE8E1;}
+.nth img{width:18px;height:18px;border-radius:4px;flex:none;display:block;}
+.nth .ngn{margin-left:auto;font-size:11px;font-weight:800;background:var(--acc);color:#fff;border-radius:999px;padding:1px 7px;}
+.nth .ti{font-size:14px;color:var(--subtle);}
+.nc-b{font-size:14px;font-weight:700;color:var(--text,#0D0D0D);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.nc-w{margin-top:1px;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.nc-w.top{margin-top:0;font-weight:600;color:var(--text,#0D0D0D);}
+.nc-n{display:flex;align-items:center;gap:7px;margin-top:7px;font-size:13px;color:var(--text,#0D0D0D);}
+.nrow.nc .nc-q{margin:7px 0 0;} .nrow.nc .nc-ft{margin:6px 0 0;}
+.nrow.nshoot .ntag.k-ledger{background:#F0F0EE;color:#6B6B6B;}
 .nc-ft .cnt{white-space:nowrap;}
 .nrow.nshoot .ntag.k-status,.nrow.nshoot .ntag.k-report{background:#FEF3E2;color:#92400E;}
-.nrow .bdot,.ngh .bdot,.npmr .bdot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block;}
 .nrd.nra .nra-go{background:#0D0D0D;color:#fff;justify-content:center;}
 .nrd.nra .nra-go:disabled{background:#D9D7D1;}
 .ccb{position:relative;display:inline-flex;flex:none;}
@@ -594,15 +616,14 @@ const CSS=`.nrow.nshoot .msg{display:flex;align-items:center;gap:7px;font-weight
 .ccb .npanel,.ccb .npanel *{box-sizing:border-box;}
 /* a tool's own "note card" uses the same short names: its card look stays out of the bell */
 .ccb .nrow{border:0;border-bottom:1px solid rgba(13,13,13,.05);border-radius:0;margin:0;}
-.ccb .nc-ft{border:0;padding:0;margin:0 0 0 15px;}
+.ccb .nrow.nc .nc-ft{border:0;padding:0;margin:6px 0 0;}
 .ccb a.fbl{color:#185FA5;text-decoration:underline;overflow-wrap:anywhere;}
-.nrow .dest .gn{flex:none;max-width:55%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 @media(max-width:480px){.ccb .npanel{position:fixed;top:64px;left:16px;right:16px;width:auto;}}
 `;
 function css(){
   const document=root.document; if(!document||document.getElementById("cc-bell-css")) return;   /* the Kit page reads this file in a window of its own */
   const s=document.createElement("style"); s.id="cc-bell-css"; s.textContent=CSS; (document.head||document.documentElement).appendChild(s);
 }
-root.CCBell={VERSION,OPTIONS,LABELS,VARIATIONS,CHANGES,USED_IN,fold,clears,word,row,panel,readAsk,keepOn,wire,quote,plain,timeLabel,dayLabel,shootNews,shootItem,shootLine,shootWhat,extras,people,message,ledgerItem,link,markRead,readAll,mount,css};
+root.CCBell={VERSION,TOOLS,byTool,toolHead,isShut,flip,pretty,OPTIONS,LABELS,VARIATIONS,CHANGES,USED_IN,fold,clears,word,row,panel,readAsk,keepOn,wire,quote,plain,timeLabel,dayLabel,shootNews,shootItem,shootLine,shootWhat,extras,people,message,ledgerItem,link,markRead,readAll,mount,css};
 css();
 })(typeof window!=="undefined"?window:globalThis);

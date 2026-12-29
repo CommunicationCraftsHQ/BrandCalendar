@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V126.3 Valparaíso"/>
+<meta name="cc-tool-version" content="V126.5 Valparaíso"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)||window.name==="cc-embed-cv"){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important} html.cc-embed #cht-row,html.cc-embed #cht-side,html.cc-embed #cht-win,html.cc-embed #cht-toast{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -14345,7 +14345,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V126.3 Valparaíso";
+const TOOL_VERSION="V126.5 Valparaíso";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -18424,12 +18424,13 @@ async function bellxLoad(){ try{ BELLX=(ME&&ME.id&&ME.role!=="client"&&ME.role!=
 function bellGroup(bid,name){ const b=brands[bid]||{}; return {id:bid,name:b.name||name||"",color:b.color||"#6B6B6B"}; }
 function bellItem(it,bid){
   bid=bid||it.brandId; const group=bellGroup(bid,it.brandName);
-  const face={face:avatarInner(it.c.author_name,escAttr(String(it.c.author_name||"?").slice(0,2).toUpperCase())),faceStyle:avatarSkin(it.c.author_name,false)};
-  if(it.kind==="ledger") return Object.assign(CCBell.ledgerItem({id:it.ledgerId,client_id:bid,client_name:String(it.head||"").replace(/^Ledger requested for /,""),asked_by_name:it.c.author_name,asked_at:it.c.created_at}),{group,go:`dcLedgerOpen('${escAttr(it.ledgerId)}')`},face);
-  if(it.kind==="shoot") return CCBell.shootItem(it.shoot,it.newsKind,group,{who:it.c.author_name,extra:Object.assign({go:`notifOpen('${bid}','shoot','${escAttr(it.shootId)}')`},face)});
+  if(it.kind==="ledger") return Object.assign(CCBell.ledgerItem({id:it.ledgerId,client_id:bid,client_name:String(it.head||"").replace(/^Ledger requested for /,""),asked_by_name:it.c.author_name,asked_at:it.c.created_at}),{group,go:`dcLedgerOpen('${escAttr(it.ledgerId)}')`});
+  if(it.kind==="shoot") return CCBell.shootItem(it.shoot,it.newsKind,group,{who:it.c.author_name,extra:{go:`notifOpen('${bid}','shoot','${escAttr(it.shootId)}')`}});
   const [k,id]=it.kind==="meeting"?["m",it.meetingId]:it.kind==="creative"?["c",it.creativeId]:it.kind==="task"?["t",it.taskId]:["p",it.post.id];
-  const to=it.kind==="creative"?it.promotionId+"|"+it.creativeId:id, q=notifExcerpt(it), tmp=document.createElement("div"); tmp.innerHTML=notifDestHtml(it,bid,true);
-  return {conv:k+id,kind:"msg",group,tab:(tmp.textContent||"").replace(/\s+/g," ").trim(),text:q.text,dim:q.dim,html:q.dim?"":fbRich(q.text),
+  /* V126.5 — the brand is line one, so this says only what it is about */
+  const to=it.kind==="creative"?it.promotionId+"|"+it.creativeId:id, q=notifExcerpt(it),
+    what=it.kind==="meeting"?"Meeting · "+(it.meetingTitle||"a meeting"):it.kind==="creative"?"Creative · "+(it.creativeTitle||"an ad creative"):it.kind==="task"?"Task · "+(it.taskTitle||"a task"):"Post · "+notifDate(it.post.month,it.post.date);
+  return {conv:k+id,kind:"msg",tool:"cal",group,tab:what,text:q.text,dim:q.dim,html:q.dim?"":fbRich(q.text),
     who:nameShow(it.c.author_name,it.c.author_email,it.c.author_kind)||"",client:it.c.author_kind==="client",mention:!!it.mention,at:it.c.created_at,seenAt:it.seenAt||null,ids:[it.c.id],
     go:`notifOpen('${bid}','${it.kind}','${escAttr(to)}'${it.kind==="task"&&it.c.id?`,'${escAttr(String(it.c.id))}'`:""})`};
 }
@@ -18480,7 +18481,7 @@ function buildNotifPanel(){
   el.innerHTML=CCBell.panel({lines:bellLines(),seen:bellSeen(),tab:NOTIF_TAB,more:NOTIF_MORE,full:NOTIF_WANT>=NOTIF_MAX,muteWord:bellWord,
     follow:bellOnBrandIds().filter(b=>brands[b]).map(br),muted:mutedBrandIds().filter(b=>brands[b]).map(br),
     push:typeof bellPush==="function"?bellPush():null,pushBusy:PUSH_BUSY,mail:NOTIFY_OK?NOTIFY_MIN:null});
-  CCBell.wire(el,{lines:bellLines,hasMore:()=>NOTIF_MORE,tab:notifSetTab,more:notifMore,mute:(b,on)=>notifMute(b,on?1:0),
+  CCBell.wire(el,{lines:bellLines,hasMore:()=>NOTIF_MORE,tab:notifSetTab,redraw:buildNotifPanel,more:notifMore,mute:(b,on)=>notifMute(b,on?1:0),
     push:v=>pushChoose(v),mail:saveNotifyPref,readall:keep=>notifMarkAllBut(keep),open:()=>{}});
 }
 /* SPEED, 10 Oct — switch brand WITHOUT drawing anything. pickBrand()
@@ -41896,12 +41897,12 @@ function xnDay(iso){
 }
 function xnRow(it,seen){          /* V126.3 — it is one of the kit's lines */
   const news=it.kind==="news", rev=it.kind==="review";
-  const q=news?{text:[it.head,it.line].filter(Boolean).join(" · "),dim:false}:rev?{text:it.text||"Asked for your review",dim:!it.text}:it;
+  const q=news?{text:it.tag.word+" · "+it.line,dim:false}:rev?{text:it.text||"Asked for your review",dim:!it.text}:it;
   return `<div class="xn-r${seen?" seen":" un"}${it.mention||rev?" men":""}" onclick="${it.go||""}">
     <div class="sp"></div>
     <div class="t1">${escHtml(it.group.name||"")}${it.tab?` <em>· ${escHtml(it.tab)}</em>`:""}</div>
     <div class="tm">${seen?"":"<i></i>"}${escHtml(xnWhen(seen&&it.seenAt?it.seenAt:it.at))}</div>
-    <div class="p">${news?"":`<b>${escHtml(it.who)}:</b>`}<span class="q${q.dim?" dim":""}">${escHtml(q.text)}</span>${!seen&&it.n>1?`<span class="cnt" style="flex:none;">· ${it.n} messages</span>`:""}${it.mention?'<span class="at">@ you</span>':""}</div></div>`;
+    <div class="p">${news?"":`<b>${escHtml(CCBell.pretty(it.who))}:</b>`}<span class="q${q.dim?" dim":""}">${escHtml(q.text)}</span>${!seen&&it.n>1?`<span class="cnt" style="flex:none;">· ${it.n} messages</span>`:""}${it.mention?'<span class="at">@ you</span>':""}</div></div>`;
 }
 function xnTiles(nAll,nMen){
   if(XN_SEARCH) return `<div class="xn-tl srch"><input id="xn-q" type="search" placeholder="Search notifications" value="${escAttr(XN_Q)}" oninput="xnQ(this.value)"><button onclick="xnSearch(false)" aria-label="Close search"><i class="ti ti-x"></i></button></div>`;
@@ -41919,7 +41920,10 @@ function xnFilter(){
   const el=document.getElementById("notif-panel"); if(!el) return;
   el.querySelectorAll(".xn-r").forEach(r=>{ r.style.display=(!q||r.textContent.toLowerCase().includes(q))?"":"none"; });
   el.querySelectorAll(".xn-sec").forEach(s=>{ let n=s.nextElementSibling, any=false;
-    while(n&&!n.classList.contains("xn-sec")){ if(n.classList.contains("xn-r")&&n.style.display!=="none") any=true; n=n.nextElementSibling; }
+    while(n&&!n.classList.contains("xn-sec")&&!n.classList.contains("nth")){ if(n.classList.contains("xn-r")&&n.style.display!=="none") any=true; n=n.nextElementSibling; }
+    s.style.display=any?"":"none"; });
+  el.querySelectorAll(".nth").forEach(s=>{ let n=s.nextElementSibling, any=!q;
+    while(n&&!n.classList.contains("nth")){ if(n.classList.contains("xn-r")&&n.style.display!=="none") any=true; n=n.nextElementSibling; }
     s.style.display=any?"":"none"; });
 }
 function xnSheetClose(){ XN_SHEET=null; document.querySelectorAll(".xn-sh,.xn-scrim").forEach(n=>n.remove()); }
@@ -42011,15 +42015,19 @@ function xmDress(){
       return baseBuild.apply(this,arguments);
     }
     el.classList.add("xn");
-    const lines=bellLines(), rev=lines.filter(i=>i.kind==="review"), all=lines, men=lines.filter(i=>i.mention), seenMen=bellSeen();
+    /* V126.5 — the kit's blocks: the Calendar first, then each other tool (his choice B, 29 Dec) */
+    const all=bellLines(), men=all.filter(i=>i.kind==="review"||i.mention), still=new Set(men.map(i=>i.conv)), seenMen=bellSeen().filter(i=>!still.has(i.conv));
     if(NOTIF_TAB!=="mention") NOTIF_TAB="all";
-    /* grouped by day, so newest first; a mention still shows itself by its red edge and "@ you" */
-    const list=(NOTIF_TAB==="mention"?men:all.filter(i=>i.kind!=="review")).slice().sort((a,b)=>new Date(b.at)-new Date(a.at));
-    let body=rev.length?`<div class="xn-sec">Waiting for your review · ${rev.length}</div>`+rev.map(it=>xnRow(it,false)).join(""):"", last="";
-    list.forEach(it=>{ const d=xnDay(it.at); if(d!==last){ body+=`<div class="xn-sec">${d}</div>`; last=d; } body+=xnRow(it,false); });
+    let body="";
+    CCBell.byTool(NOTIF_TAB==="mention"?men:all).forEach(b=>{
+      body+=CCBell.toolHead(b,`CCBell.flip('${b.k}');buildNotifPanel()`); if(CCBell.isShut(b.k)) return;
+      const rev=b.lines.filter(i=>i.kind==="review"); let last="";
+      if(rev.length) body+=`<div class="xn-sec">Waiting for your review · ${rev.length}</div>`+rev.map(it=>xnRow(it,false)).join("");
+      b.lines.filter(i=>i.kind!=="review").sort((x,y)=>new Date(y.at)-new Date(x.at)).forEach(it=>{ const d=xnDay(it.at); if(d!==last){ body+=`<div class="xn-sec">${d}</div>`; last=d; } body+=xnRow(it,false); });
+    });
     if(NOTIF_TAB==="mention"&&seenMen.length) body+=`<div class="xn-sec">Seen · kept two days</div>`+seenMen.map(it=>xnRow(it,true)).join("");
     if(!body) body=`<div class="xn-empty">${NOTIF_TAB==="mention"?"Nobody is waiting on you.":"Nothing waiting for you."}</div>`;
-    el.innerHTML=xnTiles(all.length,rev.length+men.length)+body+notifTruncHtml();
+    el.innerHTML=xnTiles(all.length,men.length)+body+notifTruncHtml();
     xnFilter();
     /* a setting saved (or refused by the phone) redraws the open sheet, so
        the chips always show what is actually stored */
@@ -68848,8 +68856,10 @@ body.dc-on #rvd-cust .sr .g{display:none}
     version:()=>String(typeof TOOL_VERSION!=="undefined"?TOOL_VERSION:"").split(":")[0].trim(),
     render:html=>fbBody(html),
     compose:{ mount(el,o){
-      el.innerHTML=`<div class="ccm"><div id="cht-in" class="ccw rt" contenteditable="true" data-ph="Write a message"></div>
+      el.innerHTML=`<div class="ccm"><div id="cht-in" class="ccw rt" contenteditable="true" data-nodraft="1" data-ph="Write a message"></div>
         <button class="ccm-send" title="Send"><i class="ti ti-arrow-up"></i></button></div>`;
+      /* V126.4 — the chat keeps its own draft per person; the page-wide saver shared one copy across every chat */
+      try{ localStorage.removeItem("ccdraft:cht-in"); }catch(e){}
       const box=el.querySelector("#cht-in"); box.innerHTML=o.initial||"";
       box.addEventListener("keydown",e=>{ if(rtEnterPosts(e,box)){ e.preventDefault(); closeMentionBox(); o.onSend(); } });
       box.addEventListener("input",()=>{ if(o.onInput) o.onInput(box.innerHTML); });
