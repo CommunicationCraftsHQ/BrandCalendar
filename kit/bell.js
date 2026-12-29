@@ -1,5 +1,5 @@
-/* name="cc-tool-version" content="V1.1" — THE KIT · NOTIFICATIONS */
-/* ══ THE KIT · NOTIFICATIONS — V1.1, 29 Dec 2026 ══════════════════════════════════════════
+/* name="cc-tool-version" content="V1.2" — THE KIT · NOTIFICATIONS */
+/* ══ THE KIT · NOTIFICATIONS — V1.2, 29 Dec 2026 ══════════════════════════════════════════
    Chirag, 28 Dec: "The notification tool across CC suite needs to work the same just like
    conversations. The current Marketing Calendar Notification is the base." Mock-up "01 -
    Notifications in every tool", approved the same day.
@@ -14,11 +14,13 @@
    one on the count, and one click clears them.
    V1.1 (mock-up 03, his choice B): the Marketing Calendar on top, then a block for every other tool
    with its own icon; a line starts with the brand, what it is about comes under it.
+   V1.2 (Chirag, 29 Dec): "the tool that's open at the time should show their own messages on top".
+   The open tool's block comes first, then the Calendar, then the rest. The first block does not fold.
    This file never reads a tool's globals. Read marks go to the tables the tools already used, so
    read in one tool is read in all. */
 (function(root){
 "use strict";
-const VERSION="V1.1";
+const VERSION="V1.2";
 const OPTIONS=["reviews","mentions","messages","shoots","seen","readall","mute","settings"];
 const LABELS={reviews:"Waiting for your review",mentions:"Mentions",messages:"Messages by brand",shoots:"Shoots",seen:"Seen, kept two days",readall:"Mark all read",mute:"Mute a brand",settings:"Alert settings"};
 const VARIATIONS={
@@ -26,6 +28,7 @@ const VARIATIONS={
   phone:{label:"Phone page",off:[]}
 };
 const CHANGES=[
+  {v:"V1.2",on:"29 Dec 2026",what:"The tool that is open shows its own notifications on top, then the Marketing Calendar, then the others."},
   {v:"V1.1",on:"29 Dec 2026",what:"Marketing Calendar first, then a block for each other tool, which can be folded. Every line starts with the brand. Names read as names."},
   {v:"V1.0",on:"28 Dec 2026",what:"First version. The Marketing Calendar's bell for every tool: one line per conversation, reviews waiting for you on top, Sales Desk tags in the same list."}
 ];
@@ -48,6 +51,8 @@ const low=s=>String(s||"").toLowerCase();
 const pretty=n=>{ n=String(n==null?"":n).trim(); return /^[a-z][a-z0-9]*([._-][a-z0-9]+)*$/.test(n)?n.split(/[._-]/).map(w=>w[0].toUpperCase()+w.slice(1)).join(" "):n; };
 /* the tools a line can belong to, in the order the bell shows them; the third word is its icon's folder */
 const TOOLS=[["cal","Marketing Calendar","marketing-calendar"],["sales","Sales Desk","proposal-bank"],["prod","Production Planner","production-planner"],["people","People & Access","cc-platform"]];
+/* which tool this page is, from its address; a tool with no block of its own starts with the Calendar */
+const HERE=(p=>/\/ProposalBank\//i.test(p)?"sales":/\/production\//i.test(p)?"prod":/\/app\.html/i.test(p)?"people":"cal")(String((root.location||{}).pathname||""));
 const SHUT_KEY="cc-bell-shut";
 const client=n=>({id:"client:"+low(n||"a prospect"),name:n||"A prospect",mute:false});
 const M3=["","Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -127,13 +132,16 @@ function row(it,o){
       <div class="nc-ft"><span class="who">${esc(pretty(it.who))}</span>${rev?'<span class="cnt">asked for your review</span>':""}${it.client?'<span class="nkind">· client</span>':""}${n?`<span class="cnt">· ${n} messages</span>`:""}${it.mention?'<span class="at">@ you</span>':""}${o.seen&&it.seenAt?`<span class="seenmark">· seen ${esc(timeLabel(it.seenAt))}</span>`:""}<span class="when">${esc(timeLabel(it.at))}</span></div>
     </div>`;
 }
-/* ── the blocks: the Calendar first, then every other tool that has something ── */
-function byTool(lines){ return TOOLS.map(t=>({k:t[0],name:t[1],lines:lines.filter(i=>(i.tool||"cal")===t[0])})).filter(b=>b.lines.length); }
+/* ── the blocks: the open tool first, the Calendar next, then every other tool that has something ── */
+function byTool(lines){ const at=k=>k===HERE?0:k==="cal"?1:2;
+  return TOOLS.slice().sort((a,b)=>at(a[0])-at(b[0])).map(t=>({k:t[0],name:t[1],lines:lines.filter(i=>(i.tool||"cal")===t[0])})).filter(b=>b.lines.length).map((b,i)=>{ if(!i) TOP=b.k; return Object.assign(b,{top:!i}); }); }
 const shutNow=()=>{ try{ return JSON.parse(localStorage.getItem(SHUT_KEY)||"{}")||{}; }catch(e){ return {}; } };
-const isShut=k=>k!=="cal"&&!!shutNow()[k];
+/* only a block below the first one folds */
+let TOP="";
+const isShut=b=>{ const k=b.k||b; return k!==TOP&&!!shutNow()[k]; };
 function flip(k){ const s=shutNow(); if(s[k]) delete s[k]; else s[k]=1; try{ localStorage.setItem(SHUT_KEY,JSON.stringify(s)); }catch(e){} }
 function toolHead(b,act){
-  const t=TOOLS.find(x=>x[0]===b.k), fold=b.k!=="cal", shut=isShut(b.k);
+  const t=TOOLS.find(x=>x[0]===b.k), fold=!b.top, shut=isShut(b);
   return `<div class="nth${fold?" f":""}"${fold?`${act?` onclick="${act}"`:` data-bell="fold" data-k="${b.k}"`} role="button" aria-expanded="${!shut}"`:""}><img src="${BASE}BrandCalendar/icons/${t[2]}/favicon-48x48.png" alt="">${esc(b.name)}<span class="ngn">${b.lines.length}</span>${fold?`<i class="ti ti-chevron-${shut?"right":"down"}"></i>`:""}</div>`;
 }
 const opts=(list,v)=>list.map(([k,l])=>`<option value="${k}"${String(v)===k?" selected":""}>${l}</option>`).join("");
@@ -155,7 +163,7 @@ function panel(o){
   h+=`<div class="ntabs">${t("mention","Mentions",men.length)}${t("all","All",all.length,word(all.length,o.more))}</div>`;
   const sec=(w,xs)=>xs.length?`<div class="nsec men">${w} · ${xs.length}</div>`+xs.map(i=>row(i)).join(""):"";
   byTool(tab==="all"?all:men).forEach(b=>{
-    h+=toolHead(b); if(isShut(b.k)) return;
+    h+=toolHead(b); if(isShut(b)) return;
     h+=sec("Waiting for your review",b.lines.filter(i=>i.kind==="review"))+sec("Mentioned you",b.lines.filter(i=>i.kind!=="review"&&i.mention));
     const by=new Map(); b.lines.filter(i=>!yours(i)).forEach(i=>{ const g=by.get(i.group.id); if(g) g.push(i); else by.set(i.group.id,[i]); });
     by.forEach((xs,id)=>{ const g=xs[0].group, w=(o.muteWord&&o.muteWord(id))||"Mute";
