@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V126.5 Valparaíso"/>
+<meta name="cc-tool-version" content="V126.6 Valparaíso"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)||window.name==="cc-embed-cv"){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important} html.cc-embed #cht-row,html.cc-embed #cht-side,html.cc-embed #cht-win,html.cc-embed #cht-toast{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -14345,7 +14345,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V126.5 Valparaíso";
+const TOOL_VERSION="V126.6 Valparaíso";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -69084,8 +69084,10 @@ body.dc-on #rvd-cust .sr .g{display:none}
     if(CX.busy===key) return; CX.busy=key;
     const [f,t]=key.split("|");
     try{
-      const [r,q]=await Promise.all([sb.rpc("daily_updates_ctx",{p_from:f,p_to:t}),sb.rpc("daily_updates_posts",{p_from:f,p_to:t}).then(x=>x,()=>({error:1}))]);
+      const [r,q,z]=await Promise.all([sb.rpc("daily_updates_ctx",{p_from:f,p_to:t}),sb.rpc("daily_updates_posts",{p_from:f,p_to:t}).then(x=>x,()=>({error:1})),
+        sb.rpc("shoot_board",{p_month:t,p_from:f,p_to:t,p_dash:true}).then(x=>x,()=>({error:1}))]);   /* V126.6 — SQL 267 */
       if(DU.key!==key) return;
+      CX.sb=!z.error&&z.data&&typeof z.data==="object"?z.data:null;
       CX.po=!q.error&&Array.isArray(q.data)?q.data:null;   /* before file 240 runs, the card stays as it was */
       if(r.error){ CX.err=r.error.message; CX.data=null; } else { CX.err=""; CX.data=r.data||{}; }
       CX.key=key;
@@ -69197,6 +69199,76 @@ body.dc-on #rvd-cust .sr .g{display:none}
   };
   const ch=(t,c)=>`<span class="du18-ch${c?" "+c:""}">${E(t)}</span>`;
   const byBrand=(xs,v)=>(xs||[]).map(x=>row(bn(x.brand_id),"",+x.n||1,{go:toB(x.brand_id,v)}));
+  /* ── V126.6 — the Shoots table (mockup "01 - Shoots in Daily updates", approved 30 Dec 2026) ──
+     One source: shoot_board() (SQL 267). A brand row, then its shoots; the kit's table, pills and bars. */
+  const OUT_W={reel:["reel","reels"],story:["story","stories"],photo:["photo","photos"]};
+  function outTxt(outs){ const t={}; (outs||[]).forEach(o=>{ const k=String(o.k||"").toLowerCase(); if(+o.q>0) t[k]=(t[k]||0)+(+o.q); });
+    const ord=["reel","story","photo"], ks=Object.keys(t).sort((a,b)=>((ord.indexOf(a)+1)||9)-((ord.indexOf(b)+1)||9));
+    return ks.map(k=>t[k]+" "+(OUT_W[k]?OUT_W[k][t[k]===1?0:1]:(t[k]===1?k:k+"s"))).join(", "); }
+  const rupee=v=>"₹"+Math.round(+v||0).toLocaleString("en-IN");
+  const ppl=a=>(a&&a.length)?`<span class="tx">${E(a.join(", "))}</span>`:'<span class="d">—</span>';
+  const WDS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  const sday=s=>s.d?WDS[new Date(s.y,s.m-1,s.d).getDay()]+" "+s.d+" "+MS[(s.m||1)-1]:"Date to be set";
+  function shBoard(C,M){
+    const R=CX.sb; if(!R||!C||!C.shoots||!Array.isArray(R.shoots)) return null;
+    const am=amSel().length, keep=s=>!am||amHas(s.g)||amHas(s.brand_id);
+    const all=R.shoots.filter(keep), com=(R.committed||[]).filter(b=>!am||amHas(b));
+    const inm=all.filter(s=>s.inm&&s.status!=="cancelled"), done=inm.filter(s=>s.status==="done");
+    const pend=done.filter(s=>!(s.out||[]).length);
+    const shotSet=new Set(done.map(s=>s.g)), shot=com.filter(b=>shotSet.has(b)).length;
+    const [F,T]=(CX.key||"|").split("|"), ymd=s=>s.d?s.y+"-"+String(s.m).padStart(2,"0")+"-"+String(s.d).padStart(2,"0"):"";
+    const inR=s=>{ const v=ymd(s); return !!v&&v>=F&&v<=T; };
+    const exp=R.can_exp!==false, rate=!!R.can_rate;
+    const tb=(rows,o)=>shTable(rows,Object.assign({com,done,exp,rate,M},o||{}));
+    return {com,pend,shot,tabs:{
+      done:tb(all.filter(s=>s.status==="done"&&inR(s))),
+      booked:tb(all.filter(s=>s.new)),
+      cx:tb(all.filter(s=>s.cx)),
+      com:tb(inm.filter(s=>com.indexOf(s.g)>-1),{noShoot:1}),
+      pend:tb(pend),
+      month:tb(inm,{noShoot:1})}};
+  }
+  function shTable(rows,o){
+    const cols=[["b","Brand and shoots","minmax(170px,1.2fr)"],["s","Shoots","142px"],["dop","DOP","minmax(110px,.9fr)"],["crew","Other crew","96px"],
+      ["ain","In-house actors","96px"],["aex","External actors","minmax(100px,.8fr)"],["o","Output","minmax(110px,1fr)"],["x","Expenses","72px"],["q","Quality rating","92px"]].filter(c=>c[0]!=="x"||o.exp);
+    const gt=cols.map(c=>c[2]).join(" ")+" 14px", st=`style="grid-template-columns:${gt}"`;
+    const groups={}; rows.forEach(s=>{ (groups[s.g]=groups[s.g]||[]).push(s); });
+    const gname=g=>{ if(brands[g]||NAMES[g]) return nm(g); const x=rows.find(s=>s.brand_id===g); return x?x.brand:"A brand"; };
+    let names=Object.keys(groups).sort((a,b)=>gname(a).localeCompare(gname(b)));
+    const tail=o.noShoot?o.com.filter(b=>!groups[b]).sort((a,b)=>gname(a).localeCompare(gname(b))):[];
+    if(!names.length&&!tail.length) return `<div class="du18-none">Nothing in this period.</div>`;
+    const tot={c:0,d:0,out:[],x:0};
+    const stars=s=>`<span style="display:inline-flex;gap:2px;font-size:14px">`+[1,2,3,4,5].map(i=>{ const on=s.rating&&i<=s.rating;
+        return `<i class="ti ti-star${on?"-filled":""}" style="color:${on?"#E0A422":"#CFCBC3"};${o.rate?"cursor:pointer":""}"${o.rate?` title="${i} star${i>1?"s":""}" onclick="event.stopPropagation();du18Rate('${A(s.id)}',${s.rating===i?"null":i})"`:""}></i>`; }).join("")+`</span>`;
+    const brandRow=(g,xs)=>{
+      const c=o.com.indexOf(g)>-1?1:null, d=o.done.filter(s=>s.g===g).length; tot.c+=c||0; tot.d+=d;
+      const cl=c!=null&&d<c?"r":c!=null&&d>c?"b":"n";
+      const outs=[].concat(...xs.map(s=>s.out||[])); tot.out=tot.out.concat(outs);
+      const ex=xs.reduce((a,s)=>a+(+s.exp||0),0); tot.x+=ex;
+      const subs=[...new Set(xs.filter(s=>s.brand_id!==g).map(s=>s.brand))].sort(), ot=outTxt(outs);
+      const cell={b:`<span><span class="bn">${E(gname(g))}</span>${subs.length?` <span class="d">incl. ${E(subs.join(", "))}</span>`:""}</span>`,
+        s:`<span class="dc-pl ${cl}">${c==null?"–":c} committed, ${d} done</span>`,
+        o:ot?`<span class="tx"><b>${E(ot)}</b></span>`:'<span class="d">—</span>', x:`<span class="dc-num"><b>${rupee(ex)}</b></span>`};
+      return `<div class="dc-r" ${st}>${cols.map(k=>cell[k[0]]||"<span></span>").join("")}<span></span></div>`; };
+    const shootRow=(g,s)=>{
+      const red=s.status==="done"&&!(s.out||[]).length, ot=outTxt(s.out);
+      const tag=s.status==="cancelled"?` <span class="dc-pl r">Cancelled</span>`:s.status!=="done"?` <span class="dc-pl n">Booked</span>`:"";
+      const cell={b:`<span class="two"><span><b${red?' style="color:var(--acc,#D23B2B)"':""}>${E(sday(s))}</b>${s.brand_id!==g?` <span class="d">· ${E(s.brand)}</span>`:""}${tag}</span></span>`,
+        dop:ppl(s.dop),crew:ppl(s.crew),ain:ppl(s.ain),aex:ppl(s.aex),o:ot?`<span class="tx">${E(ot)}</span>`:'<span class="d">—</span>',
+        x:`<span class="dc-num d">${rupee(s.exp)}</span>`,q:stars(s)};
+      return `<div class="dc-r dc-kid go" ${st} onclick="window.open('${PRD}#shoot?id=${A(s.id)}','_blank','noopener')">${cols.map(k=>cell[k[0]]||"<span></span>").join("")}<span class="ar">›</span></div>`; };
+    let h=`<div class="dc-th" style="grid-template-columns:${gt};height:auto;padding-top:8px;padding-bottom:8px">${cols.map(c=>`<span class="${c[0]==="x"?"dc-num":""}" style="white-space:normal;line-height:1.25">${c[1]}</span>`).join("")}<span></span></div>`;
+    names.forEach(g=>{ const xs=groups[g].slice().sort((a,b)=>ymd2(a)-ymd2(b)); h+=brandRow(g,xs)+xs.map(s=>shootRow(g,s)).join(""); });
+    tail.forEach(g=>{ h+=brandRow(g,[]); });
+    const tc={b:`<span class="bn">Total · ${names.length+tail.length} brand${names.length+tail.length===1?"":"s"}</span>`,s:`<span class="dc-pl n">${tot.c} committed, ${tot.d} done</span>`,
+      o:`<span class="tx"><b>${E(outTxt(tot.out))||"—"}</b></span>`,x:`<span class="dc-num"><b>${rupee(tot.x)}</b></span>`};
+    h+=`<div class="dc-r" style="grid-template-columns:${gt};border-top:2px solid #ECEAE5;background:#FAF9F7">${cols.map(k=>tc[k[0]]||"<span></span>").join("")}<span></span></div>`;
+    return `<div class="dc-b">${h}</div>`;
+  }
+  const ymd2=s=>(s.y||9999)*10000+(s.m||0)*100+(s.d||0);
+  window.du18Rate=async function(id,n){
+    try{ const r=await sb.rpc("production_rate",{p_id:id,p_rating:n}); if(r.error){ toast("Could not rate — "+r.error.message,"err"); return; }
+      const s=CX.sb&&(CX.sb.shoots||[]).find(x=>x.id===id); if(s) s.rating=n; try{ rvdPaint(); }catch(e){} }catch(e){ toast("Could not rate","err"); } };
   /* V123.9 — Chirag, 22 Dec (mockup "05 - Daily updates card", approved): the Posts Live tab also shows each brand's
      month — Live (x of planned), Status (behind / on track) and Pending — the same figures as the month tab. */
   function liveRows(ps,P,M){
@@ -69238,6 +69310,16 @@ body.dc-on #rvd-cust .sr .g{display:none}
               ...(cD&&X?[["Brands",dv.length+" of "+cD.open_brands,dlBrands(X.dl||[]),1],[M,(cD.before+cD.day)+" sent",dlMonth(X.dl||[])]]:[])]}); }
     /* Shoots */
     { const n=sh.length, nb=cS?(cS.new||[]).length:null, nc=cS?(cS.cancelled||[]).length:null;
+      /* V126.6 — Chirag, 30 Dec (mockup "01 - Shoots in Daily updates", approved): brands committed, output pending,
+         and one table grouped by brand behind every tab, all from shoot_board() (SQL 267). Before 267 runs, as it was. */
+      const SB=shBoard(C,M);
+      if(SB){ const T=SB.tabs;
+        B.push({k:"sh",l:"Shoots",n,w:"done",sub:[[nb,"booked"],[nc,"cancelled",nc>0],[SB.pend.length,"output pending",SB.pend.length>0,"du18Open('sh',4)"]],
+          bars:monthBar(M,cS.before,cS.day,cS.booked," done"+(cS.booked?" · "+Math.round(pc(cS.before+cS.day,cS.booked))+"%":""),"sh",5)
+              +bar("br","Brands committed",`<b>${SB.shot}</b> of ${SB.com.length} shot`,0,pc(SB.shot,SB.com.length),0,"sh",3),
+          tabs:[["Done",n,T.done],["Booked",nb,T.booked],["Cancelled",nc,T.cx],
+                ["Brands committed",SB.shot+" of "+SB.com.length,T.com,1],["Output pending",SB.pend.length,T.pend],[M,(cS.before+cS.day)+" of "+cS.booked+" done",T.month]]}); }
+      else
       B.push({k:"sh",l:"Shoots",n,w:"done",sub:cS?[[nb,"booked"],[nc,"cancelled",nc>0]]:[],
         bars:cS?monthBar(M,cS.before,cS.day,cS.booked," done"+(cS.booked?" · "+Math.round(pc(cS.before+cS.day,cS.booked))+"%":""),X?"sh":null,3):"",
         tabs:[["Done",n,sh.map(s=>row(bn(s.brand_id),[s.type,s.location==="cc_office"?"CC office":cap1(String(s.location||"").replace(/_/g," "))].filter(Boolean).map(t=>ch(t)).join(""),null,{href:PRD}))],
@@ -69295,7 +69377,7 @@ body.dc-on #rvd-cust .sr .g{display:none}
     const B=boxes(DU.data||{},C);
     const box=b=>`<div class="du18-b${b.n?"":" z"}${S.open===b.k?" on":""}" onclick="du18Open('${b.k}')"><div class="du18-l">${b.l}</div>`
       +`<div class="du18-m"><b>${b.n}</b><span>${b.w}</span></div>`
-      +`<div class="du18-s">${b.sub.map(s=>`<span${s[2]?' class="r"':""}><em>${s[0]==null?"–":s[0]}</em> ${s[1]}</span>`).join("")}</div>`
+      +`<div class="du18-s">${b.sub.map(s=>`<span${s[2]?' class="r"':""}${s[3]?` style="cursor:pointer" onclick="event.stopPropagation();${s[3]}"`:""}><em>${s[0]==null?"–":s[0]}</em> ${s[1]}${s[3]?" ›":""}</span>`).join("")}</div>`
       +b.bars+`</div>`;
     let det="";
     const ob=B.find(b=>b.k===S.open);
