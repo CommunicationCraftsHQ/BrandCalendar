@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V126.6 Valparaíso"/>
+<meta name="cc-tool-version" content="V126.7 Valparaíso"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)||window.name==="cc-embed-cv"){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important} html.cc-embed #cht-row,html.cc-embed #cht-side,html.cc-embed #cht-win,html.cc-embed #cht-toast{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -14345,7 +14345,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V126.6 Valparaíso";
+const TOOL_VERSION="V126.7 Valparaíso";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -62034,7 +62034,7 @@ function svxHtml(page){
       <span class="bfav-st">★</span><span class="nm">${escHtml(x.name)}</span><span class="ct hasm">${n==null?"":n}</span>
       <button class="mdb-tmb" title="${escAttr(x.name)} options" onclick="svxMenu(event,'${page}','${escAttr(x.id)}')"><i class="ti ti-dots"></i></button>
       ${m?`<div class="mdb-menu" onclick="event.stopPropagation()">
-        <div class="mdb-mi" onclick="SVX.menu=null;SVX.ren='${escAttr(x.id)}';svSide('${page}')"><i class="ti ti-pencil"></i>Rename</div>
+        <div class="mdb-mi" onclick="SVX.menu=null;svSide('${page}');svxRenPop('${page}','${escAttr(x.id)}')"><i class="ti ti-pencil"></i>Rename</div>
         <div class="mdb-mi" onclick="svxUpdate('${page}','${escAttr(x.id)}')"><i class="ti ti-refresh"></i>Update to the current view</div>
         <div class="mdb-msep"></div>
         <div class="mdb-mi red" onclick="svxRemove('${page}','${escAttr(x.id)}')"><i class="ti ti-x"></i>Remove</div></div>`:""}</div>`;
@@ -62049,13 +62049,32 @@ function svxPick(page,id){
   A.re(); if(page==="accounts"){ try{ acColsSync(); }catch(e){} } if(page==="trash"){ try{ trColsSync(); }catch(e){} }
 }
 function svxMenu(e,page,id){ e.stopPropagation(); SVX.menu=SVX.menu===id?null:id; svSide(page); }
+/* V126.7 — Chirag, 30 Dec: renaming a saved view had only a bare box (Enter saved it, nothing said so).
+   It now opens the same Save / Cancel pop-up as Save view on every page. */
+window.svxRenPop=function(page,id){
+  const x=SVX.rows.find(y=>String(y.id)===String(id)); if(!x) return;
+  const old=document.getElementById("sv-renpop"); if(old) old.remove();
+  const el=document.createElement("div"); el.id="sv-renpop"; el.onclick=e=>e.stopPropagation();
+  el.innerHTML=`<div class="h">Rename this view</div><input maxlength="60" placeholder="Name this view">
+    <div class="bt"><button class="btn btn-g" data-x>Cancel</button><button class="btn btn-p" data-ok>Save</button></div>`;
+  const i=el.querySelector("input"); i.value=x.name||"";
+  const close=()=>{ el.remove(); document.removeEventListener("mousedown",out,true); };
+  const ok=()=>{ const v=i.value.trim(); if(!v){ toast("Give the view a name","err"); return; } close(); SVX.ren=x.id; svxRename(page,x.id,v); };
+  const out=e=>{ if(!el.contains(e.target)) close(); };
+  i.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); ok(); } if(e.key==="Escape") close(); };
+  el.querySelector("[data-x]").onclick=close; el.querySelector("[data-ok]").onclick=ok;
+  document.body.appendChild(el);
+  setTimeout(()=>{ document.addEventListener("mousedown",out,true);
+    const a=document.querySelector(`[data-fav="${CSS.escape(String(x.id))}"]`), r=a?a.getBoundingClientRect():{left:110,bottom:320};
+    el.style.left=Math.round(r.left)+"px"; el.style.top=Math.round(r.bottom+6)+"px"; try{ i.focus(); i.select(); }catch(e){} },0);
+};
 async function svxRename(page,id,v){
   if(SVX.ren!==id) return; SVX.ren=null;
   const x=SVX.rows.find(y=>y.id===id), name=String(v||"").trim().slice(0,60);
   if(!x||!name||name===x.name){ svSide(page); return; }
   const r=await sb.from("saved_views").update({name,updated_at:new Date().toISOString()}).eq("id",id);
   if(r.error){ toast("Not renamed — "+escHtml(r.error.message),"err"); svSide(page); return; }
-  x.name=name; svSide(page);
+  x.name=name; svSide(page); toast(`★ Renamed to ${escHtml(name)}`);
 }
 async function svxUpdate(page,id){
   SVX.menu=null; const x=SVX.rows.find(y=>y.id===id); if(!x) return;
@@ -66079,10 +66098,10 @@ const CC_DELIVERABLES = {
 .sd-savebtn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px solid var(--div,#E4E1DB);border-radius:9px;background:#fff;color:#B8962A;cursor:pointer;font:inherit;}
 .sd-savebtn span{font-size:12.5px;font-weight:600;color:var(--text,#0D0D0D);}
 .sd-savebtn:disabled{opacity:.45;cursor:default;}
-#sd-savepop{position:fixed;z-index:9000;width:250px;background:var(--surface,#fff);border:1px solid var(--div);border-radius:12px;box-shadow:0 18px 46px rgba(13,13,13,.18);padding:12px;}
-#sd-savepop .h{font-weight:700;font-size:13px;margin-bottom:8px;}
-#sd-savepop input{width:100%;height:34px;border:1px solid var(--text,#0D0D0D);border-radius:8px;padding:0 10px;font:inherit;font-size:13px;box-sizing:border-box;}
-#sd-savepop .bt{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;}
+#sd-savepop,#sv-renpop{position:fixed;z-index:9000;width:250px;background:var(--surface,#fff);border:1px solid var(--div);border-radius:12px;box-shadow:0 18px 46px rgba(13,13,13,.18);padding:12px;}
+#sd-savepop .h,#sv-renpop .h{font-weight:700;font-size:13px;margin-bottom:8px;}
+#sd-savepop input,#sv-renpop input{width:100%;height:34px;border:1px solid var(--text,#0D0D0D);border-radius:8px;padding:0 10px;font:inherit;font-size:13px;box-sizing:border-box;}
+#sd-savepop .bt,#sv-renpop .bt{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;}
 .mdb-trow .nm .sp-def{display:block;font-size:10.5px;font-weight:500;color:var(--muted,#8A867E);line-height:1.2;margin-top:1px;background:none;padding:0;text-transform:none;letter-spacing:0;}
 .mdb-trow.on .nm .sp-def{color:rgba(255,255,255,.65);}
 .mdb-mi.sd-mkdef{font-weight:600;} .mdb-mi.sd-mkdef i{color:#B8962A;}
