@@ -1,4 +1,4 @@
-/* name="cc-tool-version" content="V1.5" — the kit's live widgets: Sales and Production. */
+/* name="cc-tool-version" content="V1.6" — the kit's live widgets: Sales and Production. */
 /* ══ CC SUITE KIT · WIDGETS ══════════════════════════════════════════
    V1.0 · 27 Dec 2026 · Chirag approved mockup "01 - Outcome widgets".
    V1.1 · 27 Dec 2026 · option money:false — the Marketing Calendar shows % only, never an amount.
@@ -23,6 +23,12 @@
           goes back. The picked figure turns blue. Fixed order and short names: Creative, Production house,
           Performance mkt, Influencer & PR, Experience & print, International, Advantage, Not sorted.
           Streams travel as keys (cr, ph, pm, pr, ex, int, adv); names are given here.
+   V1.6 · 29 Dec 2026 · Chirag: credit notes inside the same Sales card, the layout unchanged. With
+          model.gross and model.credit the big figure is the actual sales (bills less the credit notes
+          issued in the period) and one small line under it reads "₹X billed · − ₹Y credit notes".
+          Under "Not billed yet" the card lists the period's credit notes (model.cn: client, against,
+          bill, d, amount) with their total. Bars are the
+          actual sales; the tip names the credit notes. A credit note counts in the month it was issued.
    ONE copy of every live widget, reused everywhere. Loaded live from
      https://communicationcraftshq.github.io/BrandCalendar/kit/widget.js
 
@@ -35,7 +41,7 @@
    opts.id + opts.onPick(month)       → a click on a bar or the period chip picks a month           */
 (function(root){
   "use strict";
-  var VERSION="V1.5";
+  var VERSION="V1.6";
   var M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],
       F=["January","February","March","April","May","June","July","August","September","October","November","December"];
   /* the Client Centre Dashboard's own look (clients.css, V12 Havana), under .ccwg so it never touches anything else */
@@ -101,6 +107,10 @@
     ".ccwg .ccwg-st div[data-k]{cursor:pointer;border-radius:8px;padding:6px 8px!important;margin-left:-8px}.ccwg .ccwg-st div[data-k]:hover b{color:#2B6CB0}",
     ".ccwg .ccwg-st div.on b,.ccwg .ccwg-st div.on span{color:#2B6CB0!important}.ccwg .ccwg-st span{font-size:11px}",
     ".ccwg .ccwg-x{float:right;text-transform:none;letter-spacing:0;font-size:12px;font-weight:700;color:var(--acc,#D23B2B);cursor:pointer}",
+    /* V1.6 — the credit-notes line under the big figure */
+    ".ccwg .ccwg-cn{font-size:12px;color:var(--muted,#6B675F);font-weight:600;white-space:nowrap}",
+    ".ccwg .ccwg-cn .rd{color:var(--acc,#D23B2B)}",
+        ".ccwg .dsh-row .v.rd{color:var(--acc,#D23B2B)}",
     "@media (max-width:560px){.ccwg .ccwg-top{flex-direction:column}}",
     "@media (max-width:480px){.ccwg .ccwg-st{grid-template-columns:repeat(2,1fr)}}",
     "@media (max-width:480px){.ccwg .dsh-trio b{font-size:14px}}"
@@ -145,7 +155,7 @@
     var on=function(m){ return sel.indexOf(m)>=0; };
     var h='<div class="dsh-chart'+(pickId?' pick':'')+'">';
     ms.forEach(function(x){
-      var t=ymOf(x.month), tip=F[t.m]+" "+t.y+(o.money!==false?" \u00B7 "+inr(x[a]||0):"");
+      var t=ymOf(x.month), tip=F[t.m]+" "+t.y+(o.money!==false?" \u00B7 "+inr(x[a]||0)+(b&&Number(x.cn)>0?" projection \u00B7 "+inr(x[b]||0)+" sales after "+inr(x.cn)+" credit notes":""):"");
       h+='<div class="dsh-col'+(on(x.month)?' on':'')+'" title="'+esc(tip)+'"'+(pickId?' onclick="CCWidget._pick(\''+esc(pickId)+'\',\''+x.month+'\')"':'')+'>'+
         (b?'<div class="dsh-pair"><i class="ghost" style="height:'+Math.round((Number(x[a])||0)/max*100)+'%"></i><i class="bl" style="height:'+Math.round((Number(x[b])||0)/max*100)+'%"></i></div>'
           :'<i class="dark" style="height:'+Math.max(2,Math.round((Number(x[a])||0)/max*100))+'%"></i>')+
@@ -167,10 +177,11 @@
     var c=el.closest(".ccwg"); if(!c) return;
     var now=c.getAttribute("data-pick")===k?"":k;
     c.setAttribute("data-pick",now);
-    c.querySelectorAll(".ccwg-st [data-k]").forEach(function(x){ x.classList.toggle("on",x.getAttribute("data-k")===now); });
+    c.querySelectorAll(".ccwg-st [data-k],.ccwg-cn [data-k]").forEach(function(x){ x.classList.toggle("on",x.getAttribute("data-k")===now); });
     var any=0;
     c.querySelectorAll(".ccwg-br").forEach(function(r){ var on=now&&r.getAttribute("data-k")===now; r.style.display=on?"":"none"; if(on) any++; });
-    var t=c.querySelector(".ccwg-bh"); if(t){ t.style.display=now?"":"none"; var n=t.querySelector(".nm"); if(n) n.textContent=now==="none"?"Not sorted":(SN[now]||now); }
+    var t=c.querySelector(".ccwg-bh"); if(t){ t.style.display=now&&now!=="cn"?"":"none"; var n=t.querySelector(".nm"); if(n) n.textContent=now==="none"?"Not sorted":(SN[now]||now); }
+    c.querySelectorAll(".ccwg-cr").forEach(function(r){ r.style.display=now==="cn"?"":"none"; if(now==="cn") any++; });
     var e=c.querySelector(".ccwg-bn"); if(e) e.style.display=now&&!any?"":"none";
     c.querySelectorAll(".ccwg-wl").forEach(function(x){ x.style.display=now?"none":""; });
   }
@@ -187,7 +198,8 @@
     if(money){
       h+='<div class="dsh-big"><span class="n bl">'+inr(d.total)+'</span>'+
         (d.pct!=null?'<span class="delta '+(d.pct>=100?'up':'dn')+'">'+d.pct+'% of projection</span>':'')+
-        (d.goal_pct!=null&&d.goal?'<span class="delta '+(d.goal_pct>=100?'up':'gl')+'">'+d.goal_pct+'% of goal '+inr(d.goal)+'</span>':'')+'</div>';
+        (d.goal_pct!=null&&d.goal?'<span class="delta '+(d.goal_pct>=100?'up':'gl')+'">'+d.goal_pct+'% of goal '+inr(d.goal)+'</span>':'')+
+        (d.credit!=null&&d.gross!=null&&Number(d.credit)>0?'<span class="ccwg-cn">'+inr(d.gross)+' billed \u00B7 <span class="rd">\u2212 '+inr(d.credit)+' credit notes</span></span>':'')+'</div>';
     } else {
       var p=d.goal_pct!=null?d.goal_pct:d.pct;
       h+='<div class="dsh-big"><span class="n bl">'+(p!=null?p+'%':'\u2014')+'</span><span class="cap">'+(d.goal_pct!=null?'of the goal':'of projection')+'</span>'+
@@ -232,6 +244,14 @@
           '<span class="v">'+full(r.amount)+'</span></div>';
       });
       if(w.length>10) h+='<span class="dsh-more ccwg-wl" onclick="var c=this.closest(\'.ccwg\');c.classList.toggle(\'all\');this.textContent=c.classList.contains(\'all\')?\'Show less\':\'Show all '+w.length+'\'">Show all '+w.length+'</span>';
+    }
+    if(money&&o.list!==false&&d.cn&&d.cn.length){
+      var tc=ymOf(mon), ct=0;
+      h+='<div class="dsh-lh ccwg-wl">'+esc(o.cnTitle||('Credit notes in '+F[tc.m]))+' \u00B7 '+d.cn.length+'</div>';
+      d.cn.forEach(function(r){ ct+=Number(r.amount)||0;
+        h+='<div class="dsh-row ccwg-wl"><span class="c">'+esc(r.client)+'<small>Against bill '+esc(r.against||'\u2014')+(r.bill?' \u00B7 bill raised '+esc(r.bill):'')+' \u00B7 '+esc(dText(r.d))+'</small></span>'+
+          '<span class="ccwg-sc"></span><span class="v rd">\u2212 '+full(r.amount)+'</span></div>'; });
+      h+='<div class="dsh-row ccwg-wl"><span class="c">Total credit notes</span><span></span><span class="v rd">\u2212 '+full(ct)+'</span></div>';
     }
     h+='<div class="cap ccwg-cnt">'+(d.n||0)+' billed \u00B7 '+still+' to bill</div>';
     return h+'</div></div>';
