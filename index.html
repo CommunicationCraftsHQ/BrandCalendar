@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V126.9 Valparaíso"/>
+<meta name="cc-tool-version" content="V126.10 Valparaíso"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)||window.name==="cc-embed-cv"){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important} html.cc-embed #cht-row,html.cc-embed #cht-side,html.cc-embed #cht-win,html.cc-embed #cht-toast{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -14345,7 +14345,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V126.9 Valparaíso";
+const TOOL_VERSION="V126.10 Valparaíso";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -22137,13 +22137,22 @@ function plkRows(b){
   if(PLK.brand!==b){
     PLK={...PLK,brand:b,rows:null,busy:true,pairs:null};
     Promise.resolve(sb.from("post_public_reads")
-        .select("platform,media_id,permalink,posted_at,caption,likes,comments,last_read_at,is_final")
+        .select("*")
         .eq("brand_id",b).order("posted_at",{ascending:false}).limit(1000))
-      .then(r=>{ if(PLK.brand!==b) return; PLK.rows=(r&&!r.error&&r.data)||[]; PLK.busy=false; PLK.pairs=null;
+      .then(r=>{ if(PLK.brand!==b) return; PLK.rows=((r&&!r.error&&r.data)||[]).map(plkSeen); PLK.busy=false; PLK.pairs=null;
         if(activeBrand===b) render(); })
       .catch(()=>{ if(PLK.brand===b){ PLK.rows=[]; PLK.busy=false; } });
   }
   return PLK.rows;
+}
+/* V126.10 — Chirag, 1 Jan 2027: the figure on the card is the one anyone
+   sees on Instagram (ad likes included), read daily in the built-in
+   browser as the spare account and kept in seen_likes / seen_comments.
+   Meta's own read stays underneath; the card shows the higher of the two. */
+function plkSeen(r){
+  const hi=(a,b)=>(a==null?b:(b==null?a:Math.max(Number(a),Number(b))));
+  return {...r, likes:hi(r.likes,r.seen_likes), comments:hi(r.comments,r.seen_comments),
+    last_read_at:(r.seen_at&&(!r.last_read_at||r.seen_at>r.last_read_at))?r.seen_at:r.last_read_at};
 }
 /* the day a post went out, in India */
 function plkDay(iso){
