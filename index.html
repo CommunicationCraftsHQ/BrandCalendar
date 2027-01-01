@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V126.13 Valparaíso"/>
+<meta name="cc-tool-version" content="V126.14 Valparaíso"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)||window.name==="cc-embed-cv"){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important} html.cc-embed #cht-row,html.cc-embed #cht-side,html.cc-embed #cht-win,html.cc-embed #cht-toast{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -14347,7 +14347,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V126.13 Valparaíso";
+const TOOL_VERSION="V126.14 Valparaíso";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -72697,5 +72697,157 @@ body.mw-home #calstrip{display:none!important}
   try{ if(typeof renderBnTabs==="function") renderBnTabs(); }catch(e){}
 })();
 </script>
+<style id="fx-126-14-css">
+/* V126.14 — Posts page: Numbers in place, follower cards in the side panel */
+.fxf-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 2px}
+.fxf-c{border:1px solid var(--div);border-radius:10px;padding:9px 10px;background:var(--surface);min-width:0}
+.fxf-k{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);font-weight:600}
+.fxf-v{font-size:16px;font-weight:800;letter-spacing:-.02em;margin:4px 0 1px;white-space:nowrap}
+.fxf-d{font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap}
+.fxf-d.up{color:#2E6B4A}.fxf-d.dn{color:#B3261E}
+#content-list .prlist .prrow.fx-late .pcres-tag{margin-left:4px}
+</style>
+<script id="fx-126-14">
+/* ══ V126.14 VALPARAÍSO · NUMBERS IN PLACE, FOLLOWERS IN THE SIDE PANEL ══
+   Chirag, 1 Jan 2027, mockup "03 - Posts page numbers and fix", "build":
+   1 · Cards / Numbers is a switch on the Posts page itself. The month card
+       and plan stay on top; only the list under the row changes.
+   2 · Numbers flags every post the "N to fix" chip counts (late AND not found).
+   3 · Those posts sit in the list by date, tinted red, not in a block on top.
+   4 · Instagram and Facebook follower cards in the side panel, above Format:
+       last reading of the month and the change across it. Whole team, never a client.
+   5 · "By status" leaves the side panel.
+   6 · The follower cards leave the Promotions strip. */
+(function(){
+  const E=escHtml, A=escAttr;
+  window.FXN=false;
+  const client=()=>{ try{ return actorKind()==="client"; }catch(e){ return true; } };
+  const numOk=()=>{ try{ return !client()&&canCap("view_social_insights"); }catch(e){ return false; } };
+  const needs=p=>{ try{ return /pcres-tag bad/.test(plkLineHtml(p)||""); }catch(e){ return false; } };
+  const tagOf=p=>{ try{ const m=/<span class="pcres-tag bad">([^<]*)<\/span>/.exec(plkLineHtml(p)||""); return m?m[1]:"Out of sync"; }catch(e){ return "Out of sync"; } };
+  const pad=n=>String(n).padStart(2,"0");
+
+  /* 1 · the switch stays on the page */
+  window.fxViewSwHtml=function(cur){
+    if(!numOk()) return "";
+    if(view==="content") cur=FXN?"numbers":"cards";
+    return `<div class="bh-seg prnum"><button class="bh-door${cur==="cards"?" on":""}" aria-pressed="${cur==="cards"}" onclick="fxCards()">Cards</button><button class="bh-door${cur==="numbers"?" on":""}" aria-pressed="${cur==="numbers"}" onclick="fxNumbers()">Numbers</button></div>`;
+  };
+  window.fxCards=function(){ FXN=false; if(view!=="content") navPosts(); else renderSocial(); };
+  window.fxNumbers=function(){ FXN=true; if(view!=="content") navPosts(); else renderSocial(); };
+
+  /* the numbers, read for the month the month card shows */
+  const l0=ns2Load;
+  ns2Load=async function(){ const r=await l0.apply(this,arguments); try{ if(view==="content"&&FXN) renderSocial(); }catch(e){} return r; };
+
+  function listHtml(){
+    NS2.ym=YEAR+"-"+pad(contentMonth||curMonth||1);
+    const k=ns2Key();
+    if(NS2.key!==k&&!NS2.loading) ns2Load(k);
+    if(NS2.key!==k) return `<div class="prlist"><div class="nstile" style="min-height:0;border:0"><span class="val none">Reading the numbers…</span></div></div>`;
+    if(NS2.err) return `<div class="prlist"><div class="nstile" style="min-height:0;border:0"><span class="lbl">The numbers could not be read</span><span class="sub">${E(NS2.err)}</span></div></div>`;
+    const sf=NS2.f, sq=NS2.q, ss=NS2.sort;
+    NS2.f=[]; NS2.q=CT_Q||""; NS2.sort="date";
+    let rows=[]; try{ rows=ns2Shown(); }catch(e){}
+    NS2.f=sf; NS2.q=sq; NS2.sort=ss;
+    const cols=ns2Cols(), grid=ns2Grid();
+    const q=String(CT_Q||"").trim().toLowerCase();
+    const flag=socialForBrandYear(activeBrand,YEAR).filter(p=>p.month===contentMonth&&!p.deleted_at).filter(needs).filter(p=>{ try{ return ctKeep(p); }catch(e){ return true; } });
+    const items=[];
+    flag.forEach(p=>{
+      const f=p.format||"static", lab=f.charAt(0).toUpperCase()+f.slice(1);
+      const ic=(typeof FORMAT_ICON==="object"&&FORMAT_ICON[f])||"ti-photo";
+      items.push({k:YEAR+"-"+pad(contentMonth)+"-"+pad(p.date||1)+"T12:00",h:
+        `<div class="prrow fx-late" style="grid-template-columns:${grid}" onclick="openSocialEditorById('${A(p.id)}')" title="Open this post">
+          <div class="ns2post"><span class="sbadge ig"><i class="ti ti-brand-instagram"></i></span><span class="ns2type"><i class="ti ${ic}"></i>${E(lab)}</span><b>${p.date||""} ${E((MN[contentMonth]||"").slice(0,3))}</b><span class="pcres-tag bad">${E(tagOf(p))}</span></div>
+          ${cols.map(()=>`<div class="fx-dash">—</div>`).join("")}<div class="prcv"><i class="ti ti-chevron-right"></i></div></div>`});
+    });
+    if(!FXF) rows.forEach(r=>items.push({k:String(r.posted_at||""),h:ns2Row(r)}));
+    if(!items.length) return `<div class="prlist"><div class="nstile" style="min-height:0;border:0"><span class="val none">${NS2.posts.length||q?"Nothing matches":"Nothing read for "+E(ns2YmName(NS2.ym))}</span></div></div>`;
+    items.sort((a,b)=>b.k.localeCompare(a.k));
+    const tot={reach:r=>r.reach,views:NS2_V.views,likes:NS2_V.likes,comments:NS2_V.comments,saves:r=>r.saves,shares:r=>r.shares,follows:r=>r.follows};
+    const hd=`<div class="prhd" style="grid-template-columns:${grid}"><div>Post</div>${cols.map(c=>`<div class="${c.num?"prnmh":"ns2xh"}">${c.label}</div>`).join("")}<div></div></div>`;
+    const sr=FXF?[]:rows;
+    const ft=sr.length?`<div class="prrow ns2foot" style="grid-template-columns:${grid}"><div>${sr.length} ${sr.length===1?"post":"posts"} read on Instagram</div>
+      ${cols.map(c=>tot[c.k]?`<div class="ns2n">${ns2F(ns2Sum(sr,tot[c.k]))}</div>`:"<div></div>").join("")}<div></div></div>`:"";
+    return `<div class="prlist">${hd}${items.map(i=>i.h).join("")}${ft}</div>`;
+  }
+  const rs0=renderSocial;
+  renderSocial=function(){
+    const r=rs0.apply(this,arguments);
+    try{
+      if(!FXN||!numOk()||view!=="content") return r;
+      const list=document.getElementById("content-list"); if(!list) return r;
+      list.innerHTML=listHtml();
+    }catch(e){ console.warn("v126.14",e); }
+    return r;
+  };
+
+  /* 4 · follower cards, read per brand and month */
+  const FOL={};
+  function folLoad(k,bid,ym){
+    FOL[k]={loading:true};
+    const [y,m]=ym.split("-").map(Number);
+    const from=ym+"-01", to=m===12?(y+1)+"-01-01":y+"-"+pad(m+1)+"-01";
+    Promise.resolve(sb.from("brand_follower_readings").select("platform,read_on,followers").eq("brand_id",bid)
+      .gte("read_on",from).lt("read_on",to).order("read_on",{ascending:true}).limit(1000))
+    .then(res=>{
+      const by={};
+      ((res&&res.data)||[]).forEach(x=>{ if(x.followers===null||x.followers===undefined) return;
+        const b=by[x.platform]||(by[x.platform]={}); if(!b.first) b.first=x; b.last=x; });
+      FOL[k]={by,err:res&&res.error?res.error.message:null};
+    },e=>{ FOL[k]={by:{},err:String(e)}; })
+    .then(()=>{ try{ if(view==="content"&&activeBrand===bid) buildContentSidebar(); }catch(e){} });
+  }
+  function folHtml(){
+    if(client()||!activeBrand) return "";
+    const ym=YEAR+"-"+pad(contentMonth||curMonth||1), k=activeBrand+"|"+ym;
+    if(!FOL[k]) folLoad(k,activeBrand,ym);
+    const f=FOL[k], mName=(MN[Number(ym.slice(5,7))]||"").slice(0,3);
+    const short=d=>{ const s=String(d||""); return Number(s.slice(8,10))+" "+((MN[Number(s.slice(5,7))]||"").slice(0,3)); };
+    const card=(pl,label,col)=>{
+      const x=f&&f.by?f.by[pl]:null;
+      let v='<span class="nsdim">—</span>', d=f&&f.loading?"Reading…":"Not read";
+      if(x&&x.last){
+        v=Number(x.last.followers).toLocaleString("en-IN");
+        if(x.first&&x.first.read_on<x.last.read_on){
+          const n=x.last.followers-x.first.followers;
+          const when=String(x.first.read_on).slice(8,10)==="01"?"in "+mName:"since "+short(x.first.read_on);
+          d=`<span class="fxf-d ${n>0?"up":n<0?"dn":""}" title="${A("Last read "+short(x.last.read_on))}">${n>0?"+":n<0?"−":""}${Math.abs(n).toLocaleString("en-IN")} ${E(when)}</span>`;
+        }else d="Read "+E(short(x.last.read_on));
+      }
+      if(!/^<span class="fxf-d/.test(d)) d=`<span class="fxf-d">${d}</span>`;
+      return `<div class="fxf-c"><div class="fxf-k"><i class="ti ti-brand-${pl}" style="color:${col}"></i>${label}</div><div class="fxf-v">${v}</div>${d}</div>`;
+    };
+    return `<div class="s-lbl fxf-lbl">Followers</div><div class="fxf-grid">${card("instagram","Instagram","#D4537E")}${card("facebook","Facebook","#185FA5")}</div>`;
+  }
+  /* 5 · "By status" out, follower cards in its place (above Format) */
+  const sb0=buildContentSidebar;
+  buildContentSidebar=function(){
+    const r=sb0.apply(this,arguments);
+    try{
+      const sm=document.getElementById("sb-months"); if(!sm) return r;
+      const lbl=[...sm.children].find(c=>c.classList&&c.classList.contains("s-lbl")&&c.textContent.trim()==="By status");
+      if(!lbl) return r;
+      let el=lbl; const gone=[];
+      while(el&&!(el.classList&&el.classList.contains("s-divider"))){ gone.push(el); el=el.nextElementSibling; }
+      const prev=lbl.previousElementSibling;
+      gone.forEach(x=>x.remove());
+      const fh=folHtml();
+      if(fh){ const box=document.createElement("div"); box.className="fxf-box"; box.innerHTML=fh;
+        if(el) sm.insertBefore(box,el); else sm.appendChild(box); }
+      else if(el&&(!prev||(prev.classList&&prev.classList.contains("s-divider")))) el.remove();
+      if(contentStatusFilter){ contentStatusFilter=""; setTimeout(()=>{ try{ if(view==="content") renderSocial(); }catch(e){} },0); }
+    }catch(e){ console.warn("v126.14 side",e); }
+    return r;
+  };
+
+  /* 6 · Promotions: the follower cards leave the strip */
+  prFolTilesHtml=function(){ return ""; };
+
+  try{ if(view==="content"){ buildContentSidebar(); } }catch(e){}
+})();
+</script>
+
 </body>
 </html>
