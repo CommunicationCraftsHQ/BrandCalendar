@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V126.11 Valparaíso"/>
+<meta name="cc-tool-version" content="V126.13 Valparaíso"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)||window.name==="cc-embed-cv"){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important} html.cc-embed #cht-row,html.cc-embed #cht-side,html.cc-embed #cht-win,html.cc-embed #cht-toast{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -7888,7 +7888,9 @@ function renderSocial(){
      ${fltChipsHtml("posts")}
      <span style="flex:1"></span>
      <span class="ct-cnt">${fltCountHtml(posts.length,monthTotal,"post")}${(()=>{ const c=(typeof mpCamps==="function")?mpCamps(contentMonth).length:0; return c?`<span class="ct-camp">· ${c} campaign${c===1?"":"s"}</span>`:""; })()}</span>
+     ${typeof fxChipHtml==="function"?fxChipHtml():""}
      <span class="ct-mc"></span>
+     ${typeof fxViewSwHtml==="function"?fxViewSwHtml("cards"):""}
      ${modeToggle}
    </div>
    <div style="padding:0 32px 20px;">
@@ -14345,7 +14347,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V126.11 Valparaíso";
+const TOOL_VERSION="V126.13 Valparaíso";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -52562,7 +52564,7 @@ function openSheet(k){
   const {y,m}=fromYm(k), mr=monthRow(y,m), es=entriesIn(y,m);
   const open=es.filter(e=>!isCommitted(e)).length;
   const canCommit=!!mr&&(open>0||!mr.committed_at);
-  const head=`<div class="pm-mh"><div class="pm-mt"><h2>${MNF[m]}</h2><span class="yr">${y}</span>${stPill(y,m)}</div><span></span>
+  const head=`<div class="pm-mh"><div class="pm-mt"><h2>${MNF[m]}</h2><span class="yr">${y}</span>${stPill(y,m)}${typeof fxCt==="function"?fxCt(y,m,1):""}</div><span></span>
     <div class="pm-ma">${canCommit?`<button class="btn btn-sm pm-commit" data-pm="commit"><i class="ti ti-arrow-big-right-lines"></i> Commit ${MNF[m]}</button>`:""}</div></div>`;
   if(!mr&&!es.length) return `<div class="mpv-sheet pl-sheet pl-open pm-sheet" id="pm-open">${head}<div class="pm-empty"><span>${MNF[m]} ${y} has no plan yet.</span><button class="btn btn-sm pm-goplan" data-pm="start" data-v="${k}"><i class="ti ti-plus"></i> Plan ${MNF[m]}</button></div></div>`;
   const ps=entriesIn(y,m,"post"), per=pillars().map(p=>[p,ps.filter(e=>e.pillar_id===p.id).length]).filter(x=>x[1]);
@@ -52588,7 +52590,7 @@ function closedLine(k){
   const {y,m}=fromYm(k), mr=monthRow(y,m), c=n=>entriesIn(y,m,n).length;
   return `<div class="mpv-sheet pl-sheet pl-fold"><div class="pl-mline" data-pm="goto" data-v="${k}" style="cursor:pointer">
     <div class="mvn"><b>${MNF[m]}</b><span>${y}</span></div><div class="mvo${mr&&mr.objective?"":" none"}">${H(mr&&mr.objective||"No objective yet")}</div>
-    <div class="pl-mcts"><span class="ct${c("post")?"":" zero"}"><b>${c("post")}</b> posts</span><span class="ct${c("task")?"":" zero"}"><b>${c("task")}</b> tasks</span><span class="ct${c("production")?"":" zero"}"><b>${c("production")}</b> production</span></div>
+    <div class="pl-mcts"><span class="ct${c("post")?"":" zero"}"><b>${c("post")}</b> posts</span><span class="ct${c("task")?"":" zero"}"><b>${c("task")}</b> tasks</span><span class="ct${c("production")?"":" zero"}"><b>${c("production")}</b> production</span>${typeof fxCt==="function"?fxCt(y,m):""}</div>
     <div class="mvr">${stPill(y,m)}<i class="ti ti-chevron-right cvr"></i></div></div></div>`;
 }
 function sheets(){
@@ -66659,7 +66661,8 @@ body .du76-t .s{order:3;font-size:11.5px;color:var(--subtle);margin-top:2px;whit
     if(!may()) return h;
     if(SU.bid!==activeBrand) load(activeBrand);
     if(!suEligible()&&cur!=="setup") return h;
-    const b=`<button class="bh-door${cur==="setup"?" on":""}" aria-pressed="${cur==="setup"}" onclick="navSetup()">One-time setup</button>`;
+    const left=(()=>{ try{ if(!SU.ok||SU.bid!==activeBrand) return 0; const T=tally(); return Math.max(0,T.n-T.d); }catch(e){ return 0; } })();   /* V126.13 */
+    const b=`<button class="bh-door${cur==="setup"?" on":""}" aria-pressed="${cur==="setup"}" onclick="navSetup()">One-time setup${left?`<em class="fx-em">${left}</em>`:""}</button>`;
     if(h&&h.lastIndexOf("</div>")>-1){ const i=h.lastIndexOf("</div>"); return h.slice(0,i)+b+h.slice(i); }
     const pv=typeof canCap==="function"&&canCap("view_promotions");
     return `<div class="bh-seg prnum">${pv?`<button class="bh-door${cur==="promotions"?" on":""}" onclick="navPromotions()">Promotions</button>`:""}${b}</div>`;
@@ -66777,6 +66780,7 @@ body .du76-t .s{order:3;font-size:11.5px;color:var(--subtle);margin-top:2px;whit
   };
   /* Posts and Promotions: one strip while the setup is not finished */
   function strip(){
+    return;   /* V126.13 — Chirag, 1 Jan 2027: no strip on top; the steps left show as a count on the One-time setup tab */
     if(!(view==="content"||(view==="promotions"&&!(typeof PR!=="undefined"&&PR.open)))) return;
     if(!may()||!activeBrand) return;
     if(SU.bid!==activeBrand){ load(activeBrand); return; }
@@ -72413,7 +72417,8 @@ body.mw-home #calstrip{display:none!important}
 .pcres .pcres-a{cursor:pointer}
 .pcres .pcres-a.mute{color:var(--muted)}
 .pcres .fx-in{flex:1;min-width:180px;height:28px;border:1px solid #D9D6CC;border-radius:7px;padding:0 9px;font-size:12px;font-family:inherit}
-.ct.fx b{color:#B3261E}
+.ct.fx,.pl-mcts .ct.fx,.pl-mcts .ct.fx b,.pm-mt .ct.fx b{color:#B3261E}
+.pm-mt .ct.fx{font-size:12px;margin-left:10px;color:#B3261E;white-space:nowrap}
 </style>
 <script id="fx-126-11">
 /* ══ V126.11 VALPARAÍSO · POSTS THAT DON'T MATCH INSTAGRAM ═════════════
@@ -72529,11 +72534,15 @@ body.mw-home #calstrip{display:none!important}
       FX.rows=out; FX.am=((am&&!am.error&&am.data)||[]).map(x=>x.brand_id); FX.at=Date.now();
     }catch(e){} finally{ FX.busy=false; }
     try{ syncBell(); }catch(e){}
-    try{ if(view==="review") rvdPaint(); }catch(e){}
+    try{ if(view==="review") rvdPaint(); else if(view==="mplan") render(); }catch(e){}
   }
   window.fxLoad=fxLoad;
   const dayW=r=>new Date(r.y,r.m-1,r.d).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
 
+  /* V126.12 — the Plan page (PM) draws its own month lines: "N to fix" from the read of late posts */
+  window.fxCt=function(y,m,big){ try{ if(isClient()) return "";
+    const n=(FX.rows||[]).filter(r=>r.bid===activeBrand&&r.y===y&&r.m===m).length;
+    return n?`<span class="ct fx"><b>${n}</b> to fix</span>`:""; }catch(e){ return ""; } };
   /* the Plan page month line */
   const mc0=plMonthCounts;
   plMonthCounts=function(m){
@@ -72599,6 +72608,93 @@ body.mw-home #calstrip{display:none!important}
   /* start, then every few minutes */
   setTimeout(()=>{ try{ fxLoad(); }catch(e){} },4000);
   setInterval(()=>{ try{ if(document.visibilityState==="visible") fxLoad(); }catch(e){} },60000);
+})();
+</script>
+<style id="fx-126-13-css">
+/* V126.13 — Posts page: "N to fix", Cards / Numbers; One-time setup count */
+.fx-chip{display:inline-flex;align-items:center;gap:5px;background:#FBE7E5;color:#B3261E;font-weight:700;font-size:12.5px;padding:4px 11px;border-radius:999px;border:1px solid transparent;cursor:pointer;white-space:nowrap;font-family:inherit}
+.fx-chip.on{border-color:#B3261E}
+.fx-chip i{font-size:13px}
+.bh-door .fx-em{font-style:normal;background:#B3261E;color:#fff;font-size:10.5px;font-weight:700;border-radius:999px;padding:0 6px;margin-left:6px;line-height:16px;display:inline-block}
+.prrow.fx-late{background:#FFF9F8;cursor:pointer}
+.prrow.fx-late .fx-dash{color:#C9C4BD;text-align:right}
+</style>
+<script id="fx-126-13">
+/* ══ V126.13 VALPARAÍSO · NUMBERS ON THE POSTS PAGE, "N TO FIX" ═══════════
+   Chirag, 1 Jan 2027, mockup "01 - Posts page numbers and fix", "build":
+   · Posts page row: "N to fix" in red beside the count, when any post of the
+     month is out of sync; click to show only those posts; click again to clear.
+   · A Cards / Numbers switch on the Posts page. Numbers is the page that was
+     Promotions › Numbers; it now lights the Posts tab and leaves Promotions.
+   · In Numbers, a late post gets its own red row (no Instagram figures).
+   · Promotions: no strip; the One-time setup tab carries the steps left.
+   · Who sees Numbers is unchanged (view_social_insights). */
+(function(){
+  const E=escHtml, A=escAttr;
+  /* the black bar: Numbers belongs to Posts now */
+  try{ const po=BN_TABS.find(t=>t.k==="content"), pr=BN_TABS.find(t=>t.k==="promotions");
+    if(po&&po.on.indexOf("numbers")<0) po.on=po.on.concat(["numbers"]);
+    if(pr&&Array.isArray(pr.on)) pr.on=pr.on.filter(k=>k!=="numbers");
+  }catch(e){}
+  window.FXF=false;
+  const needs=p=>{ try{ return /pcres-tag bad/.test(plkLineHtml(p)||""); }catch(e){ return false; } };
+  const monthPosts=()=>{ try{ return socialForBrandYear(activeBrand,YEAR).filter(p=>p.month===contentMonth); }catch(e){ return []; } };
+  window.fxChipHtml=function(){
+    try{ if(actorKind()==="client") return "";
+      const n=monthPosts().filter(needs).length; if(!n){ FXF=false; return ""; }
+      return `<button class="fx-chip${FXF?" on":""}" onclick="event.stopPropagation();fxFilter()" title="${FXF?"Show every post":"Show only the posts that don't match Instagram"}"><i class="ti ti-alert-triangle"></i>${n} to fix${FXF?" ✕":""}</button>`;
+    }catch(e){ return ""; }
+  };
+  window.fxFilter=function(on){ FXF=on===undefined?!FXF:!!on; if(view!=="content"){ setView("content"); return; } renderSocial(); };
+  const keep0=ctKeep;
+  ctKeep=function(p){ if(!keep0.apply(this,arguments)) return false; return !FXF||needs(p); };
+  const numOk=()=>{ try{ return actorKind()!=="client"&&canCap("view_social_insights"); }catch(e){ return false; } };
+  window.fxViewSwHtml=function(cur){
+    if(!numOk()) return "";
+    return `<div class="bh-seg prnum"><button class="bh-door${cur==="cards"?" on":""}" aria-pressed="${cur==="cards"}" onclick="fxCards()">Cards</button><button class="bh-door${cur==="numbers"?" on":""}" aria-pressed="${cur==="numbers"}" onclick="fxNumbers()">Numbers</button></div>`;
+  };
+  window.fxCards=function(){ if(view!=="content") navPosts(); };
+  window.fxNumbers=function(){ try{ if(view==="content"&&typeof NS2!=="undefined"){ const y=YEAR, m=contentMonth; NS2.ym=y+"-"+String(m).padStart(2,"0"); NS2.open={}; } }catch(e){} navNumbers(); };
+  /* the switch: Promotions and One-time setup only; on Numbers, Cards / Numbers */
+  const sw0=prNumSwitchHtml;
+  prNumSwitchHtml=function(cur){
+    if(cur==="numbers") return fxViewSwHtml("numbers");
+    const h=String(sw0.apply(this,arguments)||"");
+    return h.replace(/<button[^>]*data-prnum="numbers"[^>]*>\s*Numbers\s*<\/button>/,"");
+  };
+  /* Numbers: a late post gets its own red row */
+  const r0=ns2Render;
+  ns2Render=function(){
+    const out=r0.apply(this,arguments);
+    try{
+      if(NS2.door==="audience"||actorKind()==="client") return out;
+      const ym=ns2Ym(), [y,m]=ym.split("-").map(Number);
+      const late=((window.FX&&FX.rows)||[]).filter(r=>r.bid===activeBrand&&r.y===y&&r.m===m);
+      if(!late.length) return out;
+      const list=document.querySelector("#main .prlist"); if(!list) return out;
+      const cols=ns2Cols();
+      const html=late.map(r=>`<div class="prrow fx-late" style="grid-template-columns:${ns2Grid()}" onclick="notifOpen('${A(r.bid)}','post','${A(r.id)}')">
+        <div class="ns2post"><span class="ns2type">${E(r.f?r.f.charAt(0).toUpperCase()+r.f.slice(1):"Post")}</span><b>${r.d} ${E(MN[r.m]||"")}</b><span class="pcres-tag bad">${r.n} days late · not on Instagram</span></div>
+        ${cols.map(()=>`<div class="fx-dash">—</div>`).join("")}<div class="prcv"><i class="ti ti-chevron-right"></i></div></div>`).join("");
+      const hd=list.querySelector(".prhd");
+      if(hd) hd.insertAdjacentHTML("afterend",html);
+      else { const t=list.querySelector(".nstile"); if(t) t.remove(); list.insertAdjacentHTML("afterbegin",`<div class="prhd" style="grid-template-columns:${ns2Grid()}"><div>Post</div>${cols.map(c=>`<div class="${c.num?"prnmh":"ns2xh"}">${c.label}</div>`).join("")}<div></div></div>`+html); }
+    }catch(e){}
+    return out;
+  };
+  /* Numbers' row: the same "N to fix", which opens the Posts page filtered */
+  const b0=ns2Bar;
+  ns2Bar=function(n){
+    let h=String(b0.apply(this,arguments));
+    try{ if(actorKind()==="client") return h;
+      const ym=ns2Ym(), [y,m]=ym.split("-").map(Number);
+      const k=((window.FX&&FX.rows)||[]).filter(r=>r.bid===activeBrand&&r.y===y&&r.m===m).length;
+      if(k){ const chip=`<button class="fx-chip" onclick="event.stopPropagation();contentMonth=${m};fxFilter(true)"><i class="ti ti-alert-triangle"></i>${k} to fix</button>`;
+        h=h.replace('<span style="flex:1"></span>','<span style="flex:1"></span>'+chip); }
+    }catch(e){}
+    return h;
+  };
+  try{ if(typeof renderBnTabs==="function") renderBnTabs(); }catch(e){}
 })();
 </script>
 </body>
