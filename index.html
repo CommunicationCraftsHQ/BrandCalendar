@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V126.10 Valparaíso"/>
+<meta name="cc-tool-version" content="V126.11 Valparaíso"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)||window.name==="cc-embed-cv"){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important} html.cc-embed #cht-row,html.cc-embed #cht-side,html.cc-embed #cht-win,html.cc-embed #cht-toast{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -14345,7 +14345,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V126.10 Valparaíso";
+const TOOL_VERSION="V126.11 Valparaíso";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -22123,7 +22123,7 @@ function socialViewCard(p){
    Nothing here writes. */
 let PLK={pilot:null,brand:null,rows:null,busy:false,pairs:null};
 function plkOn(b){
-  if(!isSuperAdmin()||actorKind()==="client") return false;
+  if(actorKind()==="client") return false;   /* V126.11 — Chirag, 1 Jan 2027: everybody on the team sees it, clients never */
   if(PLK.pilot===null){
     PLK.pilot=[];
     Promise.resolve(sb.from("post_likes_brands").select("brand_id"))
@@ -69312,6 +69312,10 @@ body.dc-on #rvd-cust .sr .g{display:none}
       const inner=`<b>${bn(p.brand_id)}</b><span class="t">${(p.formats||[]).map(f=>ch(cap1(f))).join("")}</span>${mid}<span class="n">${+p.n||0}${go?" ›":""}</span>`;
       return go?`<div class="du18-r go mk" onclick="${go}">${inner}</div>`:`<div class="du18-r mk">${inner}</div>`; }));
   }
+  /* V126.11 — posts 2 or more days late, per brand, from the Posts-to-fix read */
+  const fxL=()=>{ try{ const m={}; ((window.FX&&FX.rows)||[]).forEach(r=>{ if(amSel().length&&!amHas(r.bid)) return; m[r.bid]=(m[r.bid]||0)+1; });
+    return Object.entries(m).map(([brand_id,n])=>({brand_id,n})).sort((a,b)=>b.n-a.n); }catch(e){ return []; } };
+  const fxN=()=>fxL().reduce((s,x)=>s+x.n,0);
   function boxes(D,C){
     let P=C?CX.po:null;   /* V123.7 */
     if(amSel().length){ [D,C]=narrow(D,C); if(P) P=P.filter(x=>amHas(x.b)); }
@@ -69324,10 +69328,11 @@ body.dc-on #rvd-cust .sr .g{display:none}
     /* Posts */
     { const n=sum(ps,"n"), sc=cP?sum(cP.scheduled,"n"):null, bk=cP?sum(cP.back,"n"):null;
       B.push({k:"po",l:"Posts",n,w:"live",
-        sub:cP?[[sc,"scheduled"],[bk,"sent back",bk>0]]:[],
+        sub:(cP?[[sc,"scheduled"],[bk,"sent back",bk>0]]:[]).concat(fxN()?[[fxN(),"to fix",true]]:[]),   /* V126.11 */
         bars:cP?brandsBar(ps.length,cP.brands,X?"po":null,3)+monthBar(M,cP.before,cP.day,cP.planned,cP.planned?" · "+Math.round(pc(cP.before+cP.day,cP.planned))+"%":"",X?"po":null,4):"",
         tabs:[["Live",n,liveRows(ps,P,M)],
               ...(cP?[["Scheduled",sc,byBrand(cP.scheduled,"content")],["Sent back",bk,byBrand(cP.back,"content")]]:[]),
+              ...(fxN()?[["To fix",fxN(),byBrand(fxL(),"content")]]:[]),
               ...(cP&&X?[["Brands",ps.length+" of "+cP.brands,P?poBrandsP(P):poBrands(X.po||[]),1],[M,(cP.before+cP.day)+" of "+cP.planned,P?poMonthP(P,dl,M):poMonth(X.po||[],dl)]]:[])]}); }
     /* Deliveries */
     { const n=sum(dv,"n"), ok=sum(ap,"approved"), chg=sum(ap,"changes");
@@ -72400,6 +72405,200 @@ body.mw-home #calstrip{display:none!important}
   if(typeof renderSocial==="function"){ const rs=renderSocial; renderSocial=function(){ const r=rs.apply(this,arguments); try{ dressPosts(); }catch(e){} return r; }; }
   window.addEventListener("resize",()=>{ try{ if(!desk()) document.body.classList.remove("mw-home"); }catch(e){} });
   try{ dress(); }catch(e){}
+})();
+</script>
+<style id="fx-126-11-css">
+/* V126.11 — posts that don't match Instagram */
+.pcres-tag.bad{background:#FBE7E5;color:#B3261E}
+.pcres .pcres-a{cursor:pointer}
+.pcres .pcres-a.mute{color:var(--muted)}
+.pcres .fx-in{flex:1;min-width:180px;height:28px;border:1px solid #D9D6CC;border-radius:7px;padding:0 9px;font-size:12px;font-family:inherit}
+.ct.fx b{color:#B3261E}
+</style>
+<script id="fx-126-11">
+/* ══ V126.11 VALPARAÍSO · POSTS THAT DON'T MATCH INSTAGRAM ═════════════
+   Chirag, 1 Jan 2027, mockup "01 - Post mismatch", "Late should be counted
+   after 2 days. Everybody sees it. And show at all places and build."
+   · LATE: a post not published 2 or more days after its Calendar date
+     (up to 60 days back). The strip under the post says so, with Mark
+     posted, New date and Cancel.
+   · NOT FOUND: a published post the Instagram read could not pair gets a
+     red tag and "Link the live post": paste the link once, matched for good
+     (social_posts.published_url).
+   · Everybody on the team sees the strip; clients never. The likes line
+     itself is still the pilot brands only (post_likes_brands).
+   · Also shown: "Posts to fix" on the Dashboard, a "to fix" count on the
+     Daily updates Posts box, "N to fix" on the Plan page month line, and a
+     bell line to the brand's account manager that stays until it is fixed. */
+(function(){
+  const E=escHtml, A=escAttr, DAY=864e5, LATE=2, BACK=60;
+  const isClient=()=>{ try{ return actorKind()==="client"; }catch(e){ return true; } };
+  const today=()=>{ const t=new Date(); t.setHours(0,0,0,0); return t; };
+  function lateDays(p){
+    if(!p||!p.month||!p.date) return 0;
+    if(ccStatusKey("post",p.status)==="posted") return 0;
+    const d=new Date(p.year||YEAR,p.month-1,Number(p.date)), n=Math.round((today()-d)/DAY);
+    return n>=LATE&&n<=BACK?n:0;
+  }
+  window.fxLateDays=lateDays;
+  const code=u=>{ const m=String(u||"").match(/instagram\.com\/(?:[^\/?#]+\/)?(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i); return m?m[1]:""; };
+  const postOf=id=>{ const b=brands[activeBrand]; return b&&(b.social||[]).find(x=>x.id===id); };
+
+  /* keep published_url on the post the Calendar holds */
+  const ns0=normalizeSocial;
+  normalizeSocial=function(p){ const r=ns0.apply(this,arguments); try{ r.published_url=p.published_url||""; }catch(e){} return r; };
+
+  /* a pasted link beats the caption match */
+  const pp0=plkPairs;
+  plkPairs=function(b){
+    const map=pp0.apply(this,arguments); if(!map||!PLK.pairs||PLK.pairs.fx) return map;
+    try{
+      const byCode={}; (PLK.rows||[]).forEach(r=>{ if(r.platform==="instagram"){ const c=code(r.permalink); if(c) byCode[c]=r; } });
+      ((brands[b]&&brands[b].social)||[]).forEach(p=>{ const r=byCode[code(p.published_url)]; if(!r) return;
+        Object.keys(map).forEach(pid=>{ if(map[pid]&&map[pid].instagram===r) delete map[pid].instagram; });
+        (map[p.id]=map[p.id]||{}).instagram=r; });
+    }catch(e){}
+    PLK.pairs.fx=1; return map;
+  };
+
+  /* the strip */
+  const ln0=plkLineHtml;
+  plkLineHtml=function(p){
+    try{
+      if(isClient()||!p) return "";
+      const n=lateDays(p), ed=canEdit(), id=A(p.id);
+      if(n) return `<div class="pcres" id="pcres-${id}"><span class="pcres-ig"><i class="ti ti-brand-instagram"></i></span>
+        <span class="pcres-tag bad">${n} days late · not on Instagram</span>
+        ${ed?`<a class="pcres-a" onclick="event.stopPropagation();fxMarkPosted('${id}')">Mark posted</a>
+        <a class="pcres-a" onclick="event.stopPropagation();openSocialEditorById('${id}')">New date</a>
+        <a class="pcres-a" onclick="event.stopPropagation();fxCancel('${id}')">Cancel</a>`:""}</div>`;
+      let h=ln0.apply(this,arguments); if(!h||h.indexOf("pcres-tag none")<0) return h;
+      h=h.replace('<div class="pcres">',`<div class="pcres" id="pcres-${id}">`);
+      if(p.published_url&&h.indexOf("Not found on Instagram")>-1)
+        return h.replace(/<span class="pcres-tag none">Not found on Instagram<\/span>/,`<span class="pcres-tag live">Linked · numbers come with the next read</span>`);
+      h=h.replace('<span class="pcres-tag none">Not found on Instagram','<span class="pcres-tag bad">Not found on Instagram');
+      if(ed) h=h.replace('<span class="pcres-when">',`<a class="pcres-a" onclick="event.stopPropagation();fxLinkOpen('${id}')">Link the live post</a><span class="pcres-when">`);
+      return h;
+    }catch(e){ return ""; }
+  };
+  window.fxMarkPosted=function(id){
+    const p=postOf(id); if(!p) return;
+    socialStatusEdit(id,"posted"); setTimeout(()=>{ try{ render(); }catch(e){} fxLoad(true); },700);
+  };
+  window.fxCancel=function(id){
+    if(!canCap("delete_post")) return capDenied("Cancelling a post");
+    const b=brands[activeBrand], p=postOf(id); if(!p) return;
+    if(!confirm("Cancel this post? It moves to Trash, where it can be brought back.")) return;
+    b.social=b.social.filter(x=>x.id!==id); dbTrashSocialPost(id);
+    try{ logActivity(id,"cancelled the post (moved to Trash)"); }catch(e){}
+    try{ render(); }catch(e){} fxLoad(true);
+  };
+  window.fxLinkOpen=function(id){
+    const el=document.getElementById("pcres-"+id); if(!el) return;
+    el.innerHTML=`<span class="pcres-ig"><i class="ti ti-brand-instagram"></i></span>
+      <input class="fx-in" id="fx-in-${A(id)}" placeholder="Paste the Instagram link of this post" onclick="event.stopPropagation()"
+        onkeydown="event.stopPropagation();if(event.key==='Enter')fxLinkSave('${A(id)}');if(event.key==='Escape')render()">
+      <a class="pcres-a" onclick="event.stopPropagation();fxLinkSave('${A(id)}')">Save</a>
+      <a class="pcres-a mute" onclick="event.stopPropagation();render()">Cancel</a>`;
+    setTimeout(()=>{ const i=document.getElementById("fx-in-"+id); if(i) i.focus(); },0);
+  };
+  window.fxLinkSave=async function(id){
+    const i=document.getElementById("fx-in-"+id), c=code(i&&i.value);
+    if(!c){ toast("That is not an Instagram post link"); return; }
+    const url="https://www.instagram.com/p/"+c+"/";
+    const r=await sb.from("social_posts").update({published_url:url}).eq("id",id).select("updated_at");
+    if(r&&r.error){ dbErr(r); return; }
+    const p=postOf(id); if(p){ p.published_url=url; if(r&&r.data&&r.data[0]) p._uat=r.data[0].updated_at; }
+    if(PLK.pairs) PLK.pairs=null; toast("Linked to the live post"); try{ render(); }catch(e){}
+  };
+
+  /* every late post on the brands this person can see */
+  window.FX={rows:[],am:[],at:0,busy:false};
+  async function fxLoad(force){
+    if(FX.busy||isClient()||!ME||!ME.id||typeof sb==="undefined"||!sb) return;
+    if(!force&&Date.now()-FX.at<300000) return;
+    const B=Object.keys(brands||{}).filter(b=>brands[b]); if(!B.length) return;
+    FX.busy=true;
+    try{
+      const t=today(), ms=[0,1,2].map(k=>{ const d=new Date(t.getFullYear(),t.getMonth()-k,1); return [d.getFullYear(),d.getMonth()+1]; });
+      const [am,...rs]=await Promise.all([sb.from("user_brands").select("brand_id").eq("user_id",ME.id).eq("team_role","account_manager")]
+        .concat(ms.map(([y,m])=>sb.from("social_posts").select("id,brand_id,year,month,date,format,status,caption:content->instagram->>caption")
+          .in("brand_id",B).eq("year",y).eq("month",m).is("deleted_at",null).is("archived_at",null).neq("status","posted").limit(3000))));
+      const out=[]; rs.forEach(r=>((r&&!r.error&&r.data)||[]).forEach(p=>{ const n=lateDays(p); if(n) out.push({id:p.id,bid:p.brand_id,y:p.year,m:p.month,d:Number(p.date),f:p.format||"",cap:String(p.caption||""),n}); }));
+      out.sort((a,b)=>b.n-a.n||String((brands[a.bid]||{}).name).localeCompare(String((brands[b.bid]||{}).name)));
+      FX.rows=out; FX.am=((am&&!am.error&&am.data)||[]).map(x=>x.brand_id); FX.at=Date.now();
+    }catch(e){} finally{ FX.busy=false; }
+    try{ syncBell(); }catch(e){}
+    try{ if(view==="review") rvdPaint(); }catch(e){}
+  }
+  window.fxLoad=fxLoad;
+  const dayW=r=>new Date(r.y,r.m-1,r.d).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
+
+  /* the Plan page month line */
+  const mc0=plMonthCounts;
+  plMonthCounts=function(m){
+    let h=mc0.apply(this,arguments);
+    try{ if(isClient()) return h;
+      const n=(((brands[activeBrand]||{}).social)||[]).filter(p=>p.month===m&&(p.year||YEAR)===YEAR&&lateDays(p)).length;
+      if(n) h+=`<span class="ct fx"><b>${n}</b> to fix</span>`; }catch(e){}
+    return h;
+  };
+
+  /* the bell: the brand's account manager, until the post is fixed */
+  const bl0=bellLines;
+  bellLines=function(){
+    const L=bl0.apply(this,arguments);
+    try{ if(isClient()||!FX.rows.length||!FX.am.length) return L;
+      const mine=new Set(FX.am);
+      return L.concat(FX.rows.filter(r=>mine.has(r.bid)&&brands[r.bid]).map(r=>({conv:"fx"+r.id,kind:"news",stay:true,tool:"cal",
+        group:bellGroup(r.bid),tab:"Post · "+dayW(r),tag:{k:"late",word:"Late"},line:r.n+" days late · not on Instagram",
+        who:"Marketing Calendar",at:new Date(r.y,r.m-1,r.d+LATE).toISOString(),go:`notifOpen('${A(r.bid)}','post','${A(r.id)}')`})));
+    }catch(e){ return L; }
+  };
+
+  /* the Dashboard section */
+  try{ if(!RVD_SECS.some(s=>s[0]==="fx")) RVD_SECS.push(["fx","Posts to fix"]); }catch(e){}
+  const n0=rvdNorm;
+  rvdNorm=function(p){
+    const r=n0.apply(this,arguments), had=p&&Array.isArray(p.sections)&&p.sections.some(s=>s&&s.k==="fx");
+    if(!had){ const S=r.sections, i=S.findIndex(s=>s.k==="fx"); if(i>-1){ const it=S.splice(i,1)[0]; it.on=true; it.w=6; const d=S.findIndex(s=>s.k==="dl"); S.splice(d>-1?d+1:S.length,0,it); } }
+    return r;
+  };
+  try{ if(RVD.loaded&&RVD.p) RVD.p=rvdNorm(RVD.p); }catch(e){}
+  const ico=w=>{ let o=""; const n=w/2; for(let k=0;k<3;k++){ const x=0.6+k*7.4, part=Math.max(0,Math.min(1,n-k));
+      o+=`<rect x="${x}" y="0.6" width="5.6" height="12.8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.2"/>`;
+      if(part>0) o+=`<rect x="${x}" y="0.6" width="${(5.6*part).toFixed(1)}" height="12.8" rx="${part<1?0.6:1.6}" fill="currentColor"/>`; }
+    return `<svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true">${o}</svg>`; };
+  const TT={6:"Full width",4:"Two thirds",3:"Half",2:"One third"};
+  const c0=rvdCustHtml;
+  rvdCustHtml=function(){
+    let h=String(c0.apply(this,arguments));
+    if(h.indexOf('data-k="fx"')>-1) return h;
+    const s=RVD.p.sections.find(x=>x.k==="fx"); if(!s) return h;
+    const w=[6,4,3,2].indexOf(+s.w)>-1?+s.w:6;
+    const row=`<div class="brow sr${s.on?"":" off"}" draggable="true" data-k="fx" onclick="rvdToggle('fx')"><span class="sv-grip" title="Drag to change the order"><i class="ti ti-grip-vertical"></i></span><span class="brk-bx${s.on?" on":""}">${s.on?"✓":""}</span><span class="bnm">Posts to fix</span><span class="rvw-wd">${[6,4,3,2].map(x=>`<span class="${x===w?"on":""}" title="${TT[x]}" onclick="event.stopPropagation();rvdSetW('fx',${x})">${ico(x)}</span>`).join("")}</span></div>`;
+    const S=RVD.p.sections, i=S.findIndex(x=>x.k==="fx");
+    for(let j=i+1;j<S.length;j++){ const at=h.indexOf(`data-k="${S[j].k}"`); if(at>-1){ const st=h.lastIndexOf("<div",at); return h.slice(0,st)+row+h.slice(st); } }
+    return h+row;
+  };
+  function fxHtml(){
+    const xs=FX.rows||[], cap=8, open=!!RVD.more.fx, C="minmax(120px,.8fr) 110px minmax(0,1.6fr) 150px 12px";
+    const head=`<div class="rvd-h"><b>Posts to fix</b>${xs.length?`<span class="rvd-n r">${xs.length}</span>`:""}<span class="sp"></span>${xs.length>cap?`<a onclick="rvdMore('fx')">${open?"Show less":"See all"}</a>`:""}</div>`;
+    if(!xs.length) return head+`<div class="rvd-e">${FX.at?"Every post went out on time.":"Loading…"}</div>`;
+    const row=(cells,cls,go)=>`<div class="rvx-t${cls?" "+cls:""}" style="grid-template-columns:${C}"${go?` onclick="${go}"`:""}>${cells.join("")}</div>`;
+    return head+row(["<span>Brand</span>","<span>Date</span>","<span>Post</span>","<span>Problem</span>","<span></span>"],"hd")
+      +(open?xs.slice(0,200):xs.slice(0,cap)).map(r=>row([`<span class="b">${E((brands[r.bid]||{}).name||"")}</span>`,`<span class="m">${E(dayW(r))}</span>`,
+        `<span class="x">${E(r.f?r.f.charAt(0).toUpperCase()+r.f.slice(1):"Post")}${r.cap?" · "+E(r.cap.replace(/\s+/g," ").slice(0,70)):""}</span>`,
+        `<span><span class="pcres-tag bad">${r.n} days late</span></span>`,'<span class="m">›</span>'],"go",`notifOpen('${A(r.bid)}','post','${A(r.id)}')`)).join("");
+  }
+  const s0=rvdSec;
+  rvdSec=function(k){ try{ if(k==="fx") return fxHtml(); }catch(e){} return s0.apply(this,arguments); };
+  const l0=rvdLoad;
+  rvdLoad=async function(force){ const r=await l0.apply(this,arguments); try{ await fxLoad(!!force); }catch(e){} return r; };
+
+  /* start, then every few minutes */
+  setTimeout(()=>{ try{ fxLoad(); }catch(e){} },4000);
+  setInterval(()=>{ try{ if(document.visibilityState==="visible") fxLoad(); }catch(e){} },60000);
 })();
 </script>
 </body>
