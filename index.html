@@ -45,7 +45,7 @@
      guessed the Calendar's version from a comment ("v81.7 → v82.1", 2 Sep).
      Keep it in step with TOOL_VERSION on every batch — dotted, always:
      a bare "vNN" is invisible to the guard's parser. -->
-<meta name="cc-tool-version" content="V126.14 Valparaíso"/>
+<meta name="cc-tool-version" content="V126.15 Valparaíso"/>
 <script>/* V122.63 — inside Brand HQ (?embed=cv) hide the sign-in card from the very first paint; the embed block at the end shows it again only if the session check says signed out */
 try{if(/[?&]embed=cv\b/.test(location.search)||window.name==="cc-embed-cv"){document.documentElement.classList.add("cc-embed");var s0=document.createElement("style");s0.textContent="html.cc-embed:not(.cc-signed-out) #auth-screen{display:none!important} html.cc-embed #cht-row,html.cc-embed #cht-side,html.cc-embed #cht-win,html.cc-embed #cht-toast{display:none!important}";document.head.appendChild(s0);}}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -14347,7 +14347,7 @@ function closeCsvLoad(){document.getElementById("ov-csv-load").classList.remove(
    actually shipped. THE RULE: never write a version number into a
    comment before that version is released. The body of the file is
    evidence the deploy guard reads. */
-const TOOL_VERSION="V126.14 Valparaíso";
+const TOOL_VERSION="V126.15 Valparaíso";
 function showDiag(){
   let base=0;for(let m=1;m<=12;m++)base+=(RAW[m]||[]).length;
   let cust=0;for(let m=1;m<=12;m++)cust+=(evs[m]||[]).filter(e=>e._custom).length;
@@ -72846,6 +72846,98 @@ body.mw-home #calstrip{display:none!important}
   prFolTilesHtml=function(){ return ""; };
 
   try{ if(view==="content"){ buildContentSidebar(); } }catch(e){}
+})();
+</script>
+
+<style id="fx-126-15-css">
+/* V126.15 — follower cards stacked; "All numbers" under a post's strip; flagged label in full */
+.fxf-grid{grid-template-columns:1fr!important}
+.fxf-c{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:center}
+.fxf-c .fxf-k{grid-column:1/3}
+.fxf-c .fxf-v{grid-column:1}
+.fxf-c .fxf-d{grid-column:2;grid-row:2;text-align:right}
+.pcres .fxa-btn{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;color:#185FA5;cursor:pointer;background:none;border:0;padding:0;font-family:inherit}
+.fxa-det{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 16px;padding:10px 16px 12px;background:#F8F6F2;border-top:1px solid var(--div)}
+.fxa-det div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fxa-det span{font-size:11px;color:var(--muted)}
+.fxa-det b{font-size:15px;font-variant-numeric:tabular-nums}
+.fxa-det a{font-size:12.5px;font-weight:700;color:#185FA5;text-decoration:none}
+.prrow.fx-late .ns2post{overflow:visible}
+</style>
+<script id="fx-126-15">
+/* ══ V126.15 VALPARAÍSO · ALL NUMBERS ON THE POST CARD ═══════════════
+   Chirag, 1 Jan 2027, mockup "01 - Post card all numbers", "build":
+   1 · Follower cards in the side panel sit one above the other.
+   2 · The post strip keeps likes and comments and gains "All numbers",
+       which opens the same figures as the Numbers list under the strip.
+   3 · In Numbers, a flagged post's red label shows in full. */
+(function(){
+  const E=escHtml, A=escAttr;
+  const numOk=()=>{ try{ return actorKind()!=="client"&&canCap("view_social_insights"); }catch(e){ return false; } };
+  const FXA={brand:null,by:{},asked:{},q:[],t:null,open:{}};
+  function ask(b,ids){
+    if(FXA.brand!==b){ FXA.brand=b; FXA.by={}; FXA.asked={}; FXA.q=[]; }
+    ids.forEach(id=>{ if(!FXA.asked[id]){ FXA.asked[id]=1; FXA.q.push(id); } });
+    if(!FXA.q.length||FXA.t) return;
+    FXA.t=setTimeout(()=>{
+      const want=FXA.q.splice(0,200); FXA.t=null;
+      Promise.resolve(sb.from("post_insights").select("*").eq("brand_id",b).in("ig_media_id",want)
+        .order("captured_on",{ascending:false}).limit(2000))
+      .then(r=>{
+        if(FXA.brand!==b) return;
+        ((r&&r.data)||[]).forEach(x=>{ const k=String(x.ig_media_id); if(!FXA.by[k]) FXA.by[k]=x; });
+        want.forEach(k=>{ if(!FXA.by[k]) FXA.by[k]=false; });
+        if(view==="content"&&activeBrand===b) renderSocial();
+      },()=>{});
+    },60);
+  }
+  window.fxAllNum=function(id){ FXA.open[id]=!FXA.open[id]; try{ renderSocial(); }catch(e){} };
+  function det(r){
+    const c=(l,v)=>`<div><span>${l}</span><b>${v}</b></div>`;
+    const k=ns2Kind(r.media_type);
+    const cells=[c("Reach",ns2F(r.reach)),c("Views",ns2F(NS2_V.views(r))),c("Saves",ns2F(r.saves)),c("Shares",ns2F(r.shares)),c("Follows",ns2F(r.follows))];
+    if(k==="reel"){
+      const a=ns2N(r.avg_watch_ms), s=ns2N(r.skip_rate);
+      cells.push(c("Average watch",a===null?'<span class="nsdim">—</span>':(a/1000).toFixed(1).replace(/\.0$/,"")+" sec"));
+      cells.push(c("Skipped in first 3 sec",s===null?'<span class="nsdim">—</span>':Math.round(s)+"%"));
+    }else{
+      cells.push(c("Profile visits",ns2F(r.profile_visits)));
+    }
+    cells.push(`<div><span>On Instagram</span>${r.permalink?`<a href="${A(r.permalink)}" target="_blank" rel="noopener">Open post <i class="ti ti-external-link"></i></a>`:'<b><span class="nsdim">—</span></b>'}</div>`);
+    return `<div class="fxa-det">${cells.join("")}</div>`;
+  }
+  const l0=plkLineHtml;
+  plkLineHtml=function(p){
+    let h=l0.apply(this,arguments);
+    try{
+      if(!h||!numOk()) return h;
+      const b=p.brand_id||activeBrand, map=plkPairs(b), ig=map&&map[p.id]&&map[p.id].instagram;
+      if(!ig||!ig.media_id) return h;
+      const mid=String(ig.media_id);
+      if(FXA.brand!==b||FXA.by[mid]===undefined){ ask(b,[mid]); return h; }
+      const r=FXA.by[mid]; if(!r) return h;
+      const op=!!FXA.open[p.id];
+      const btn=`<button class="fxa-btn" onclick="event.stopPropagation();fxAllNum('${A(p.id)}')">All numbers <i class="ti ti-chevron-${op?"up":"down"}"></i></button>`;
+      const at=h.indexOf('<span class="pcres-tag');
+      h=at>0?h.slice(0,at)+btn+h.slice(at):h.replace(/<\/div>\s*$/,btn+"</div>");
+      if(op) h+=det(r);
+    }catch(e){ console.warn("v126.15",e); }
+    return h;
+  };
+  /* 3 · the flagged row's first cell takes two more columns, so its label shows in full */
+  const rs0=renderSocial;
+  renderSocial=function(){
+    const out=rs0.apply(this,arguments);
+    try{
+      if(!window.FXN) return out;
+      document.querySelectorAll("#content-list .prrow.fx-late").forEach(row=>{
+        const first=row.firstElementChild; if(!first||first.dataset.fxw) return;
+        const dashes=row.querySelectorAll(".fx-dash"); if(dashes.length<3) return;
+        first.dataset.fxw="1"; first.style.gridColumn="span 3"; dashes[0].remove(); dashes[1].remove();
+      });
+    }catch(e){}
+    return out;
+  };
 })();
 </script>
 
