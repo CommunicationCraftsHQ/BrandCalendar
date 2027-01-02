@@ -1,4 +1,4 @@
-/* name="cc-tool-version" content="V1.6" — the kit's live widgets: Sales and Production. */
+/* name="cc-tool-version" content="V1.7" — the kit's live widgets: Sales, Sign-ups and Production. */
 /* ══ CC SUITE KIT · WIDGETS ══════════════════════════════════════════
    V1.0 · 27 Dec 2026 · Chirag approved mockup "01 - Outcome widgets".
    V1.1 · 27 Dec 2026 · option money:false — the Marketing Calendar shows % only, never an amount.
@@ -29,6 +29,16 @@
           Under "Not billed yet" the card lists the period's credit notes (model.cn: client, against,
           bill, d, amount) with their total. Bars are the
           actual sales; the tip names the credit notes. A credit note counts in the month it was issued.
+   V1.7 · 2 Jan 2027 · Chirag approved mock-up "01 - Client Centre sign-ups widget and double contracts":
+          SIGN-UPS joins the kit, built from the Sales card's own parts. The big figure, then one figure per
+          split in the same grid as the Sales streams: New clients, Renewals, Upsells, Internal renewals,
+          Without contract, Domestic, International, Not sorted, Labdhi. A figure with a target carries
+          its % (green at 100) and "of ₹X" after its name. Every figure can be clicked and lists the
+          contracts behind it, with a total that matches the figure; "Show all" goes back. A contract with
+          no signed date says so in orange.
+          CCWidget.signups(model, opts): model = { month, sel, months:[{month,v}], total, n, newClients,
+            tiles:[{k,label,v,target,mu}], rows:[{client,what,kind,by,amount,d,nosig,dup,ks:[tile keys]}],
+            notes:{k:text} }   opts as Sales (head, id, onPick, chart, list, listTitle, listEmpty).
    ONE copy of every live widget, reused everywhere. Loaded live from
      https://communicationcraftshq.github.io/BrandCalendar/kit/widget.js
 
@@ -41,7 +51,7 @@
    opts.id + opts.onPick(month)       → a click on a bar or the period chip picks a month           */
 (function(root){
   "use strict";
-  var VERSION="V1.6";
+  var VERSION="V1.7";
   var M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],
       F=["January","February","March","April","May","June","July","August","September","October","November","December"];
   /* the Client Centre Dashboard's own look (clients.css, V12 Havana), under .ccwg so it never touches anything else */
@@ -111,6 +121,15 @@
     ".ccwg .ccwg-cn{font-size:12px;color:var(--muted,#6B675F);font-weight:600;white-space:nowrap}",
     ".ccwg .ccwg-cn .rd{color:var(--acc,#D23B2B)}",
         ".ccwg .dsh-row .v.rd{color:var(--acc,#D23B2B)}",
+    /* V1.7 — Sign-ups */
+    ".ccwg .ccwg-st.su3{grid-template-columns:repeat(3,1fr)}",
+    ".ccwg .dsh-row.ccwg-sr{grid-template-columns:minmax(0,1fr) auto auto auto}",
+    ".ccwg .ccwg-by{font-size:12px;color:var(--muted,#6B675F);font-weight:600;white-space:nowrap}",
+    ".ccwg .ccwg-ns{color:#A5660F}.ccwg .pill.bl{background:#E9F0F8;color:#2B6CB0}",
+    ".ccwg .ccwg-tot{display:none;justify-content:space-between;font-weight:800;border-top:2px solid #111;padding:8px 0 0;margin-top:2px}",
+    ".ccwg[data-pick]:not([data-pick='']) .ccwg-tot{display:flex}",
+    ".ccwg[data-pick]:not([data-pick='']) .dsh-row.ccwg-sr.x{display:grid}",
+    ".ccwg[data-pick]:not([data-pick='']) .ccwg-sm{display:none}",
     "@media (max-width:560px){.ccwg .ccwg-top{flex-direction:column}}",
     "@media (max-width:480px){.ccwg .ccwg-st{grid-template-columns:repeat(2,1fr)}}",
     "@media (max-width:480px){.ccwg .dsh-trio b{font-size:14px}}"
@@ -257,6 +276,58 @@
     return h+'</div></div>';
   }
 
+
+  /* ── SIGN-UPS (V1.7) — the Sales card's parts, one figure per split ── */
+  function _su(el,k){
+    var c=el.closest(".ccwg"); if(!c) return;
+    var now=c.getAttribute("data-pick")===k?"":k; c.setAttribute("data-pick",now);
+    c.querySelectorAll(".ccwg-st [data-k]").forEach(function(x){ x.classList.toggle("on",x.getAttribute("data-k")===now); });
+    var n=0,t=0;
+    c.querySelectorAll(".ccwg-sr").forEach(function(r){
+      var on=!now||(" "+r.getAttribute("data-ks")+" ").indexOf(" "+now+" ")>=0;
+      r.style.display=on?"":"none"; if(on&&now){ n++; t+=Number(r.getAttribute("data-v"))||0; }
+    });
+    var h=c.querySelector(".ccwg-sh"); if(h){ var nm=h.querySelector(".nm"), bk=h.querySelector(".ccwg-x");
+      nm.textContent=now?(h.getAttribute("data-t-"+now.replace(/[^a-z0-9]/gi,"_"))||""):h.getAttribute("data-all"); bk.style.display=now?"":"none"; }
+    var e=c.querySelector(".ccwg-sn"); if(e){ var note=now?e.getAttribute("data-n-"+now.replace(/[^a-z0-9]/gi,"_")):""; e.textContent=note||(now?"Nothing here.":""); e.style.display=now&&!n?"":"none"; }
+    var tt=c.querySelector(".ccwg-tot"); if(tt) tt.innerHTML="<span>"+plural(n,"contract","contracts")+"</span><span>"+full(t)+"</span>";
+  }
+  function signups(d,o){
+    css(); o=o||{}; d=d||{}; var ms=d.months||[]; if(!ms.length) return "";
+    if(o.onPick&&o.id) PICK[o.id]=o.onPick;
+    var mon=d.month||ms[ms.length-1].month, sel=d.sel||[mon], rows=d.rows||[], tiles=d.tiles||[];
+    var key=function(k){ return String(k).replace(/[^a-z0-9]/gi,"_"); };
+    var h='<div class="ccwg dsh'+(o.head===false?' bare':'')+'" data-ccw="signups" data-v="'+VERSION+'" data-pick="">'+
+      head(o,"Sign-ups",d.n,"",mon)+'<div class="ccwg-b"><div class="ccwg-top">'+
+      '<div class="dsh-big"><span class="n ok">'+inr(d.total)+'</span><span class="cap">'+plural(d.n||0,"contract","contracts")+' \u00B7 '+plural(d.newClients||0,"new client","new clients")+'</span></div>'+
+      '<div class="dsh-trio ccwg-st su3">';
+    tiles.forEach(function(x){
+      var pc=x.target?Math.round((Number(x.v)||0)/x.target*100):null;
+      h+='<div data-k="'+esc(x.k)+'"'+(x.mu?' class="mu"':'')+(x.target?' title="'+esc(inr(x.v)+' of '+inr(x.target)+' target')+'"':'')+' onclick="CCWidget._su(this,\''+esc(x.k)+'\')"><b>'+inr(x.v||0)+
+        (pc!=null?' <small class="'+(pc>=100?'ok':'gl')+'">'+pc+'%</small>':'')+'</b><span>'+esc(x.label)+(x.target?' \u00B7 of '+esc(inr(x.target)):'')+'</span></div>';
+    });
+    h+='</div></div>';
+    if(o.chart!==false) h+=bars(ms,sel,o.onPick?o.id:null,"v",null,{money:true});
+    if(o.list!==false){
+      var att=''; tiles.forEach(function(x){ att+=' data-t-'+key(x.k)+'="'+esc((x.title||x.label)+' \u00B7 '+(o.when||''))+'"'; });
+      var nts=''; Object.keys(d.notes||{}).forEach(function(k){ nts+=' data-n-'+key(k)+'="'+esc(d.notes[k])+'"'; });
+      h+='<div class="dsh-lh ccwg-sh" data-all="'+esc(o.listTitle||'Signed')+'"'+att+'><span class="nm">'+esc(o.listTitle||'Signed')+'</span><span class="ccwg-x" style="display:none" onclick="CCWidget._su(this,this.closest(\'.ccwg\').getAttribute(\'data-pick\'))">Show all</span></div>';
+      h+='<div class="dsh-none ccwg-sn" style="display:none"'+nts+'></div>';
+      if(!rows.length) h+='<div class="dsh-none">'+esc(o.listEmpty||'No contracts signed.')+'</div>';
+      rows.forEach(function(r,i){
+        var pc=r.kind==='New'||r.kind==='New clients'?'ok':r.kind==='Internal renewal'?'bl':r.kind==='Without contract'?'am':'gr';
+        h+='<div class="dsh-row ccwg-sr'+(i>=10?' x':'')+'" data-ks="'+esc((r.ks||[]).join(' '))+'" data-v="'+(Number(r.amount)||0)+'"><span class="c">'+esc(r.client)+
+          '<small>'+esc(r.what)+(r.d?' \u00B7 '+(r.nosig?'<span class="ccwg-ns">no signed date \u00B7 counted from start '+esc(dText(r.d))+'</span>':esc((r.from?'from ':'signed ')+dText(r.d))):'')+
+          (r.part?' \u00B7 '+esc(r.part):'')+(r.dup?' \u00B7 <span class="ccwg-ns">possible double</span>':'')+'</small></span>'+
+          '<span class="ccwg-by">'+esc(r.by===false?'Sales order':'Closed by '+(r.by||'\u2014'))+'</span>'+
+          '<span class="pill '+pc+'">'+esc(r.kindLabel||r.kind)+'</span><span class="v">'+full(r.amount)+'</span></div>';
+      });
+      if(rows.length>10) h+='<span class="dsh-more ccwg-sm" onclick="var c=this.closest(\'.ccwg\');c.classList.toggle(\'all\');this.textContent=c.classList.contains(\'all\')?\'Show less\':\'Show all '+rows.length+'\'">Show all '+rows.length+'</span>';
+      h+='<div class="ccwg-tot"></div>';
+    }
+    return h+'</div></div>';
+  }
+
   /* ── PRODUCTION — same card, the Production Planner's counts ── */
   var PK=[["quality","Quality shoots"],["reels","Reels"],["major","Major productions"]];   /* productions is the big figure, so it is not repeated here */
   function production(d,o){
@@ -284,7 +355,7 @@
     var a={ p_outcome:id }; if(day) a.p_month=day;
     return Promise.resolve(sb.rpc("outcome_widget_data",a)).then(function(r){ if(r.error) throw r.error; return r.data; });
   }
-  root.CCWidget={ version:VERSION, _stream:_stream, css:css, load:load, draw:draw, sales:sales, production:production, inr:inr,
+  root.CCWidget={ version:VERSION, _stream:_stream, _su:_su, css:css, load:load, draw:draw, sales:sales, signups:signups, production:production, inr:inr,
     _pick:_pick, _period:_period,
-    list:[{ key:"sales", name:"Sales", ver:VERSION }, { key:"production", name:"Production", ver:VERSION }] };
+    list:[{ key:"sales", name:"Sales", ver:VERSION }, { key:"signups", name:"Sign-ups", ver:VERSION }, { key:"production", name:"Production", ver:VERSION }] };
 })(typeof window!=="undefined"?window:this);
